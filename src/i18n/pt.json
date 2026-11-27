@@ -162,11 +162,12 @@
       "other": "Mapa atualizado: {count} discos mudaram de nicho."
     },
     "mapUpdatedNone": "Mapa atualizado: nenhum disco mudou de nicho.",
+    "mapUndone": "Desfeito: o mapa voltou a ser como era.",
+    "mapUndoFailed": "Não foi possível desfazer a mudança no mapa. Tente de novo.",
     "mapGenerated": {
       "one": "Mapa gerado: {count} disco colocado.",
       "other": "Mapa gerado: {count} discos colocados."
     },
-    "mapSaveFailed": "Não foi possível salvar o mapa.",
     "addedOneMove": "Disco adicionado. É só colocar no lugar: 1 mudança.",
     "addedMoves": {
       "one": "Disco adicionado: {count} mudança.",
@@ -326,6 +327,7 @@
       "other": "{count} discos vão mudar de nicho."
     },
     "willChangeNone": "Nenhum disco vai mudar de nicho.",
+    "moveThem": "Você vai ter que mudar esses discos de lugar na sua estante real.",
     "willPlace": {
       "one": "{count} disco vai ser colocado.",
       "other": "{count} discos vão ser colocados."
@@ -363,6 +365,7 @@
       }
     },
     "slackReduced": "Só cabe usando parte do espaço livre que você pediu.",
+    "saveFailed": "Não foi possível salvar suas estantes. Suas mudanças continuam aqui: tente de novo.",
     "cardLine": "{media}, {template}, {rows} × {cols}",
     "holds": "Cabem {count}",
     "edit": "Editar",

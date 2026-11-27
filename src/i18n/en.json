@@ -162,11 +162,12 @@
       "other": "Map updated: {count} records changed compartment."
     },
     "mapUpdatedNone": "Map updated: no record changed compartment.",
+    "mapUndone": "Undone: the map is back to how it was.",
+    "mapUndoFailed": "Couldn't undo the change to the map. Try again.",
     "mapGenerated": {
       "one": "Map generated: {count} record placed.",
       "other": "Map generated: {count} records placed."
     },
-    "mapSaveFailed": "Couldn't save the map.",
     "addedOneMove": "Record added. Just put it in: 1 move.",
     "addedMoves": {
       "one": "Record added: {count} move.",
@@ -326,6 +327,7 @@
       "other": "{count} records will change compartment."
     },
     "willChangeNone": "No record will change compartment.",
+    "moveThem": "You'll have to move these records on your real shelf.",
     "willPlace": {
       "one": "{count} record will be placed.",
       "other": "{count} records will be placed."
@@ -363,6 +365,7 @@
       }
     },
     "slackReduced": "It only fits by using part of the free space you asked for.",
+    "saveFailed": "Couldn't save your shelves. Your changes are still here: try again.",
     "cardLine": "{media}, {template}, {rows} × {cols}",
     "holds": "Holds {count}",
     "edit": "Edit",

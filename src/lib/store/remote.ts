@@ -147,14 +147,18 @@ function parsePosition(position: string) {
   return { sort_index: sortIndex, row, col };
 }
 
-/** Replaces shelves, settings, and placements in one transaction. Placements are keyed by position. */
+/**
+ * Replaces shelves, settings, and placements in one transaction. Placements
+ * are keyed by position. `signal` cancels the request (a save that takes too long).
+ */
 export async function saveSetupRemote(
   supabase: SupabaseClient,
   config: ShelfConfig,
   byPosition: Map<string, string>,
   event: LayoutEvent,
+  signal?: AbortSignal,
 ) {
-  const { error } = await supabase.rpc("save_setup", {
+  let request = supabase.rpc("save_setup", {
     p_furniture: config.furniture.map((f) => ({
       name: f.name,
       template: f.template,
@@ -176,6 +180,8 @@ export async function saveSetupRemote(
     p_placements: [...byPosition].map(([recordId, position]) => ({ record_id: recordId, ...parsePosition(position) })),
     p_event: { kind: event.kind, moves: event.moves, moved_count: event.movedCount },
   });
+  if (signal) request = request.abortSignal(signal);
+  const { error } = await request;
   if (error) throw new Error(error.message);
 }
 

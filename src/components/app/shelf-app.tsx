@@ -264,10 +264,15 @@ export function ShelfApp() {
       {app.notice && (
         <NoticeBar
           notice={app.notice}
+          busy={app.busy}
           byId={byId}
           slotName={slotName}
           onDismiss={app.dismissNotice}
-          onUndo={(undo) => {
+          onUndo={(notice) => {
+            // "Map updated": the map before the recompute comes back.
+            if (notice.undoLayout) return void app.undoLayout(notice.undoLayout);
+            const undo = notice.undo;
+            if (!undo) return;
             if (openRecord === undo.recordId) setOpenRecord(null);
             if (found === undo.recordId) showFound(null);
             void app.removeRecord(undo.recordId, undo.moves);
@@ -529,16 +534,18 @@ export function ShelfApp() {
 
 function NoticeBar({
   notice,
+  busy,
   byId,
   slotName,
   onDismiss,
   onUndo,
 }: {
   notice: Notice;
+  busy: boolean;
   byId: Map<string, StoredRecord>;
   slotName: (id: string | null) => string;
   onDismiss: () => void;
-  onUndo: (undo: NonNullable<Notice["undo"]>) => void;
+  onUndo: (notice: Notice) => void;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -547,8 +554,8 @@ function NoticeBar({
       <div className="flex items-start justify-between gap-2">
         <p>{renderMsg(t, notice.msg)}</p>
         <div className="flex shrink-0 gap-1">
-          {notice.undo && (
-            <button type="button" onClick={() => onUndo(notice.undo!)} className={btnText}>
+          {(notice.undo || notice.undoLayout) && (
+            <button type="button" disabled={busy} onClick={() => onUndo(notice)} className={btnText}>
               {t("app.undo")}
             </button>
           )}

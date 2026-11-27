@@ -47,6 +47,7 @@ import {
   withoutBrandNames,
   misplacedRecords,
   sizeOf,
+  placementByPosition,
   relayoutMoves,
   toLayoutRecord,
   toSortSettings,
@@ -78,8 +79,14 @@ export type Status =
   | { kind: "ready" }
   | { kind: "error"; message: Msg };
 
-/** undo: a record just added, and the moves its insertion made, so "Undo" can put everything back. */
-export type Notice = { tone: "info" | "success" | "warning"; msg: Msg; moves?: Move[]; undo?: { recordId: string; moves: Move[] } };
+/** The map as it was before a recompute, and the moves the recompute made, so "Undo" can put it back (this session only). */
+export type LayoutUndo = { config: ShelfConfig; placement: Placement; moves: Move[] };
+
+/**
+ * undo: a record just added, and the moves its insertion made, so "Undo" can put everything back.
+ * undoLayout: the map before a recompute ("Map updated"), for its "Undo".
+ */
+export type Notice = { tone: "info" | "success" | "warning"; msg: Msg; moves?: Move[]; undo?: { recordId: string; moves: Move[] }; undoLayout?: LayoutUndo };
 
 export type MapPreview = {
   config: ShelfConfig;
@@ -122,6 +129,26 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** How long saving the shelves may take before it's given up (a phone losing signal mid-save). */
+const SAVE_TIMEOUT_MS = 20_000;
+
+/** Runs `work`, giving up after `ms`: the signal cancels the request still running, and the promise rejects. */
+async function withTimeout<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error("The save took too long."));
+    }, ms);
+  });
+  try {
+    return await Promise.race([work(controller.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** Drops ?start=demo from the address once it's been answered, so a reload doesn't ask again. */
 function dropStartParam() {
@@ -737,54 +764,102 @@ export function useShelfApp(startParam: string | null) {
     [data],
   );
 
+  /**
+   * Saves the shelves and lays the map out again. Resolves true only once it's
+   * saved (signed in: saved and reloaded, within SAVE_TIMEOUT_MS); on false
+   * nothing changed, and the caller keeps the edits so the user can try again.
+   */
   const generateMap = useCallback(
-    async (config: ShelfConfig) => {
-      if (!data) return;
+    async (config: ShelfConfig): Promise<boolean> => {
+      if (!data) return false;
       setBusy(true);
       try {
         const preview = previewMap(config);
-        const { byPosition } = computeInitial(data.records, config);
-        const kind = preview.hasMap ? "relayout" : "initial";
+        let hasMap = preview.hasMap;
+        let changed = preview.changed;
+        let undo: LayoutUndo | null = null;
         if (mode === "remote" && supabase) {
-          // Use the records as they are now: a background sync may have added or removed some.
-          const { next: current } = await reloadRemote(supabase);
-          const { byPosition: target } = computeInitial(current.records, config);
-          const hasMap = !!current.config && current.placement.size > 0;
-          // The records that really change compartment (by shelf, row, and column), for the layout log.
-          const moves = hasMap ? relayoutMoves(current.placement, current.config!.furniture, target, config.furniture) : [];
-          const event: LayoutEvent = {
-            kind: hasMap ? "relayout" : "initial",
-            moves,
-            movedCount: hasMap ? moves.length : target.size,
-          };
-          await saveSetupRemote(supabase, config, target, event);
-          const { next } = await reloadRemote(supabase);
-          setData(next);
+          const saved = await withTimeout(SAVE_TIMEOUT_MS, async (signal) => {
+            // Use the records as they are now: a background sync may have added or removed some.
+            const { next: current } = await reloadRemote(supabase);
+            const { byPosition: target } = computeInitial(current.records, config);
+            const before = current.config && current.placement.size > 0 ? { config: current.config, placement: current.placement } : null;
+            // The records that really change compartment (by shelf, row, and column), for the layout log.
+            const moves = before ? relayoutMoves(before.placement, before.config.furniture, target, config.furniture) : [];
+            const event: LayoutEvent = { kind: before ? "relayout" : "initial", moves, movedCount: before ? moves.length : target.size };
+            await saveSetupRemote(supabase, config, target, event, signal);
+            const { next } = await reloadRemote(supabase);
+            return { next, before, moves };
+          });
+          hasMap = !!saved.before;
+          changed = saved.moves.length;
+          if (saved.before) undo = { ...saved.before, moves: saved.moves };
+          if (alive.current) setData(saved.next);
         } else {
+          const { byPosition } = computeInitial(data.records, config);
+          const moves = hasMap ? relayoutMoves(data.placement, data.config!.furniture, byPosition, config.furniture) : [];
           const next: AppData = { ...data, config, placement: byPosition };
-          persistLocal(next, { kind, movedCount: preview.changed });
+          persistLocal(next, { kind: hasMap ? "relayout" : "initial", movedCount: hasMap ? moves.length : byPosition.size });
           setData(next);
+          changed = moves.length;
+          if (hasMap) undo = { config: data.config!, placement: data.placement, moves };
         }
         setNotice({
           tone: preview.leftover > 0 ? "warning" : "success",
           msg:
             preview.leftover > 0
               ? msg("notices.mapLeftover", { count: preview.leftover })
-              : preview.hasMap
-                ? preview.changed === 0
+              : hasMap
+                ? changed === 0
                   ? msg("notices.mapUpdatedNone")
-                  : msg("notices.mapUpdated", { count: preview.changed })
+                  : msg("notices.mapUpdated", { count: changed })
                 : preview.placed === 0 && data.records.length === 0
                   ? msg("notices.mapGeneratedEmpty")
                   : msg("notices.mapGenerated", { count: preview.placed }),
+          ...(undo ? { undoLayout: undo } : {}),
         });
-      } catch (err) {
-        setNotice({ tone: "warning", msg: errorMsg(err, msg("notices.mapSaveFailed")) });
+        return true;
+      } catch {
+        return false;
       } finally {
         setBusy(false);
       }
     },
     [data, mode, supabase, previewMap, reloadRemote, persistLocal],
+  );
+
+  /** "Undo" on "Map updated": the shelves, the settings, and every record go back to where they were before the recompute. */
+  const undoLayout = useCallback(
+    async (undo: LayoutUndo) => {
+      const current = latestData.current;
+      if (!current) return;
+      setBusy(true);
+      const back: Move[] = undo.moves.map((m) => ({ recordId: m.recordId, from: m.to, to: m.from }));
+      // Only records still in the collection: a sync may have removed some since.
+      const ids = new Set(current.records.map((r) => r.id));
+      const placement: Placement = new Map([...undo.placement].filter(([id]) => ids.has(id)));
+      try {
+        if (mode === "remote" && supabase) {
+          const next = await withTimeout(SAVE_TIMEOUT_MS, async (signal) => {
+            const event: LayoutEvent = { kind: "relayout", moves: back, movedCount: back.length };
+            await saveSetupRemote(supabase, undo.config, placementByPosition(placement, undo.config.furniture), event, signal);
+            return (await reloadRemote(supabase)).next;
+          });
+          if (alive.current) setData(next);
+        } else {
+          const next: AppData = { ...current, config: undo.config, placement };
+          persistLocal(next, { kind: "relayout", movedCount: back.length });
+          setData(next);
+        }
+        setNotice({ tone: "info", msg: msg("notices.mapUndone") });
+      } catch {
+        // Nothing changed: the Undo stays, to try again.
+        setNotice({ tone: "warning", msg: msg("notices.mapUndoFailed"), undoLayout: undo });
+      } finally {
+        setBusy(false);
+      }
+    },
+    [mode, supabase, reloadRemote, persistLocal],
   );
 
   const applyChange = useCallback(
@@ -982,6 +1057,7 @@ export function useShelfApp(startParam: string | null) {
     keepCollection,
     previewMap,
     generateMap,
+    undoLayout,
     previewInsert,
     addRecord,
     takeOut,

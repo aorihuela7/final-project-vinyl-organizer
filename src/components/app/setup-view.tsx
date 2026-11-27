@@ -172,6 +172,12 @@ export function SetupView({
     return prepared ? { ...copy, furniture: prepared.furniture } : copy;
   });
   const [preview, setPreview] = useState<MapPreview | null>(null);
+  // The last save failed: the sheet stays open with the edits, and says so.
+  const [saveFailed, setSaveFailed] = useState(false);
+  const closePreview = () => {
+    setPreview(null);
+    setSaveFailed(false);
+  };
   const [openKey, setOpenKey] = useState<string | null>(() =>
     prepared ? prepared.key : initial.furniture.length > 0 && !app.data?.config ? [...initial.furniture].sort((a, b) => a.sortIndex - b.sortIndex)[0]!.key : null,
   );
@@ -312,13 +318,14 @@ export function SetupView({
       </div>
 
       {preview && (
-        <Sheet title={preview.hasMap ? t("builder.recomputeTitle") : t("builder.generateTitle")} onClose={() => setPreview(null)}>
+        <Sheet title={preview.hasMap ? t("builder.recomputeTitle") : t("builder.generateTitle")} onClose={closePreview}>
           <div className="flex flex-col gap-3 text-sm text-ink">
             {preview.hasMap ? (
               <p>{preview.changed === 0 ? t("builder.willChangeNone") : t("builder.willChange", { count: preview.changed })}</p>
             ) : (
               <p>{t("builder.willPlace", { count: preview.placed })}</p>
             )}
+            {preview.hasMap && preview.changed > 0 && <p>{t("builder.moveThem")}</p>}
             {/* Records with no shelf of their kind: more capacity wouldn't help them. */}
             {preview.unshelved.map((u) => (
               <Banner key={u.media} tone="warning">
@@ -329,20 +336,28 @@ export function SetupView({
             ))}
             {preview.leftover > 0 && <Banner tone="warning">{t("builder.leftover", { count: preview.leftover })}</Banner>}
             {preview.slackReduced && preview.leftover === 0 && <Banner tone="warning">{t("builder.slackReduced")}</Banner>}
+            {saveFailed && (
+              <Banner tone="warning" role="alert">
+                {t("builder.saveFailed")}
+              </Banner>
+            )}
             <div className="flex gap-2">
               <button
                 type="button"
                 disabled={app.busy}
                 onClick={async () => {
-                  await app.generateMap(preview.config);
-                  setPreview(null);
-                  onDone();
+                  setSaveFailed(false);
+                  // Only once it's saved: on a failure the sheet and every edit stay, to try again.
+                  if (await app.generateMap(preview.config)) {
+                    closePreview();
+                    onDone();
+                  } else setSaveFailed(true);
                 }}
                 className={`${btnPrimary} flex-1`}
               >
                 {app.busy ? t("common.saving") : preview.hasMap ? t("builder.recompute") : t("builder.generateShort")}
               </button>
-              <button type="button" onClick={() => setPreview(null)} className={btnSecondary}>
+              <button type="button" onClick={closePreview} className={btnSecondary}>
                 {t("common.back")}
               </button>
             </div>

@@ -162,11 +162,12 @@
       "other": "Mapa actualizado: {count} discos cambiaron de compartimiento."
     },
     "mapUpdatedNone": "Mapa actualizado: ningún disco cambió de compartimiento.",
+    "mapUndone": "Deshecho: el mapa volvió a como estaba.",
+    "mapUndoFailed": "No se pudo deshacer el cambio en el mapa. Vuelve a intentarlo.",
     "mapGenerated": {
       "one": "Mapa generado: {count} disco ubicado.",
       "other": "Mapa generado: {count} discos ubicados."
     },
-    "mapSaveFailed": "No se pudo guardar el mapa.",
     "addedOneMove": "Disco agregado. Solo ponlo en su lugar: 1 movimiento.",
     "addedMoves": {
       "one": "Disco agregado: {count} movimiento.",
@@ -326,6 +327,7 @@
       "other": "{count} discos van a cambiar de compartimiento."
     },
     "willChangeNone": "Ningún disco va a cambiar de compartimiento.",
+    "moveThem": "Vas a tener que mover estos discos en tu repisa real.",
     "willPlace": {
       "one": "Se va a ubicar {count} disco.",
       "other": "Se van a ubicar {count} discos."
@@ -363,6 +365,7 @@
       }
     },
     "slackReduced": "Solo cabe usando parte del espacio libre que pediste.",
+    "saveFailed": "No se pudieron guardar tus repisas. Tus cambios siguen aquí: vuelve a intentarlo.",
     "cardLine": "{media}, {template}, {rows} × {cols}",
     "holds": "Caben {count}",
     "edit": "Editar",
