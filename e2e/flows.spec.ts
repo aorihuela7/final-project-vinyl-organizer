@@ -104,6 +104,48 @@ test("data older than 6 hours is refreshed with an 'Updating…' notice", async 
   expect(new Date(data!.last_synced_at as string).getTime()).toBeGreaterThan(Date.now() - 5 * 60 * 1000);
 });
 
+test("a sync refreshes the records added by hand, and the collection is as fresh as its oldest record", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Runs once.");
+  test.setTimeout(180_000);
+  // An account that started from scratch nine hours ago, with records added by hand nine, eight, and two hours ago
+  // (Discogs releases 1, 2, and 3): the last one isn't six hours old yet, but its data would be by the next sync.
+  const email = `e2e-refresh-${Date.now().toString(36)}+clerk_test@example.com`;
+  const userId = await ensureTestUser(email);
+  const session = await openSession(userId);
+  const supabase = supabaseAs(() => session.token());
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000).toISOString();
+  const { error: collectionError } = await supabase.from("collections").insert({ source: "discogs", discogs_username: "aorihuelam", last_synced_at: hoursAgo(9) });
+  expect(collectionError).toBeNull();
+  const stale = (id: number, h: number) => ({
+    discogs_release_id: id,
+    artist: "Stale artist",
+    title: `Stale ${id}`,
+    format_name: "Vinyl",
+    format_descriptions: ["LP"],
+    discogs_url: `https://www.discogs.com/release/${id}`,
+    origin: "added",
+    synced_at: hoursAgo(h),
+  });
+  const { error: recordsError } = await supabase.from("records").insert([stale(1, 9), stale(2, 8), stale(3, 2)]);
+  expect(recordsError).toBeNull();
+
+  // Opening the app syncs: the records come back as Discogs has them now, and the collection is stamped fresh.
+  await page.goto("/");
+  await clerk.signIn({ page, emailAddress: email });
+  await page.goto("/app");
+  await expect
+    .poll(
+      async () => {
+        const { data } = await supabase.from("records").select("title, synced_at").order("discogs_release_id");
+        return (data ?? []).map((r) => (r.title as string).startsWith("Stale") || Date.parse(r.synced_at as string) < Date.now() - 5 * 60 * 1000);
+      },
+      { timeout: 90_000 },
+    )
+    .toEqual([false, false, false]);
+  const { data } = await supabase.from("collections").select("last_synced_at").single();
+  expect(Date.parse(data!.last_synced_at as string)).toBeGreaterThan(Date.now() - 5 * 60 * 1000);
+});
+
 test("a typo in the Discogs username explains the problem and lets you fix it", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "Runs once, on a phone.");
   test.setTimeout(120_000);
