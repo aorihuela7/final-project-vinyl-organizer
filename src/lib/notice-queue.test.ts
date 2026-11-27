@@ -32,3 +32,13 @@ describe("notices", () => {
     expect(noticeSlots(waiting, undone)).toEqual({ current: undone, waiting: synced });
   });
 });
+
+describe("notices when the shelf on screen changes underneath them", () => {
+  it("are all dropped when the app switches to another account or to the browser demo, Undo and all", () => {
+    // A recompute's Undo in the demo must never reach the account signed in afterwards.
+    const demoUndo: N = { text: "Map updated: 40 records changed compartment.", undo: { id: "demo-layout" } };
+    const slots = noticeSlots(noticeSlots(empty, demoUndo), { background: synced });
+    expect(slots).toEqual({ current: demoUndo, waiting: synced });
+    expect(noticeSlots(slots, { reset: true })).toEqual({ current: null, waiting: null });
+  });
+});

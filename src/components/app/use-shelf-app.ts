@@ -82,8 +82,12 @@ export type Status =
   /** retry "demo": "Try again" loads the demo again (the address no longer asks for it). */
   | { kind: "error"; message: Msg; retry?: "demo" };
 
-/** The map as it was before a recompute, and the moves the recompute made, so "Undo" can put it back (this session only). */
-export type LayoutUndo = { config: ShelfConfig; placement: Placement; moves: Move[] };
+/**
+ * The map as it was before a recompute, and the moves the recompute made, so "Undo" can put it back (this
+ * session only). `owner` is the account it was made for ("remote:<user id>"), or "local" for the browser demo:
+ * an Undo never touches anyone else's shelves.
+ */
+export type LayoutUndo = { config: ShelfConfig; placement: Placement; moves: Move[]; owner: string | null };
 
 /**
  * undo: a record just added, and the moves its insertion made, so "Undo" can put everything back.
@@ -803,6 +807,9 @@ export function useShelfApp(startParam: string | null) {
     const key = mode === "remote" ? `remote:${userId}` : "local";
     if (mode === "remote" && !supabase) return;
     if (started.current === key) return;
+    // Another account, or the browser demo, takes over the screen: what was said about the shelves before, and
+    // its Undo (a demo's recompute would save the demo's shelves over the account's), goes with them.
+    if (started.current !== null) setNotice({ reset: true });
     started.current = key;
 
     if (mode === "local") {
@@ -1042,7 +1049,7 @@ export function useShelfApp(startParam: string | null) {
           });
           hasMap = !!saved.before;
           changed = saved.moves.length;
-          if (saved.before) undo = { ...saved.before, moves: saved.moves };
+          if (saved.before) undo = { ...saved.before, moves: saved.moves, owner: started.current };
           if (alive.current) setData(saved.next);
         } else {
           const { byPosition } = computeInitial(data.records, config);
@@ -1051,7 +1058,7 @@ export function useShelfApp(startParam: string | null) {
           persistLocal(next, { kind: hasMap ? "relayout" : "initial", movedCount: hasMap ? moves.length : byPosition.size });
           setData(next);
           changed = moves.length;
-          if (hasMap) undo = { config: data.config!, placement: data.placement, moves };
+          if (hasMap) undo = { config: data.config!, placement: data.placement, moves, owner: started.current };
         }
         setNotice({
           tone: preview.leftover > 0 ? "warning" : "success",
@@ -1082,6 +1089,8 @@ export function useShelfApp(startParam: string | null) {
     async (undo: LayoutUndo) => {
       const current = latestData.current;
       if (!current) return;
+      // Made for another account, or for the browser demo before signing in: it never touches the shelves here.
+      if (undo.owner !== started.current) return void setNotice({ dismiss: true });
       setBusy(true);
       const back: Move[] = undo.moves.map((m) => ({ recordId: m.recordId, from: m.to, to: m.from }));
       // Only records still in the collection: a sync may have removed some since.
