@@ -7,7 +7,7 @@
  * temporary locations "Take it out…" suggests ("Gig bag", "On display").
  */
 import { LOCALES, translate, type Locale, type MessageKey } from "@/i18n/core";
-import type { ShelfConfig } from "./model";
+import { sameShelfConfig, type FurnitureConfig, type ShelfConfig } from "./model";
 
 /** Automatic names, without their size: a key, and how to read its base from the translation. */
 const AUTOMATIC: Array<{ key: MessageKey; base: (text: string) => string }> = [
@@ -45,6 +45,32 @@ export function localizeShelfNames(config: ShelfConfig, locale: Locale): ShelfCo
     return { ...f, name };
   });
   return changed ? { ...config, furniture } : config;
+}
+
+/**
+ * Unsaved edits in Shelves & order with their automatic names in `locale`,
+ * removed shelves included: done once when the language changes (or when
+ * edits kept from before come back), never while a name is being typed.
+ */
+export function localizeDraft<D extends { config: ShelfConfig; removed: ReadonlyArray<{ shelf: FurnitureConfig; at: number }> }>(draft: D, locale: Locale): D {
+  const config = localizeShelfNames(draft.config, locale);
+  let changed = config !== draft.config;
+  const removed = draft.removed.map((r) => {
+    const name = localizeShelfName(r.shelf.name, locale);
+    if (name === r.shelf.name) return r;
+    changed = true;
+    return { ...r, shelf: { ...r.shelf, name } };
+  });
+  return changed ? { ...draft, config, removed } : draft;
+}
+
+/**
+ * Whether unsaved edits differ from the saved shelves, as both read in
+ * `locale`: edits started before a language switch keep the automatic names
+ * of the old language, which isn't a change of their own.
+ */
+export function draftDiffers(draft: ShelfConfig, saved: ShelfConfig, locale: Locale): boolean {
+  return !sameShelfConfig(localizeShelfNames(draft, locale), localizeShelfNames(saved, locale));
 }
 
 /**

@@ -14,7 +14,8 @@ import { clearSetupDraft, loadSetupDraft, saveSetupDraft } from "@/lib/local/set
 import { hintDone, markHintDone, subscribeHints } from "@/lib/local/hints";
 import { suggestSpreading } from "@/lib/shelf/spread-hint";
 import type { ShelfMedia, Slot } from "@/lib/layout";
-import { groupOf, mediaInShelfOrder, offMapCounts, offMapReasons, preparedAlready, prepareShelves, sameShelfConfig, savedShelvesKey, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
+import { groupOf, mediaInShelfOrder, offMapCounts, offMapReasons, preparedAlready, prepareShelves, savedShelvesKey, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
+import { draftDiffers, localizeDraft } from "@/lib/shelf/localize";
 import { randomRecordId, tryArtists } from "@/lib/try-records";
 import { recordSummary, sectionNames, slotTitle } from "@/lib/shelf/describe";
 import { CompartmentSheet } from "./compartment-sheet";
@@ -38,7 +39,7 @@ import { MoveList } from "./move-list";
 import { CollectionPanel } from "./collection-panel";
 import { useShelfApp, type Notice } from "./use-shelf-app";
 import { focusMapTab, focusRecordCard, focusSearch, jumpToSlot, slotButton } from "./map-focus";
-import { useI18n } from "@/i18n/client";
+import { onLocaleChange, useI18n } from "@/i18n/client";
 import { renderMsg } from "@/i18n/core";
 import { scrollBehavior } from "@/lib/motion";
 import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, btnText, card, hitArea } from "../ui";
@@ -118,13 +119,17 @@ export function ShelfApp() {
   // on the same collection and saved shelves.
   const draftOwner = app.mode === "remote" ? (userId ? `remote:${userId}` : null) : app.mode === "local" ? "local" : null;
   const draftReady = !!app.data && !!setupInitial;
-  const keptDraft = useMemo(
-    () => (setupDraft === undefined && draftOwner && draftReady ? loadSetupDraft(draftOwner, draftBase) : null),
-    [setupDraft, draftOwner, draftReady, draftBase],
-  );
+  const keptDraft = useMemo(() => {
+    const kept = setupDraft === undefined && draftOwner && draftReady ? loadSetupDraft(draftOwner, draftBase) : null;
+    // Kept in another language (switched since, then reloaded): its automatic names come back in this one.
+    return kept ? localizeDraft(kept, locale) : null;
+  }, [setupDraft, draftOwner, draftReady, draftBase, locale]);
   const currentDraft = setupDraft === undefined ? keptDraft : setupDraft;
   const edits = currentDraft?.base === draftBase ? currentDraft : null;
-  const dirty = useMemo(() => !!edits && !!setupInitial && !sameShelfConfig(edits.config, setupInitial), [edits, setupInitial]);
+  // Compared in the language on screen: automatic names left in the language the edits were started in aren't a change.
+  const dirty = useMemo(() => !!edits && !!setupInitial && draftDiffers(edits.config, setupInitial, locale), [edits, setupInitial, locale]);
+  // A language switch: the edits' automatic names follow it, once (never while a name is being typed).
+  useEffect(() => onLocaleChange((next) => setSetupDraft((d) => (d ? localizeDraft(d, next) : d))), []);
   const editSetup = useCallback(
     (change: (draft: SetupDraft) => SetupDraft) =>
       setSetupDraft((prev) => {
