@@ -68,7 +68,10 @@
     "signUpToSave": "Crear cuenta para guardar",
     "updating": "Actualizando desde Discogs…",
     "buildTitle": "Arma tu repisa",
-    "buildText": "{count} discos importados. Elige tus muebles y tu orden, y la app calcula dónde va cada disco.",
+    "buildText": {
+      "one": "{count} disco importado. Elige tus muebles y tu orden, y la app calcula dónde va cada disco.",
+      "other": "{count} discos importados. Elige tus muebles y tu orden, y la app calcula dónde va cada disco."
+    },
     "views": "Vistas",
     "tabMap": "Mapa",
     "tabSetup": "Repisas y orden",
@@ -247,7 +250,10 @@
   },
   "map": {
     "holdsOf": "{count} de {capacity}",
-    "places": "{count} lugares",
+    "places": {
+      "one": "{count} lugar",
+      "other": "{count} lugares"
+    },
     "blocked": "Bloqueado",
     "empty": "Vacío",
     "badge": "{count} de {capacity}",
@@ -369,6 +375,7 @@
   "builder": {
     "yourShelves": "Tus repisas",
     "flowOrder": "Los discos las recorren en este orden.",
+    "room": "Espacio en las repisas",
     "addOne": "Agrega al menos una repisa para generar el mapa.",
     "namesNeeded": "Cada repisa necesita un nombre.",
     "generate": "Generar el mapa",
@@ -390,6 +397,7 @@
       "one": "Se va a ubicar {count} disco.",
       "other": "Se van a ubicar {count} discos."
     },
+    "willPlaceNone": "Todavía no hay discos: tu repisa se va a guardar, lista para tu primer disco.",
     "leftover": {
       "one": "{count} disco no cabe. Va a aparecer como fuera de la repisa.",
       "other": "{count} discos no caben. Van a aparecer como fuera de la repisa."
@@ -424,7 +432,15 @@
     },
     "slackReduced": "Solo cabe usando parte del espacio libre que pediste.",
     "saveFailed": "No se pudieron guardar tus repisas. Tus cambios siguen aquí: vuelve a intentarlo.",
-    "cardLine": "{media}, {template}, {rows} × {cols}",
+    "cardLine": {
+      "one": "{media}, {count} compartimiento",
+      "other": "{media}, {count} compartimientos"
+    },
+    "cardLineCubes": {
+      "one": "{media}, {count} cubo",
+      "other": "{media}, {count} cubos"
+    },
+    "cardSection": "{line}, sección {section}",
     "holds": "Caben {count}",
     "edit": "Editar",
     "moveUp": "Subir {name}",
@@ -441,28 +457,70 @@
     "cdRows": "Los CD van en dos filas por cubo (con un separador al medio), así que cada fila de CD es un compartimiento con su propia placa.",
     "cols": "Columnas",
     "perCompartment": "Discos por compartimiento",
-    "freeSpace": "Espacio libre (todas las repisas)",
+    "freeSpace": "Espacio libre",
+    "freeSpaceHint": "Lugar que queda libre para los discos que agregues después.",
     "readIt": "Se lee",
     "byRows": "Por filas (de izquierda a derecha)",
     "byColumns": "Por columnas (de arriba a abajo)",
-    "thisHolds": "En esta repisa caben {count} {media}",
+    "thisHolds": {
+      "lp": {
+        "one": "En esta repisa cabe {count} LP",
+        "other": "En esta repisa caben {count} LP"
+      },
+      "single": {
+        "one": "En esta repisa cabe {count} single",
+        "other": "En esta repisa caben {count} singles"
+      },
+      "cd": {
+        "one": "En esta repisa cabe {count} CD",
+        "other": "En esta repisa caben {count} CD"
+      }
+    },
+    "thisHoldsPlaces": {
+      "one": "Esta repisa tiene {count} lugar",
+      "other": "Esta repisa tiene {count} lugares"
+    },
     "arithmetic": {
-      "one": "{open} compartimiento × {capacity} discos",
-      "other": "{open} compartimientos × {capacity} discos"
+      "one": "{open} compartimiento × {capacity}",
+      "other": "{open} compartimientos × {capacity}"
     },
     "arithmeticMixed": {
-      "one": "{open} compartimiento, {overrides} con su propia capacidad",
-      "other": "{open} compartimientos, {overrides} con su propia capacidad"
+      "one": "{open} compartimiento, {overrides}",
+      "other": "{open} compartimientos, {overrides}"
+    },
+    "ownCapacity": {
+      "one": "{count} con su propia capacidad",
+      "other": "{count} con su propia capacidad"
     },
     "withBlocked": {
       "one": "{text}, {count} bloqueado",
       "other": "{text}, {count} bloqueados"
     },
     "importing": "Importando: {done} de {total} hasta ahora",
-    "fill": "{media}: tus {count} discos llenarían el {pct}% de {places} lugares",
-    "fillWithThis": "{media}: tus {count} discos llenarían el {pct}% de {places} lugares, con esta repisa",
-    "fillNoShelf": "{media}: tus {count} discos todavía no tienen repisa",
-    "wontFit": "{count} no van a caber con {slack}% de espacio libre. Agrega compartimientos o sube la capacidad.",
+    "fill": {
+      "one": "{media}: tu {count} disco llenaría el {pct}% de {places}",
+      "other": "{media}: tus {count} discos llenarían el {pct}% de {places}"
+    },
+    "fillTaken": {
+      "one": "{media}: tu {count} disco ocupa {taken}, el {pct}% de {total}",
+      "other": "{media}: tus {count} discos ocupan {taken}, el {pct}% de {total}"
+    },
+    "fillEmpty": {
+      "one": "{media}: {count} lugar, libre por ahora",
+      "other": "{media}: {count} lugares, todos libres por ahora"
+    },
+    "fillNoShelf": {
+      "one": "{media}: tu {count} disco todavía no tiene repisa",
+      "other": "{media}: tus {count} discos todavía no tienen repisa"
+    },
+    "wontFit": {
+      "one": "{count} disco no va a caber con {slack}% de espacio libre. Agrega compartimientos o sube la capacidad.",
+      "other": "{count} discos no van a caber con {slack}% de espacio libre. Agrega compartimientos o sube la capacidad."
+    },
+    "wontFitPlaces": {
+      "one": "Te falta {count} lugar para dejar {slack}% de espacio libre. Agrega compartimientos o sube la capacidad.",
+      "other": "Te faltan {count} lugares para dejar {slack}% de espacio libre. Agrega compartimientos o sube la capacidad."
+    },
     "tapMode": "Qué hace tocar un compartimiento",
     "tapBlock": "Tocar para bloquear",
     "tapCapacity": "Tocar para poner capacidad",
@@ -480,6 +538,8 @@
     "thenBy": "Luego por",
     "none": "Ninguno",
     "ties": "Los empates siempre se resuelven por artista, luego año, luego título.",
+    "tiesYear": "El año es el de tu edición en Discogs, así que una reedición de 2019 se ordena como 2019.",
+    "tiesTitle": "Para mantener juntas todas las ediciones de un álbum, agrega {thenBy}: {title}.",
     "ignoreArticles": "No contar los artículos iniciales (“The Beatles” en la B en vez de la T, “Los Lobos” en la L)",
     "suggestedSingles": "Singles",
     "suggestedCds": "Repisa de CD",

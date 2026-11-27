@@ -68,7 +68,10 @@
     "signUpToSave": "Criar conta para salvar",
     "updating": "Atualizando do Discogs…",
     "buildTitle": "Monte sua estante",
-    "buildText": "{count} discos importados. Escolha seus móveis e sua ordem, e o app calcula onde vai cada disco.",
+    "buildText": {
+      "one": "{count} disco importado. Escolha seus móveis e sua ordem, e o app calcula onde vai cada disco.",
+      "other": "{count} discos importados. Escolha seus móveis e sua ordem, e o app calcula onde vai cada disco."
+    },
     "views": "Visualizações",
     "tabMap": "Mapa",
     "tabSetup": "Estantes e ordem",
@@ -247,7 +250,10 @@
   },
   "map": {
     "holdsOf": "{count} de {capacity}",
-    "places": "{count} lugares",
+    "places": {
+      "one": "{count} lugar",
+      "other": "{count} lugares"
+    },
     "blocked": "Bloqueado",
     "empty": "Vazio",
     "badge": "{count} de {capacity}",
@@ -369,6 +375,7 @@
   "builder": {
     "yourShelves": "Suas estantes",
     "flowOrder": "Os discos passam por elas nesta ordem.",
+    "room": "Espaço nas estantes",
     "addOne": "Adicione pelo menos uma estante para gerar o mapa.",
     "namesNeeded": "Cada estante precisa de um nome.",
     "generate": "Gerar o mapa",
@@ -390,6 +397,7 @@
       "one": "{count} disco vai ser colocado.",
       "other": "{count} discos vão ser colocados."
     },
+    "willPlaceNone": "Ainda não há discos: sua estante vai ser salva, pronta para o seu primeiro disco.",
     "leftover": {
       "one": "{count} disco não cabe. Ele vai aparecer como fora da estante.",
       "other": "{count} discos não cabem. Eles vão aparecer como fora da estante."
@@ -424,7 +432,15 @@
     },
     "slackReduced": "Só cabe usando parte do espaço livre que você pediu.",
     "saveFailed": "Não foi possível salvar suas estantes. Suas alterações continuam aqui: tente de novo.",
-    "cardLine": "{media}, {template}, {rows} × {cols}",
+    "cardLine": {
+      "one": "{media}, {count} nicho",
+      "other": "{media}, {count} nichos"
+    },
+    "cardLineCubes": {
+      "one": "{media}, {count} cubo",
+      "other": "{media}, {count} cubos"
+    },
+    "cardSection": "{line}, seção {section}",
     "holds": "Cabem {count}",
     "edit": "Editar",
     "moveUp": "Subir {name}",
@@ -441,28 +457,70 @@
     "cdRows": "Os CDs ficam em duas linhas por cubo (com uma divisória no meio), então cada linha de CDs é um nicho com a sua própria placa.",
     "cols": "Colunas",
     "perCompartment": "Discos por nicho",
-    "freeSpace": "Espaço livre (todas as estantes)",
+    "freeSpace": "Espaço livre",
+    "freeSpaceHint": "Espaço que fica livre para os discos que você adicionar depois.",
     "readIt": "Leitura",
     "byRows": "Por linhas (da esquerda para a direita)",
     "byColumns": "Por colunas (de cima para baixo)",
-    "thisHolds": "Nesta estante cabem {count} {media}",
+    "thisHolds": {
+      "lp": {
+        "one": "Nesta estante cabe {count} LP",
+        "other": "Nesta estante cabem {count} LPs"
+      },
+      "single": {
+        "one": "Nesta estante cabe {count} compacto",
+        "other": "Nesta estante cabem {count} compactos"
+      },
+      "cd": {
+        "one": "Nesta estante cabe {count} CD",
+        "other": "Nesta estante cabem {count} CDs"
+      }
+    },
+    "thisHoldsPlaces": {
+      "one": "Esta estante tem {count} lugar",
+      "other": "Esta estante tem {count} lugares"
+    },
     "arithmetic": {
-      "one": "{open} nicho × {capacity} discos",
-      "other": "{open} nichos × {capacity} discos"
+      "one": "{open} nicho × {capacity}",
+      "other": "{open} nichos × {capacity}"
     },
     "arithmeticMixed": {
-      "one": "{open} nicho, {overrides} com capacidade própria",
-      "other": "{open} nichos, {overrides} com capacidade própria"
+      "one": "{open} nicho, {overrides}",
+      "other": "{open} nichos, {overrides}"
+    },
+    "ownCapacity": {
+      "one": "{count} com capacidade própria",
+      "other": "{count} com capacidade própria"
     },
     "withBlocked": {
       "one": "{text}, {count} bloqueado",
       "other": "{text}, {count} bloqueados"
     },
     "importing": "Importando: {done} de {total} até agora",
-    "fill": "{media}: seus {count} discos encheriam {pct}% de {places} lugares",
-    "fillWithThis": "{media}: seus {count} discos encheriam {pct}% de {places} lugares, com esta estante",
-    "fillNoShelf": "{media}: seus {count} discos ainda não têm estante",
-    "wontFit": "{count} não vão caber com {slack}% de espaço livre. Adicione nichos ou aumente a capacidade.",
+    "fill": {
+      "one": "{media}: seu {count} disco encheria {pct}% de {places}",
+      "other": "{media}: seus {count} discos encheriam {pct}% de {places}"
+    },
+    "fillTaken": {
+      "one": "{media}: seu {count} disco ocupa {taken}, {pct}% de {total}",
+      "other": "{media}: seus {count} discos ocupam {taken}, {pct}% de {total}"
+    },
+    "fillEmpty": {
+      "one": "{media}: {count} lugar, livre por enquanto",
+      "other": "{media}: {count} lugares, todos livres por enquanto"
+    },
+    "fillNoShelf": {
+      "one": "{media}: seu {count} disco ainda não tem estante",
+      "other": "{media}: seus {count} discos ainda não têm estante"
+    },
+    "wontFit": {
+      "one": "{count} disco não vai caber com {slack}% de espaço livre. Adicione nichos ou aumente a capacidade.",
+      "other": "{count} discos não vão caber com {slack}% de espaço livre. Adicione nichos ou aumente a capacidade."
+    },
+    "wontFitPlaces": {
+      "one": "Falta {count} lugar para deixar {slack}% de espaço livre. Adicione nichos ou aumente a capacidade.",
+      "other": "Faltam {count} lugares para deixar {slack}% de espaço livre. Adicione nichos ou aumente a capacidade."
+    },
     "tapMode": "O que tocar em um nicho faz",
     "tapBlock": "Tocar para bloquear",
     "tapCapacity": "Tocar para definir a capacidade",
@@ -480,6 +538,8 @@
     "thenBy": "Depois por",
     "none": "Nenhum",
     "ties": "Os empates sempre se resolvem por artista, depois ano, depois título.",
+    "tiesYear": "O ano é o da sua edição no Discogs, então uma reedição de 2019 conta como 2019.",
+    "tiesTitle": "Para manter juntas todas as edições de um álbum, adicione {thenBy}: {title}.",
     "ignoreArticles": "Ignorar os artigos iniciais (“The Beatles” no B em vez do T, “Los Lobos” no L)",
     "suggestedSingles": "Compactos",
     "suggestedCds": "Estante de CD",

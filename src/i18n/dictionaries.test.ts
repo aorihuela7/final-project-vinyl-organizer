@@ -43,6 +43,25 @@ describe("translations", () => {
     expect(translate("en", "common.records", { count: 1392 })).toBe("1,392 records");
   });
 
+  it("words the shelf builder's counts right for one and for many", () => {
+    // A shelf's card: what it holds and how many compartments (cubes on CD shelves built from cubes).
+    expect(translate("en", "builder.cardLine", { media: "LPs (12″ and 10″)", count: 1 })).toBe("LPs (12″ and 10″), 1 compartment");
+    expect(translate("es", "builder.cardLineCubes", { media: "CD", count: 25 })).toBe("CD, 25 cubos");
+    expect(translate("pt", "builder.cardSection", { line: "LPs (12″ e 10″), 16 nichos", section: "Jazz" })).toBe("LPs (12″ e 10″), 16 nichos, seção Jazz");
+    // Totals: "1 LP", not "1 LPs"; "1 compartment × 1 record".
+    expect(translate("en", "builder.thisHolds.lp", { count: 1 })).toBe("This shelf holds 1 LP");
+    expect(translate("es", "builder.thisHolds.single", { count: 300 })).toBe("En esta repisa caben 300 singles");
+    const oneRecord = translate("en", "common.records", { count: 1 });
+    expect(translate("en", "builder.arithmetic", { count: 1, open: 1, capacity: oneRecord })).toBe("1 compartment × 1 record");
+    // With thickness by format, records and the places they take stay apart.
+    const taken = translate("en", "map.places", { count: 1022 });
+    expect(translate("en", "builder.fillTaken", { media: "LPs", count: 871, taken, pct: 91, total: 1120 })).toBe("LPs: your 871 records take 1,022 places, 91% of 1,120");
+    expect(translate("pt", "builder.wontFitPlaces", { count: 1, slack: 10 })).toBe("Falta 1 lugar para deixar 10% de espaço livre. Adicione nichos ou aumente a capacidade.");
+    expect(translate("es", "builder.wontFit", { count: 1, slack: 10 })).toBe("1 disco no va a caber con 10% de espacio libre. Agrega compartimientos o sube la capacidad.");
+    expect(translate("en", "builder.fillEmpty", { media: "Singles (7″)", count: 300 })).toBe("Singles (7″): 300 places, all free for now");
+    expect(translate("en", "app.buildText", { count: 1 })).toMatch(/^1 record imported\./);
+  });
+
   it("translates the 15 Discogs genres and keeps unknown ones as they are", () => {
     expect(genreName("es", "Folk, World, & Country")).toBe("Folk, world y country");
     expect(genreName("pt", "Stage & Screen")).toBe("Cinema e teatro");

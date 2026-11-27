@@ -7,7 +7,7 @@ import { activeShareTokenRemote, createShareLinkRemote, revokeShareLinksRemote }
 import { FRESHNESS_MS } from "@/lib/config";
 import { useI18n } from "@/i18n/client";
 import { LOCALE_TAGS } from "@/i18n/core";
-import { btnPrimarySm, btnSecondarySm, card, input } from "../ui";
+import { btnDangerSm, btnPrimarySm, btnSecondarySm, card, input } from "../ui";
 
 /**
  * Guest mode for the owner: create, copy, renew, or turn off the read-only
@@ -108,7 +108,7 @@ export function ShareCard({
                     setMessage(t("share.revoked"));
                   })
                 }
-                className={`${btnSecondarySm} border-danger text-danger`}
+                className={btnDangerSm}
               >
                 {t("share.revoke")}
               </button>

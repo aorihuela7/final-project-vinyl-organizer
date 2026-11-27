@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SORT_LEVELS, type ShelfMedia, type SortLevel } from "@/lib/layout";
 import {
   changeMedia,
@@ -12,6 +12,7 @@ import {
   resizeAndRename,
   sizeLabel,
   uniqueShelfName,
+  templateLabel,
   templateSizeLabel,
   type CompartmentConfig,
   type FurnitureConfig,
@@ -19,12 +20,14 @@ import {
   type StoredRecord,
 } from "@/lib/shelf/model";
 import { sectionNames, slotPlace } from "@/lib/shelf/describe";
-import { groupFills, shelfHolds, type FillRecord } from "@/lib/shelf/capacity";
+import { groupFills, openUnits, shelfHolds, type FillRecord, type GroupFill } from "@/lib/shelf/capacity";
 import { MAX_COLS, MAX_CUBE_ROWS, TEMPLATES, compartmentAspect, isBoxTemplate, rowsPerCube, type TemplateId } from "@/lib/shelf/templates";
+import { suggestTitleLevel } from "@/lib/shelf/sort-hint";
+import { miniSize } from "@/lib/visual/mini";
 import { useI18n } from "@/i18n/client";
 import type { Translator } from "@/i18n/core";
 import { genreName } from "@/i18n/core";
-import { Banner, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, card } from "../ui";
+import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, card } from "../ui";
 import { Furniture, shelfCells, type CompartmentProps } from "./furniture";
 import { Sheet } from "./sheet";
 import type { MapPreview, ShelfApp } from "./use-shelf-app";
@@ -33,6 +36,11 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 const field = "flex flex-col gap-1 text-sm text-muted";
 const control = "rounded-[18px] border border-input-line bg-white px-3.5 py-2 text-[15px] text-ink disabled:opacity-50";
+
+/** Gives an element focus once React has drawn it (the next frame), so keyboard focus is never left on the page. */
+function focusSoon(id: string) {
+  requestAnimationFrame(() => document.getElementById(id)?.focus());
+}
 
 /**
  * A number you can clear and type over, as on a phone: what you type stays as
@@ -52,6 +60,8 @@ function NumberField({
   className = control,
   placeholder,
   autoFocus,
+  id,
+  describedBy,
 }: {
   value: number | null;
   min: number;
@@ -63,6 +73,8 @@ function NumberField({
   className?: string;
   placeholder?: string;
   autoFocus?: boolean;
+  id?: string;
+  describedBy?: string;
 }) {
   const [text, setText] = useState<string | null>(null);
   const typing = useRef<typeof onTyping>(undefined);
@@ -85,10 +97,12 @@ function NumberField({
     <input
       type="number"
       inputMode="numeric"
+      id={id}
       min={min}
       max={max}
       placeholder={placeholder}
       autoFocus={autoFocus}
+      aria-describedby={describedBy}
       value={text ?? (value === null ? "" : String(value))}
       onChange={(e) => {
         if (text === null) {
@@ -149,7 +163,11 @@ function withTemplate(t: Translator["t"], f: FurnitureConfig, id: TemplateId): F
   return { ...next, name };
 }
 
-/** Shelves & order: the shelves as walnut furniture, one open in the builder at a time, and the sort order. No drag and drop. */
+/**
+ * Shelves & order: the shelves as walnut furniture, one open in the builder at
+ * a time, the room on them (free space, thickness by format, and how full each
+ * format would be), and the sort order. No drag and drop.
+ */
 export function SetupView({
   app,
   initial,
@@ -199,6 +217,8 @@ export function SetupView({
   const [openKey, setOpenKey] = useState<string | null>(() =>
     prepared ? prepared.key : initial.furniture.length > 0 && !hasMap ? [...initial.furniture].sort((a, b) => a.sortIndex - b.sortIndex)[0]!.key : null,
   );
+  const openShelf = (key: string) => setOpenKey(key);
+  const closeShelf = () => setOpenKey(null);
   const preparedKey = prepared?.key;
   useEffect(() => {
     if (!preparedKey) return;
@@ -207,7 +227,24 @@ export function SetupView({
     return () => clearTimeout(timer);
   }, [preparedKey]);
 
-  // Records per group, or places with thickness by format (a double album counts 2).
+  // While the sticky bar is up, the page's scroll padding is its height (it grows with the unsaved note and the
+  // missing-name reason): a control that gets focus, by Tab or by opening, scrolls in above the bar, not under it.
+  const measureBar = useCallback((bar: HTMLDivElement | null) => {
+    if (!bar) return;
+    const root = document.documentElement;
+    const apply = () => {
+      root.style.scrollPaddingBottom = `${Math.ceil(bar.getBoundingClientRect().height) + 12}px`;
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      root.style.scrollPaddingBottom = "";
+    };
+  }, []);
+
+  // Places per group with thickness by format (a double album takes 2), records otherwise: what a new shelf should hold.
   const thickness = !!draft.settings.thicknessByFormat;
   const counts = useMemo<Counts>(() => {
     const c: Counts = { lp: 0, single: 0, cd: 0, other: 0 };
@@ -216,6 +253,7 @@ export function SetupView({
   }, [records, thickness]);
   // What the live meters need of each record: its group, its genre (for sections), and its places.
   const fillRecords = useMemo<FillRecord[]>(() => records.map((r) => ({ media: groupOf(r), genre: r.genre, places: thickness ? discsOf(r) : 1 })), [records, thickness]);
+  const fills = useMemo(() => groupFills(draft.furniture, fillRecords, draft.settings.slackPct), [draft.furniture, fillRecords, draft.settings.slackPct]);
 
   const sorted = (list: readonly FurnitureConfig[]) => [...list].sort((a, b) => a.sortIndex - b.sortIndex);
   const furniture = sorted(draft.furniture);
@@ -256,7 +294,7 @@ export function SetupView({
       removed: [...e.removed, { shelf, at }],
     }));
     if (openKey === key) setOpenKey(null);
-    requestAnimationFrame(() => document.getElementById(`undo-remove-${key}`)?.focus());
+    focusSoon(`undo-remove-${key}`);
   };
 
   const restore = (entry: RemovedShelf) => {
@@ -268,7 +306,7 @@ export function SetupView({
       list.splice(above, 0, { ...entry.shelf, name: uniqueShelfName(entry.shelf.name, list.map((f) => f.name)) });
       return { ...e, config: { ...e.config, furniture: reindex(list) }, removed: e.removed.filter((x) => x !== entry) };
     });
-    requestAnimationFrame(() => document.getElementById(`shelf-card-${entry.shelf.key}`)?.querySelector("button")?.focus());
+    focusSoon(`edit-shelf-${entry.shelf.key}`);
   };
 
   const add = (id: TemplateId) => {
@@ -278,7 +316,7 @@ export function SetupView({
     const media: ShelfMedia = id === "record_box" && counts.single > 0 && !hasSinglesShelf ? "single" : biggest;
     const shelf = newFurniture(id, draft.furniture.length, media, uniqueShelfName(shelfName(t, id), draft.furniture.map((f) => f.name)));
     setDraft((d) => ({ ...d, furniture: [...d.furniture, shelf] }));
-    setOpenKey(shelf.key);
+    openShelf(shelf.key);
   };
 
   const setLevel = (i: number, value: SortLevel | "") =>
@@ -334,13 +372,11 @@ export function SetupView({
                 furniture={f}
                 sectionOptions={sectionOptions}
                 all={draft.furniture}
-                fillRecords={fillRecords}
-                slackPct={draft.settings.slackPct}
-                onSlack={setSlack}
-                importing={app.syncJob?.items_total ? { done: app.syncJob.items_done, total: app.syncJob.items_total } : null}
+                fills={fills}
+                thickness={thickness}
                 onChange={(change) => update(f.key, change)}
                 onTyping={setTyping}
-                onClose={() => setOpenKey(null)}
+                onClose={closeShelf}
               />
             ) : (
               <ShelfCard
@@ -348,7 +384,7 @@ export function SetupView({
                 furniture={f}
                 first={row.index === 0}
                 last={row.index === furniture.length - 1}
-                onEdit={() => setOpenKey(f.key)}
+                onEdit={() => openShelf(f.key)}
                 onMove={(delta) => move(f.key, delta)}
                 onRemove={() => remove(f.key)}
               />
@@ -374,13 +410,21 @@ export function SetupView({
         <TemplatePicker onAdd={add} />
       </section>
 
+      <RoomCard
+        fills={fills}
+        slackPct={draft.settings.slackPct}
+        thickness={thickness}
+        importing={app.syncJob?.items_total ? { done: app.syncJob.items_done, total: app.syncJob.items_total } : null}
+        onSlack={setSlack}
+        onThickness={(v) => setDraft((d) => ({ ...d, settings: { ...d.settings, thicknessByFormat: v } }))}
+        onTyping={setTyping}
+      />
+
       <SortOrder
         levels={draft.settings.sortLevels}
         ignoreArticles={draft.settings.ignoreArticles}
-        thickness={!!draft.settings.thicknessByFormat}
         onLevel={setLevel}
         onIgnoreArticles={(v) => setDraft((d) => ({ ...d, settings: { ...d.settings, ignoreArticles: v } }))}
-        onThickness={(v) => setDraft((d) => ({ ...d, settings: { ...d.settings, thicknessByFormat: v } }))}
       />
 
       {hasMap && !editing ? (
@@ -391,7 +435,11 @@ export function SetupView({
           </button>
         </div>
       ) : (
-        <div className="sticky bottom-0 -mx-4 flex flex-col gap-1.5 border-t border-input-line/60 bg-wall/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+        <div
+          ref={measureBar}
+          data-setup-bar
+          className="sticky bottom-0 -mx-4 flex flex-col gap-1.5 border-t border-input-line/60 bg-wall/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6"
+        >
           {confirmDiscard ? (
             <div role="alert" className="flex flex-col gap-2">
               <p className="text-sm font-semibold text-ink">{t("builder.discardTitle")}</p>
@@ -441,6 +489,9 @@ export function SetupView({
           <div className="flex flex-col gap-3 text-sm text-ink">
             {preview.hasMap ? (
               <p>{preview.changed === 0 ? t("builder.willChangeNone") : t("builder.willChange", { count: preview.changed })}</p>
+            ) : records.length === 0 ? (
+              // Started from scratch: nothing to place, the shelf waits for its first record.
+              <p>{t("builder.willPlaceNone")}</p>
             ) : (
               <p>{t("builder.willPlace", { count: preview.placed })}</p>
             )}
@@ -487,7 +538,110 @@ export function SetupView({
   );
 }
 
-/** A saved or suggested shelf, closed: what it is and how much it holds. */
+/**
+ * What every shelf shares, always in view: the free space to leave, whether
+ * double albums take two places, and how full each format would be with the
+ * shelves as they're being edited. With thickness by format, records and the
+ * places they take are told apart.
+ */
+function RoomCard({
+  fills,
+  slackPct,
+  thickness,
+  importing,
+  onSlack,
+  onThickness,
+  onTyping,
+}: {
+  fills: GroupFill[];
+  slackPct: number;
+  thickness: boolean;
+  importing: { done: number; total: number } | null;
+  onSlack: (v: number) => void;
+  onThickness: (v: boolean) => void;
+  onTyping: (typing: boolean) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <section className={`${card} flex flex-col gap-3.5 p-[18px]`} aria-labelledby="room-heading" data-room>
+      <h2 id="room-heading" className="font-display text-2xl text-ink">
+        {t("builder.room")}
+      </h2>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="free-space" className="text-sm text-muted">
+          {t("builder.freeSpace")}
+        </label>
+        <span className="flex items-center gap-2 text-ink">
+          <NumberField
+            id="free-space"
+            value={slackPct}
+            min={0}
+            max={50}
+            onTyping={onTyping}
+            onCommit={(slack) => slack !== null && onSlack(slack)}
+            describedBy="free-space-hint"
+            className={`${control} w-24`}
+          />
+          <span aria-hidden>%</span>
+        </span>
+        <p id="free-space-hint" className="text-xs text-muted">
+          {t("builder.freeSpaceHint")}
+        </p>
+      </div>
+      <label className="flex items-start gap-2 text-sm text-ink">
+        <input type="checkbox" checked={thickness} onChange={(e) => onThickness(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-ink" />
+        {t("builder.thickness")}
+      </label>
+      <div className="grid gap-2.5" aria-live="polite">
+        {importing && <p className="text-sm text-muted">{t("builder.importing", { done: importing.done, total: importing.total })}</p>}
+        {fills.map((g) => (
+          <FillMeter key={g.media} fill={g} thickness={thickness} slackPct={slackPct} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** How full one format group would be: a sentence, a meter, and what won't fit or has no shelf. */
+function FillMeter({ fill: g, thickness, slackPct }: { fill: GroupFill; thickness: boolean; slackPct: number }) {
+  const { t, locale, list } = useI18n();
+  const media = t(`media.${g.media}`);
+  const over = g.wontFit > 0;
+  const text =
+    g.places === 0
+      ? t("builder.fillNoShelf", { media, count: g.noShelf })
+      : g.records === 0
+        ? t("builder.fillEmpty", { media, count: g.places })
+        : thickness
+          ? t("builder.fillTaken", { media, count: g.records, taken: t("map.places", { count: g.taken }), pct: g.pct, total: g.places })
+          : t("builder.fill", { media, count: g.records, pct: g.pct, places: t("map.places", { count: g.places }) });
+  return (
+    <div className="grid gap-1 text-sm text-ink">
+      <div>{text}</div>
+      {/* No places, nothing to fill: no meter, and no "won't fit" (a shelf is missing, not room). */}
+      {g.places > 0 && (
+        <div className="h-3 overflow-hidden rounded-[6px] bg-meter-track shadow-[inset_0_1px_2px_rgb(0_0_0/0.15)]" aria-hidden>
+          <div className="h-full" style={{ width: `${Math.min(100, g.pct)}%`, background: over ? "var(--color-mustard)" : "var(--gradient-meter)" }} />
+        </div>
+      )}
+      {over && (
+        <p className="font-semibold text-warning">
+          {/* With thickness by format it's places that are missing, not records. */}
+          {t(thickness ? "builder.wontFitPlaces" : "builder.wontFit", { count: g.wontFit, slack: slackPct })}
+        </p>
+      )}
+      {g.places > 0 && g.noShelf > 0 && (
+        <p className="font-semibold text-warning">{t(`builder.outsideSections.${g.media}`, { count: g.noShelf, sections: sectionNames(g.sections, locale, list) })}</p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A saved or suggested shelf, closed: a small drawing, its name (up to two
+ * lines, never cut to a letter), what it holds and how many compartments, and
+ * its actions, which get a row of their own on phones.
+ */
 function ShelfCard({
   furniture: f,
   first,
@@ -503,30 +657,39 @@ function ShelfCard({
   onMove: (delta: number) => void;
   onRemove: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale, list } = useI18n();
   const holds = shelfHolds(f);
+  // The name already carries the size: the line says what it holds and how many compartments (cubes, on CD shelves built from cubes).
+  const units = openUnits(f);
+  const media = t(`media.${f.media}`);
+  const counted = t(units.unit === "cube" ? "builder.cardLineCubes" : "builder.cardLine", { media, count: units.count });
+  const line = f.section ? t("builder.cardSection", { line: counted, section: sectionNames([f.section], locale, list) }) : counted;
   return (
-    <article id={`shelf-card-${f.key}`} className={`${card} flex flex-wrap items-center gap-3 p-3`} aria-label={f.name.trim() || t("builder.nameMissing")}>
-      <MiniFurniture
-        rows={f.rows}
-        cols={f.cols}
-        blocked={f.compartments.filter((c) => c.status === "blocked").map((c) => `${c.row}:${c.col}`)}
-        box={isBoxTemplate(f.template)}
-        perCube={rowsPerCube(f.template, f.media)}
-      />
-      <div className="min-w-0 flex-1">
+    <article
+      id={`shelf-card-${f.key}`}
+      className={`${card} grid grid-cols-[72px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-3 sm:grid-cols-[72px_minmax(0,1fr)_auto_auto]`}
+      aria-label={f.name.trim() || t("builder.nameMissing")}
+    >
+      <span className="flex justify-center">
+        <MiniFurniture
+          rows={f.rows}
+          cols={f.cols}
+          blocked={f.compartments.filter((c) => c.status === "blocked").map((c) => `${c.row}:${c.col}`)}
+          box={isBoxTemplate(f.template)}
+          perCube={rowsPerCube(f.template, f.media)}
+        />
+      </span>
+      <div className="min-w-0">
         {f.name.trim() ? (
-          <p className="truncate font-display text-lg text-ink">{f.name}</p>
+          <p className="line-clamp-2 font-display text-lg leading-snug text-ink [overflow-wrap:anywhere]">{f.name}</p>
         ) : (
           <p className="text-sm font-semibold text-warning">{t("builder.nameMissing")}</p>
         )}
-        <p className="truncate text-sm text-muted">
-          {t("builder.cardLine", { media: t(`media.${f.media}`), template: t(`templates.${f.template}`), rows: f.rows, cols: f.cols })}
-        </p>
+        <p className="text-sm text-muted">{line}</p>
       </div>
-      <p className="font-display text-sm text-ink tabular-nums">{t("builder.holds", { count: holds.places })}</p>
-      <div className="flex gap-1">
-        <button type="button" onClick={onEdit} className={btnSecondarySm}>
+      <p className="text-right font-display text-sm text-ink tabular-nums">{t("builder.holds", { count: holds.places })}</p>
+      <div className="col-span-full flex items-center justify-end gap-1 sm:col-span-1">
+        <button id={`edit-shelf-${f.key}`} type="button" onClick={onEdit} className={btnSecondarySm}>
           {t("builder.edit")}
         </button>
         <button type="button" aria-label={t("builder.moveUp", { name: f.name })} disabled={first} onClick={() => onMove(-1)} className={`${btnSecondarySm} px-3`}>
@@ -535,7 +698,7 @@ function ShelfCard({
         <button type="button" aria-label={t("builder.moveDown", { name: f.name })} disabled={last} onClick={() => onMove(1)} className={`${btnSecondarySm} px-3`}>
           ↓
         </button>
-        <button type="button" aria-label={t("builder.remove", { name: f.name })} onClick={onRemove} className={`${btnSecondarySm} border-danger px-3 text-danger`}>
+        <button type="button" aria-label={t("builder.remove", { name: f.name })} onClick={onRemove} className={`${btnDangerSm} ml-2 px-3`}>
           ✕
         </button>
       </div>
@@ -543,15 +706,18 @@ function ShelfCard({
   );
 }
 
-/** The shelf being created or edited: the form, what it holds (live), and a preview to tap. */
+/**
+ * The shelf being created or edited: what shapes it (name, template, format,
+ * rows, columns), the drawing to tap, then what it holds (live) and the rest
+ * of its settings. On phones the drawing comes right after the fields that
+ * change it; from 900 px up it stands to the right of both cards.
+ */
 function ShelfBuilder({
   furniture: f,
   sectionOptions,
   all,
-  fillRecords,
-  slackPct,
-  onSlack,
-  importing,
+  fills,
+  thickness,
   onChange,
   onTyping,
   onClose,
@@ -559,20 +725,22 @@ function ShelfBuilder({
   furniture: FurnitureConfig;
   sectionOptions: { genres: string[] };
   all: FurnitureConfig[];
-  fillRecords: FillRecord[];
-  slackPct: number;
-  onSlack: (v: number) => void;
-  importing: { done: number; total: number } | null;
+  fills: GroupFill[];
+  thickness: boolean;
   onChange: (change: (f: FurnitureConfig) => FurnitureConfig) => void;
   onTyping: (typing: boolean) => void;
   onClose: () => void;
 }) {
-  const { t, n, locale, list } = useI18n();
+  const { t, n, locale } = useI18n();
   const [tapMode, setTapMode] = useState<"block" | "capacity">("block");
   const [editing, setEditing] = useState<{ row: number; col: number } | null>(null);
+  const editor = useRef<HTMLDivElement>(null);
+  // The capacity field opens above the drawing: all of it in view (its Done and its hint too), above the sticky bar.
+  useEffect(() => {
+    if (editing) editor.current?.scrollIntoView({ block: "nearest" });
+  }, [editing]);
   const id = `shelf-${f.key}`;
   const holds = shelfHolds(f);
-  const fills = groupFills(all, fillRecords, slackPct);
   // This shelf has a section, and records of its format outside the sections have nowhere to go.
   const noRest = !!f.section && (fills.find((g) => g.media === f.media)?.noShelf ?? 0) > 0;
   const editingCell = editing ? f.compartments.find((c) => c.row === editing.row && c.col === editing.col) : undefined;
@@ -588,6 +756,7 @@ function ShelfBuilder({
       compartments: x.compartments.map((c) => (c.row === row && c.col === col ? { ...c, status: c.status === "blocked" ? "available" : "blocked" } : c)),
     }));
   };
+  const closeEditor = () => setEditing(null);
 
   // CDs stand in two rows per cube: changeMedia splits or joins the rows.
   // A name that changes with the size stays unique among the shelves.
@@ -609,14 +778,22 @@ function ShelfBuilder({
     });
   };
 
+  // With thickness by format the shelf's capacity is in places (a double album takes two), so the totals say places.
+  const unit = (count: number) => (thickness ? t("map.places", { count }) : t("common.records", { count }));
   const arithmetic =
     holds.overrides > 0
-      ? t("builder.arithmeticMixed", { count: holds.open, open: holds.open, overrides: holds.overrides })
-      : t("builder.arithmetic", { count: holds.open, open: holds.open, capacity: f.defaultCapacity });
+      ? t("builder.arithmeticMixed", { count: holds.open, open: holds.open, overrides: t("builder.ownCapacity", { count: holds.overrides }) })
+      : t("builder.arithmetic", { count: holds.open, open: holds.open, capacity: unit(f.defaultCapacity) });
+  const total = thickness ? t("builder.thisHoldsPlaces", { count: holds.places }) : t(`builder.thisHolds.${f.media}`, { count: holds.places });
 
   return (
-    <article id={id} className="scroll-mt-4 grid items-start gap-[22px] min-[900px]:grid-cols-2" aria-labelledby={`${id}-title`}>
-      <div className={`${card} flex flex-col gap-3.5 p-[18px]`}>
+    <article
+      id={id}
+      className="scroll-mt-4 grid items-start gap-[22px] min-[900px]:grid-cols-2 min-[900px]:grid-rows-[auto_1fr]"
+      aria-labelledby={`${id}-title`}
+    >
+      {/* What gives the shelf its shape: the drawing comes right after these on phones. */}
+      <div className={`${card} flex flex-col gap-3.5 p-[18px] min-[900px]:col-start-1 min-[900px]:row-start-1`}>
         <div className="flex items-start justify-between gap-2">
           <h3 id={`${id}-title`} className="font-display text-xl text-ink">
             {f.name.trim() || t("builder.newShelf")}
@@ -657,7 +834,8 @@ function ShelfBuilder({
             >
               {TEMPLATES.map((tpl) => (
                 <option key={tpl.id} value={tpl.id}>
-                  {t(`templates.${tpl.id}`)}
+                  {/* The shelf's own template, once resized, is named by its kind alone ("Tower"), so it never contradicts the size in the shelf's name. */}
+                  {tpl.id === f.template ? templateLabel(t(`templates.${tpl.id}`), f) : t(`templates.${tpl.id}`)}
                 </option>
               ))}
             </select>
@@ -688,7 +866,72 @@ function ShelfBuilder({
             <NumberField value={f.cols} min={1} max={MAX_COLS} onTyping={onTyping} onCommit={(cols) => cols !== null && resize(f.rows, cols)} />
           </label>
           {perCube === 2 && <p className="col-span-2 -mt-1 text-xs text-muted">{t("builder.cdRows")}</p>}
-          <label className={field}>
+        </div>
+      </div>
+
+      {/* The drawing to tap: blocked compartments and the order records flow in. */}
+      <div className="flex min-w-0 flex-col gap-2 min-[900px]:col-start-2 min-[900px]:row-span-2 min-[900px]:row-start-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted">{tapMode === "block" ? t("builder.tapToBlockHint") : t("builder.tapCapacityHint")}</p>
+          <div className="flex rounded-pill border border-input-line bg-paper p-0.5 text-sm" role="group" aria-label={t("builder.tapMode")}>
+            {(["block", "capacity"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={tapMode === m}
+                onClick={() => {
+                  setTapMode(m);
+                  setEditing(null);
+                }}
+                className={`rounded-pill px-3.5 py-2.5 font-semibold ${tapMode === m ? "bg-ink text-paper" : "text-muted"}`}
+              >
+                {t(m === "block" ? "builder.tapBlock" : "builder.tapCapacity")}
+              </button>
+            ))}
+          </div>
+        </div>
+        {editing && editingCell && (
+          <div ref={editor} className={`${card} flex flex-wrap items-end gap-2 p-3 text-sm`}>
+            <label className={field}>
+              {t("builder.capacityOf", { place: slotPlace(editing, f, t) })}
+              <NumberField
+                key={`${editing.row}:${editing.col}`}
+                value={editingCell.capacity ?? null}
+                min={1}
+                max={1000}
+                allowEmpty
+                autoFocus
+                onTyping={onTyping}
+                placeholder={String(f.defaultCapacity)}
+                describedBy={`${id}-capacity-empty`}
+                onCommit={(value) =>
+                  onChange((x) => ({
+                    ...x,
+                    compartments: x.compartments.map((c) => (c.row === editing.row && c.col === editing.col ? { ...c, capacity: value } : c)),
+                  }))
+                }
+                className={`${control} w-28`}
+              />
+            </label>
+            <button type="button" onClick={closeEditor} className={btnSecondarySm}>
+              {t("common.done")}
+            </button>
+            <p id={`${id}-capacity-empty`} className="w-full text-xs text-muted">
+              {t("builder.capacityEmpty", { count: n(f.defaultCapacity) })}
+            </p>
+          </div>
+        )}
+        <PreviewFurniture furniture={f} onTap={tap} editing={editing} places={holds.places} tapMode={tapMode} />
+      </div>
+
+      {/* What it holds, live, and the rest of its settings. */}
+      <div className={`${card} flex flex-col gap-3.5 p-[18px] min-[900px]:col-start-1 min-[900px]:row-start-2`}>
+        <p className="surface-walnut m-0 rounded-[4px] px-3.5 py-3" aria-live="polite">
+          <strong className="block font-display text-[22px] font-normal">{total}</strong>
+          <span className="text-[13px] opacity-85">{holds.blocked > 0 ? t("builder.withBlocked", { text: arithmetic, count: holds.blocked }) : arithmetic}</span>
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <label className={`${field} col-span-2 sm:col-span-1`}>
             {t("builder.perCompartment")}
             <NumberField
               value={f.defaultCapacity}
@@ -697,13 +940,6 @@ function ShelfBuilder({
               onTyping={onTyping}
               onCommit={(capacity) => capacity !== null && onChange((x) => ({ ...x, defaultCapacity: capacity }))}
             />
-          </label>
-          <label className={field}>
-            {t("builder.freeSpace")}
-            <span className="flex items-center gap-2">
-              <NumberField value={slackPct} min={0} max={50} onTyping={onTyping} onCommit={(slack) => slack !== null && onSlack(slack)} className={`${control} w-full`} />
-              <span aria-hidden>%</span>
-            </span>
           </label>
           {/* The only way to match the map to the real shelf: the capacity is an estimate. */}
           <p className="col-span-2 -mt-1 text-xs text-muted">{t("builder.capacityHint")}</p>
@@ -732,96 +968,16 @@ function ShelfBuilder({
             </div>
           </fieldset>
         </div>
-
-        <p className="surface-walnut m-0 rounded-[4px] px-3.5 py-3" aria-live="polite">
-          <strong className="block font-display text-[22px] font-normal">{t("builder.thisHolds", { count: holds.places, media: t(`mediaShort.${f.media}`) })}</strong>
-          <span className="text-[13px] opacity-85">{holds.blocked > 0 ? t("builder.withBlocked", { text: arithmetic, count: holds.blocked }) : arithmetic}</span>
-        </p>
-
-        <div className="grid gap-2.5" aria-live="polite">
-          {importing && <p className="text-sm text-muted">{t("builder.importing", { done: importing.done, total: importing.total })}</p>}
-          {fills.map((g) => {
-            const over = g.wontFit > 0;
-            return (
-              <div key={g.media} className="grid gap-1 text-sm text-ink">
-                <div>
-                  {g.places > 0
-                    ? t(g.media === f.media ? "builder.fillWithThis" : "builder.fill", { media: t(`media.${g.media}`), count: g.records, pct: g.pct, places: g.places })
-                    : t("builder.fillNoShelf", { media: t(`media.${g.media}`), count: g.noShelf })}
-                </div>
-                {/* No places, nothing to fill: no meter, and no "won't fit" (a shelf is missing, not room). */}
-                {g.places > 0 && (
-                  <div className="h-3 overflow-hidden rounded-[6px] bg-meter-track shadow-[inset_0_1px_2px_rgb(0_0_0/0.15)]" aria-hidden>
-                    <div className="h-full" style={{ width: `${Math.min(100, g.pct)}%`, background: over ? "var(--color-mustard)" : "var(--gradient-meter)" }} />
-                  </div>
-                )}
-                {over && <p className="font-semibold text-warning">{t("builder.wontFit", { count: g.wontFit, slack: slackPct })}</p>}
-                {g.places > 0 && g.noShelf > 0 && (
-                  <p className="font-semibold text-warning">
-                    {t(`builder.outsideSections.${g.media}`, { count: g.noShelf, sections: sectionNames(g.sections, locale, list) })}
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-muted">{tapMode === "block" ? t("builder.tapToBlockHint") : t("builder.tapCapacityHint")}</p>
-          <div className="flex rounded-pill border border-input-line bg-paper p-0.5 text-xs" role="group" aria-label={t("builder.tapMode")}>
-            {(["block", "capacity"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={tapMode === m}
-                onClick={() => {
-                  setTapMode(m);
-                  setEditing(null);
-                }}
-                className={`rounded-pill px-3 py-1 font-semibold ${tapMode === m ? "bg-ink text-paper" : "text-muted"}`}
-              >
-                {t(m === "block" ? "builder.tapBlock" : "builder.tapCapacity")}
-              </button>
-            ))}
-          </div>
-        </div>
-        <PreviewFurniture furniture={f} onTap={tap} editing={editing} places={holds.places} tapMode={tapMode} />
-        {editing && editingCell && (
-          <div className={`${card} flex flex-wrap items-end gap-2 p-3 text-sm`}>
-            <label className={field}>
-              {t("builder.capacityOf", { place: slotPlace(editing, f, t) })}
-              <NumberField
-                key={`${editing.row}:${editing.col}`}
-                value={editingCell.capacity ?? null}
-                min={1}
-                max={1000}
-                allowEmpty
-                autoFocus
-                onTyping={onTyping}
-                placeholder={String(f.defaultCapacity)}
-                onCommit={(value) =>
-                  onChange((x) => ({
-                    ...x,
-                    compartments: x.compartments.map((c) => (c.row === editing.row && c.col === editing.col ? { ...c, capacity: value } : c)),
-                  }))
-                }
-                className={`${control} w-28`}
-              />
-            </label>
-            <button type="button" onClick={() => setEditing(null)} className={btnSecondarySm}>
-              {t("common.done")}
-            </button>
-            <p className="w-full text-xs text-muted">{t("builder.capacityEmpty", { count: n(f.defaultCapacity) })}</p>
-          </div>
-        )}
       </div>
     </article>
   );
 }
 
-/** The shelf as walnut furniture, numbered in the order records flow, so you can check it matches how you read it. */
+/**
+ * The shelf as walnut furniture, numbered in the order records flow, so you
+ * can check it matches how you read it. Compartments never get narrower than
+ * about 36 px: a wide shelf scrolls sideways instead of turning into dots.
+ */
 function PreviewFurniture({
   furniture: f,
   onTap,
@@ -870,26 +1026,27 @@ function PreviewFurniture({
   };
 
   return (
-    <Furniture cols={f.cols} title={t("builder.preview")} aside={t("map.places", { count: places })} maxCell={110}>
-      {shelfCells(f.rows, f.cols, rowsPerCube(f.template, f.media), compartment)}
-    </Furniture>
+    <div className="overflow-x-auto">
+      <Furniture cols={f.cols} title={t("builder.preview")} aside={t("map.places", { count: places })} maxCell={110} minCell={36}>
+        {shelfCells(f.rows, f.cols, rowsPerCube(f.template, f.media), compartment)}
+      </Furniture>
+    </div>
   );
 }
 
 /**
  * A tiny walnut drawing of a template: its grid, blocked cells, and legs. On
  * CD shelves built from cubes (`perCube` 2) it draws the cubes, each split by
- * the insert's board into its two rows of CDs.
+ * the insert's board into its two rows of CDs. Every drawing fits the same
+ * box (miniSize), however wide the shelf.
  */
 function MiniFurniture({ rows, cols, blocked = [], box = false, perCube = 1 }: { rows: number; cols: number; blocked?: string[]; box?: boolean; perCube?: 1 | 2 }) {
   const cubeRows = Math.ceil(rows / perCube);
-  const cell = Math.max(5, Math.min(12, Math.floor(56 / Math.max(cubeRows, cols))));
-  const w = cols * cell * (box ? 1.25 : 1) + (cols - 1) * 2 + 8;
-  const h = cubeRows * cell + (cubeRows - 1) * 2 + 8;
+  const { gap, width: w, height: h } = miniSize(cubeRows, cols, box ? 1.25 : 1);
   const part = (row: number, col: number) => (blocked.includes(`${row}:${col}`) ? "bg-walnut-blocked" : "surface-interior");
   return (
     <span aria-hidden className="relative inline-block shrink-0 pb-2" style={{ width: w }}>
-      <span className="surface-walnut grid gap-[2px] rounded-[2px] p-1" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, height: h }}>
+      <span className="surface-walnut grid rounded-[2px] p-1" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, height: h, gap }}>
         {Array.from({ length: cubeRows * cols }, (_, i) => {
           const row = Math.floor(i / cols) * perCube;
           const col = i % cols;
@@ -908,7 +1065,7 @@ function MiniFurniture({ rows, cols, blocked = [], box = false, perCube = 1 }: {
   );
 }
 
-/** "Add a shelf": every template drawn as small walnut furniture. */
+/** "Add a shelf": every template drawn as small walnut furniture, all standing on one floor so their names line up. */
 function TemplatePicker({ onAdd }: { onAdd: (id: TemplateId) => void }) {
   const { t } = useI18n();
   return (
@@ -922,7 +1079,9 @@ function TemplatePicker({ onAdd }: { onAdd: (id: TemplateId) => void }) {
               onClick={() => onAdd(tpl.id)}
               className="flex h-full w-full flex-col items-center gap-2 rounded-card border border-input-line bg-paper px-2 py-3 text-center hover:border-ink"
             >
-              <MiniFurniture rows={tpl.rows} cols={tpl.cols} box={tpl.kind === "box"} />
+              <span className="flex h-20 items-end justify-center">
+                <MiniFurniture rows={tpl.rows} cols={tpl.cols} box={tpl.kind === "box"} />
+              </span>
               <span className="text-sm font-semibold text-ink">{t(`templates.${tpl.id}`)}</span>
             </button>
           </li>
@@ -935,19 +1094,17 @@ function TemplatePicker({ onAdd }: { onAdd: (id: TemplateId) => void }) {
 function SortOrder({
   levels,
   ignoreArticles,
-  thickness,
   onLevel,
   onIgnoreArticles,
-  onThickness,
 }: {
   levels: SortLevel[];
   ignoreArticles: boolean;
-  thickness: boolean;
   onLevel: (i: number, v: SortLevel | "") => void;
   onIgnoreArticles: (v: boolean) => void;
-  onThickness: (v: boolean) => void;
 }) {
   const { t } = useI18n();
+  // Sorted by artist last, an artist's records go by year: pressings of one album land apart unless title comes next.
+  const suggestTitle = suggestTitleLevel(levels);
   return (
     <section className={`${card} flex flex-col gap-3 p-[18px]`} aria-labelledby="order-heading">
       <h2 id="order-heading" className="font-display text-2xl text-ink">
@@ -968,14 +1125,13 @@ function SortOrder({
           </label>
         ))}
       </div>
-      <p className="text-xs text-muted">{t("builder.ties")}</p>
+      <p className="text-xs text-muted">
+        {t("builder.ties")} {t("builder.tiesYear")}
+        {suggestTitle && ` ${t("builder.tiesTitle", { thenBy: t("builder.thenBy"), title: t("levelNames.title") })}`}
+      </p>
       <label className="flex items-center gap-2 text-sm text-ink">
         <input type="checkbox" checked={ignoreArticles} onChange={(e) => onIgnoreArticles(e.target.checked)} className="size-4 accent-ink" />
         {t("builder.ignoreArticles")}
-      </label>
-      <label className="flex items-center gap-2 text-sm text-ink">
-        <input type="checkbox" checked={thickness} onChange={(e) => onThickness(e.target.checked)} className="size-4 accent-ink" />
-        {t("builder.thickness")}
       </label>
     </section>
   );

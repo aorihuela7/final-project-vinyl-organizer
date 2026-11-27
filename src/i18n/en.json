@@ -68,7 +68,10 @@
     "signUpToSave": "Sign up to save",
     "updating": "Updating from Discogs…",
     "buildTitle": "Build your shelf",
-    "buildText": "{count} records imported. Pick your furniture and your sort order, and the app computes where every record goes.",
+    "buildText": {
+      "one": "{count} record imported. Pick your furniture and your sort order, and the app computes where every record goes.",
+      "other": "{count} records imported. Pick your furniture and your sort order, and the app computes where every record goes."
+    },
     "views": "Views",
     "tabMap": "Map",
     "tabSetup": "Shelves & order",
@@ -247,7 +250,10 @@
   },
   "map": {
     "holdsOf": "{count} of {capacity}",
-    "places": "{count} places",
+    "places": {
+      "one": "{count} place",
+      "other": "{count} places"
+    },
     "blocked": "Blocked",
     "empty": "Empty",
     "badge": "{count} of {capacity}",
@@ -369,6 +375,7 @@
   "builder": {
     "yourShelves": "Your shelves",
     "flowOrder": "Records flow through them in this order.",
+    "room": "Room on the shelves",
     "addOne": "Add at least one shelf to generate the map.",
     "namesNeeded": "Every shelf needs a name.",
     "generate": "Generate map",
@@ -390,6 +397,7 @@
       "one": "{count} record will be placed.",
       "other": "{count} records will be placed."
     },
+    "willPlaceNone": "No records yet: your shelf will be saved, ready for your first record.",
     "leftover": {
       "one": "{count} record doesn't fit. It will be listed as not on the shelf.",
       "other": "{count} records don't fit. They'll be listed as not on the shelf."
@@ -424,7 +432,15 @@
     },
     "slackReduced": "It only fits by using part of the free space you asked for.",
     "saveFailed": "Couldn't save your shelves. Your changes are still here: try again.",
-    "cardLine": "{media}, {template}, {rows} × {cols}",
+    "cardLine": {
+      "one": "{media}, {count} compartment",
+      "other": "{media}, {count} compartments"
+    },
+    "cardLineCubes": {
+      "one": "{media}, {count} cube",
+      "other": "{media}, {count} cubes"
+    },
+    "cardSection": "{line}, {section} section",
     "holds": "Holds {count}",
     "edit": "Edit",
     "moveUp": "Move {name} up",
@@ -441,28 +457,70 @@
     "cdRows": "CDs stand in two rows per cube (a CD insert in the middle), so each row of CDs is a compartment with its own plate.",
     "cols": "Columns",
     "perCompartment": "Records per compartment",
-    "freeSpace": "Free space to leave (all shelves)",
+    "freeSpace": "Free space to leave",
+    "freeSpaceHint": "Room kept free for the records you add later.",
     "readIt": "Read it",
     "byRows": "By rows (left to right)",
     "byColumns": "By columns (top to bottom)",
-    "thisHolds": "This shelf holds {count} {media}",
+    "thisHolds": {
+      "lp": {
+        "one": "This shelf holds {count} LP",
+        "other": "This shelf holds {count} LPs"
+      },
+      "single": {
+        "one": "This shelf holds {count} single",
+        "other": "This shelf holds {count} singles"
+      },
+      "cd": {
+        "one": "This shelf holds {count} CD",
+        "other": "This shelf holds {count} CDs"
+      }
+    },
+    "thisHoldsPlaces": {
+      "one": "This shelf has {count} place",
+      "other": "This shelf has {count} places"
+    },
     "arithmetic": {
-      "one": "{open} compartment × {capacity} records",
-      "other": "{open} compartments × {capacity} records"
+      "one": "{open} compartment × {capacity}",
+      "other": "{open} compartments × {capacity}"
     },
     "arithmeticMixed": {
-      "one": "{open} compartment, {overrides} with its own capacity",
-      "other": "{open} compartments, {overrides} with their own capacity"
+      "one": "{open} compartment, {overrides}",
+      "other": "{open} compartments, {overrides}"
+    },
+    "ownCapacity": {
+      "one": "{count} with its own capacity",
+      "other": "{count} with their own capacity"
     },
     "withBlocked": {
       "one": "{text}, {count} blocked",
       "other": "{text}, {count} blocked"
     },
     "importing": "Importing: {done} of {total} so far",
-    "fill": "{media}: your {count} records would fill {pct}% of {places} places",
-    "fillWithThis": "{media}: your {count} records would fill {pct}% of {places} places, with this shelf",
-    "fillNoShelf": "{media}: your {count} records have no shelf yet",
-    "wontFit": "{count} won't fit with {slack}% free space. Add compartments or raise the capacity.",
+    "fill": {
+      "one": "{media}: your {count} record would fill {pct}% of {places}",
+      "other": "{media}: your {count} records would fill {pct}% of {places}"
+    },
+    "fillTaken": {
+      "one": "{media}: your {count} record takes {taken}, {pct}% of {total}",
+      "other": "{media}: your {count} records take {taken}, {pct}% of {total}"
+    },
+    "fillEmpty": {
+      "one": "{media}: {count} place, free for now",
+      "other": "{media}: {count} places, all free for now"
+    },
+    "fillNoShelf": {
+      "one": "{media}: your {count} record has no shelf yet",
+      "other": "{media}: your {count} records have no shelf yet"
+    },
+    "wontFit": {
+      "one": "{count} record won't fit with {slack}% free space. Add compartments or raise the capacity.",
+      "other": "{count} records won't fit with {slack}% free space. Add compartments or raise the capacity."
+    },
+    "wontFitPlaces": {
+      "one": "You need {count} more place to keep {slack}% free space. Add compartments or raise the capacity.",
+      "other": "You need {count} more places to keep {slack}% free space. Add compartments or raise the capacity."
+    },
     "tapMode": "What tapping a compartment does",
     "tapBlock": "Tap to block",
     "tapCapacity": "Tap to set capacity",
@@ -480,6 +538,8 @@
     "thenBy": "Then by",
     "none": "None",
     "ties": "Ties are always broken by artist, then year, then title.",
+    "tiesYear": "Year is the year of your pressing on Discogs, so a 2019 reissue sorts as 2019.",
+    "tiesTitle": "To keep every pressing of an album together, add {thenBy}: {title}.",
     "ignoreArticles": "Ignore leading articles (“The Beatles” under B instead of T, “Los Lobos” under L)",
     "suggestedSingles": "Singles",
     "suggestedCds": "CD shelf",

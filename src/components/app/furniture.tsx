@@ -35,6 +35,7 @@ export function Furniture({
   children,
   className = "",
   maxCell = MAX_CELL_PX,
+  minCell,
   label,
 }: {
   title: ReactNode;
@@ -44,20 +45,23 @@ export function Furniture({
   className?: string;
   /** Widest a compartment gets: px, or a CSS length shared by every shelf on the page (sharedCell). */
   maxCell?: number | string;
+  /** Narrowest a compartment gets, in px: past that the furniture is wider than its container, which then scrolls sideways (the builder's preview). */
+  minCell?: number;
   label?: string;
 }) {
   // Frame padding plus the gaps between compartments.
   const extra = (cols - 1) * GAP_PX + FRAME_PX;
   const maxWidth = typeof maxCell === "number" ? cols * maxCell + extra : `calc(${cols} * ${maxCell} + ${extra}px)`;
+  const minWidth = minCell ? cols * minCell + extra : undefined;
   return (
-    <section aria-label={label} className={`relative mb-[34px] w-full ${className}`} style={{ maxWidth }}>
+    <section aria-label={label} className={`relative mb-[34px] w-full ${className}`} style={{ maxWidth, minWidth }}>
       <div className="surface-walnut relative rounded-[4px] px-[14px] pt-[14px] pb-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.15)]">
         {/* On a narrow shelf (a one-column tower, a single cube) the name wraps and the count goes under it, instead of cutting them. */}
         <div className="-mt-1 mb-2.5 flex flex-wrap justify-between gap-x-2.5 px-0.5 font-display text-sm text-on-walnut">
           <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
           {aside !== undefined && <span className="shrink-0 tabular-nums">{aside}</span>}
         </div>
-        <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(${minCell ? `${minCell}px` : 0}, 1fr))` }}>
           {children}
         </div>
       </div>
@@ -177,7 +181,8 @@ function Interior({ children, blocked, found, aspect = 1, interactive, ariaLabel
         onClick={interactive ? onActivate : undefined}
         onKeyDown={interactive ? onKeyDown : undefined}
       >
-        {blocked}
+        {/* Too narrow for the word (a wide shelf on a phone): the dark panel says it, and screen readers still get it. */}
+        <span className="@max-[40px]:sr-only">{blocked}</span>
       </div>
     );
   }
