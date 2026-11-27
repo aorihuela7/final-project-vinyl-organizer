@@ -108,6 +108,7 @@ function job(over: Partial<JobRow> = {}): JobRow {
   };
 }
 
+const signedOut = () => ({ isLoaded: true, isSignedIn: false, userId: null });
 const signedIn = (userId: string) => ({ isLoaded: true, isSignedIn: true, userId });
 
 /** Lets every pending promise, render, and effect run (no time passes). */
@@ -290,6 +291,42 @@ describe("a sync and the user's saves", () => {
     // The new shelves stay on screen, with the sync's new record placed on them.
     expect(app.result().data?.config?.furniture.map((f) => f.name)).toEqual(["New tower"]);
     expect(app.result().data?.placement.has("r99")).toBe(true);
+    app.unmount();
+  });
+});
+
+describe("the busy demo", () => {
+  it("stops trying once someone signs in, and never leaves their account behind a spinner or an error", async () => {
+    env.auth = signedOut();
+    browser.answer((path) => (path === "/api/demo" ? json({ code: "too_many", retryAfterMs: 5000 }, 429) : undefined));
+    const app = open("demo");
+    await settle();
+    expect(app.result().status).toMatchObject({ kind: "loading", message: { key: "errors.demoBusy" } });
+
+    // They sign in from the header to their own account, with a collection and shelves.
+    env.auth = signedIn("user_a");
+    env.account.state = ownCollection();
+    app.rerender("demo");
+    await settle();
+    const shown = app.result().status.kind;
+    expect(["ready", "confirmReplace"]).toContain(shown);
+
+    // The demo's next tries, and its two minutes, change nothing on their screen.
+    await vi.advanceTimersByTimeAsync(130_000);
+    expect(app.result().status.kind).toBe(shown);
+    expect(browser.bodies("/api/import/start")).toEqual([]);
+    app.unmount();
+  });
+
+  it("asks before replacing an account's collection with the demo", async () => {
+    env.account.state = ownCollection();
+    const app = open();
+    await settle();
+    expect(app.result().status.kind).toBe("ready");
+    app.result().startDemo();
+    await settle();
+    expect(app.result().status).toMatchObject({ kind: "confirmReplace", target: { source: "demo" }, count: 20, current: "discogs" });
+    expect(browser.bodies("/api/import/start")).toEqual([]);
     app.unmount();
   });
 });

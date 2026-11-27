@@ -417,6 +417,10 @@ export function useShelfApp(startParam: string | null) {
   const startLocalDemo = useCallback(async () => {
     // Picking the demo: a collection asked for before a sign-up that was closed isn't wanted anymore.
     clearPendingImport();
+    const gen = generation.current;
+    // Still wanted: nobody signed in meanwhile (Clerk said so late, or from the header), whose account now owns
+    // the screen. Checked after every wait, so a busy demo never puts its spinner or its error over their shelf.
+    const wanted = () => isCurrent(gen) && modeRef.current === "local";
     setStatus({ kind: "loading", message: msg("app.loadingDemo") });
     const giveUpAt = Date.now() + DEMO_RETRY_FOR_MS;
     for (;;) {
@@ -425,8 +429,7 @@ export function useShelfApp(startParam: string | null) {
         const records = demoRecords(payload);
         const config = demoConfig(records, demoNames());
         const { byPosition, layout } = computeInitial(records, config);
-        // Clerk said someone is signed in meanwhile: their account takes over, not this browser demo.
-        if (!alive.current || modeRef.current !== "local") return;
+        if (!wanted()) return;
         const next: AppData = { records, config, placement: byPosition, collection: null, fetchedAt: payload.fetchedAt };
         persistLocal(next, { kind: "initial", movedCount: byPosition.size });
         setData(next);
@@ -442,19 +445,20 @@ export function useShelfApp(startParam: string | null) {
         });
         return;
       } catch (err) {
-        if (!alive.current) return;
+        if (!wanted()) return;
         // Busy (many people at once, or Discogs having a moment): say so and try again on its own.
         const wait = retryDelay(err, 5000, 2000, 20_000);
         if (err instanceof ApiError && (err.status === 429 || err.status >= 500) && Date.now() + wait < giveUpAt) {
           setStatus({ kind: "loading", message: msg("errors.demoBusy") });
           await sleep(wait);
+          if (!wanted()) return;
           continue;
         }
         setStatus({ kind: "error", message: errorMsg(err, msg("notices.demoFailed")), retry: "demo" });
         return;
       }
     }
-  }, [persistLocal, demoNames]);
+  }, [persistLocal, demoNames, isCurrent]);
 
   /** Re-fetches the demo when the browser copy is older than 6 hours, keeping the shelves. */
   const refreshLocalDemo = useCallback(
@@ -506,7 +510,8 @@ export function useShelfApp(startParam: string | null) {
         // Keep showing the old copy; we try again next time.
       } finally {
         syncs.end();
-        if (alive.current) setSyncJob(null);
+        // Only its own marker: a sync of an account that signed in meanwhile may be running.
+        if (alive.current) setSyncJob((j) => (j?.id === "local" ? null : j));
       }
     },
     [persistLocal, isCurrent, syncs],
@@ -1108,12 +1113,30 @@ export function useShelfApp(startParam: string | null) {
   const startDemo = useCallback(() => {
     if (mode === "remote" && supabase) {
       clearPendingImport();
-      // With something on screen, a failure lands back on it with the reason.
-      const current = latestData.current;
-      const replacing = hasContent(current) && replacesCollection(current?.collection, asCollection({ source: "demo" }));
-      void startRemoteImport(supabase, { source: "demo" }, false, replacing);
+      const gen = generation.current;
+      const target: ReplaceTarget = { source: "demo" };
+      void (async () => {
+        // What the account has now decides, not what this tab shows: the demo never replaces a collection
+        // without the question (a busy demo's "Try again" after signing in, an old tab).
+        setStatus({ kind: "loading", message: msg("app.loadingShelf") });
+        let account: Awaited<ReturnType<typeof reloadRemote>>;
+        try {
+          account = await reloadRemote(supabase);
+        } catch (err) {
+          if (isCurrent(gen)) setStatus({ kind: "error", message: errorMsg(err, msg("notices.loadFailed")) });
+          return;
+        }
+        if (!isCurrent(gen)) return;
+        const { state, next } = account;
+        if (hasContent(next) && replacesCollection(state.collection, asCollection(target))) {
+          pendingReplace.current = { target, next, local: false };
+          setStatus({ kind: "confirmReplace", target, count: state.records.length, current: kindOf(state.collection) });
+          return;
+        }
+        await startRemoteImport(supabase, target, false);
+      })();
     } else void startLocalDemo();
-  }, [mode, supabase, startLocalDemo, startRemoteImport]);
+  }, [mode, supabase, isCurrent, reloadRemote, startLocalDemo, startRemoteImport]);
 
   /**
    * Imports a Discogs collection (or starts from scratch). Without an account it
