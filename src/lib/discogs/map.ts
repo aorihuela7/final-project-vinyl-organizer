@@ -130,10 +130,24 @@ export function mapRelease(release: DiscogsRelease): RecordInput {
 }
 
 /**
+ * A search result: a record to preview, plus what tells one edition from
+ * another on screen (where it was released and its catalog number). Those two
+ * are only shown, never stored: adding a record keeps the RecordInput part.
+ */
+export type SearchResult = RecordInput & { country: string | null; catno: string | null };
+
+/** The record of a search result, without the fields that are only shown. */
+export function recordOfSearchResult(result: SearchResult): RecordInput {
+  const { country: _country, catno: _catno, ...record } = result;
+  void [_country, _catno];
+  return record;
+}
+
+/**
  * Search results have the title as "Artist - Title" and a flat format list.
  * Only good enough to preview; adding a record fetches the full release.
  */
-export function mapSearchResult(r: DiscogsSearchResult): RecordInput {
+export function mapSearchResult(r: DiscogsSearchResult): SearchResult {
   const dash = r.title.indexOf(" - ");
   const artist = dash > 0 ? r.title.slice(0, dash).trim() : "Unknown Artist";
   const title = dash > 0 ? r.title.slice(dash + 3).trim() : r.title.trim();
@@ -160,5 +174,7 @@ export function mapSearchResult(r: DiscogsSearchResult): RecordInput {
     thumb_url: cleanImageUrl(r.thumb),
     discogs_url: releaseUrl(r.id),
     date_added: null,
+    country: r.country?.trim() || null,
+    catno: r.catno?.trim() && r.catno.trim().toLowerCase() !== "none" ? r.catno.trim() : null,
   };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanImageUrl, mapCollectionItem, mapSearchResult, mediaOf } from "./map";
+import { cleanImageUrl, mapCollectionItem, mapSearchResult, mediaOf, recordOfSearchResult } from "./map";
 
 describe("mediaOf", () => {
   it("classifies vinyl, CDs, and other formats", () => {
@@ -101,5 +101,27 @@ describe("mapSearchResult", () => {
       cover_image: "https://i.discogs.com/kob.jpeg",
     });
     expect(row).toMatchObject({ artist: "Miles Davis", title: "Kind Of Blue", year: 2010, media: "vinyl", genre: "Jazz" });
+  });
+
+  it("keeps the country and the catalog number to tell editions apart, but never as record data", () => {
+    const row = mapSearchResult({
+      id: 2772432,
+      title: "Miles Davis - Kind Of Blue",
+      year: "1959",
+      country: "US",
+      catno: "CL 1355",
+      format: ["Vinyl", "LP", "Album", "Mono"],
+      label: ["Columbia"],
+    });
+    expect(row).toMatchObject({ country: "US", catno: "CL 1355", format_descriptions: ["LP", "Album", "Mono"], format_group: "lp" });
+    const record = recordOfSearchResult(row);
+    expect(record).not.toHaveProperty("country");
+    expect(record).not.toHaveProperty("catno");
+    expect(record).toMatchObject({ discogs_release_id: 2772432, title: "Kind Of Blue" });
+  });
+
+  it("leaves out a missing country and Discogs' “none” catalog number", () => {
+    const row = mapSearchResult({ id: 1, title: "A - B", catno: "none", country: " ", format: ["Vinyl", '7"', "Single"] });
+    expect(row).toMatchObject({ country: null, catno: null, format_group: "single", size_inches: 7 });
   });
 });

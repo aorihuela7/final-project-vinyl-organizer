@@ -297,6 +297,11 @@
     "releaseFailed": "Não foi possível carregar essa edição.",
     "noResults": "Nenhuma edição corresponde. Tente o artista e o título.",
     "change": "Escolher outro",
+    "tag": {
+      "lp": "LP",
+      "single": "Compacto",
+      "cd": "CD"
+    },
     "goesBetween": "Ele vai em {place}, entre {left} e {right}",
     "goesAfter": "Ele vai em {place}, logo depois de {left}",
     "goesBefore": "Ele vai em {place}, logo antes de {right}",

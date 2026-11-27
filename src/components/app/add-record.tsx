@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { releaseUrl, type RecordInput } from "@/lib/discogs/map";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { recordOfSearchResult, releaseUrl, type RecordInput, type SearchResult } from "@/lib/discogs/map";
 import { buildIndex, displayArtist, locate, type ShelfMedia } from "@/lib/layout";
 import { formatLine, slotTitle } from "@/lib/shelf/describe";
 import { drawingSize, toLayoutRecord, toSortSettings, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
@@ -31,10 +31,23 @@ type Props = {
   initial?: RecordInput | null;
 };
 
-function Step({ n, title, children, muted = false }: { n: number; title: string; children?: React.ReactNode; muted?: boolean }) {
+function Step({
+  n,
+  title,
+  children,
+  muted = false,
+  headingRef,
+}: {
+  n: number;
+  title: string;
+  children?: React.ReactNode;
+  muted?: boolean;
+  /** Focus can be moved to the heading (it says where the chosen record goes). */
+  headingRef?: React.Ref<HTMLHeadingElement>;
+}) {
   return (
     <section className={`flex flex-col gap-2 ${muted ? "opacity-60" : ""}`}>
-      <h3 className="flex items-baseline gap-2 font-display text-lg text-ink">
+      <h3 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="flex items-baseline gap-2 font-display text-lg text-ink">
         <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-pill bg-ink font-sans text-xs font-semibold text-paper">
           {n}
         </span>
@@ -49,57 +62,71 @@ function Step({ n, title, children, muted = false }: { n: number; title: string;
  * "Add a new record": find it on Discogs, see where it goes (the compartment,
  * the records on each side, and what has to move), then add it.
  */
+/** One Discogs search: the text it was for, where it stands, and what it found. */
+type Search = { q: string; status: "loading" | "done" | "error"; results: SearchResult[]; error: Msg | null };
+
 export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf, onGrowShelf, initial = null }: Props) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<RecordInput[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [error, setError] = useState<Msg | null>(null);
+  const q = query.trim();
+  const [search, setSearch] = useState<Search | null>(null);
   // "Try again" after a failed search runs it again with the same text.
   const [attempt, setAttempt] = useState(0);
   const [chosen, setChosen] = useState<RecordInput | null>(initial);
-  const [loadingRelease, setLoadingRelease] = useState(false);
+  // The result it was chosen from: its country and catalog number are shown, never stored.
+  const [picked, setPicked] = useState<SearchResult | null>(null);
+  // The release being fetched after a result was chosen.
+  const [loadingRelease, setLoadingRelease] = useState<number | null>(null);
+  const [releaseError, setReleaseError] = useState<Msg | null>(null);
+  // After choosing, focus goes to the heading that says where the record goes.
+  const whereHeading = useRef<HTMLHeadingElement>(null);
+  const focusWhere = useRef(false);
 
   // Debounced search through our server route (the Discogs token never reaches the browser).
+  // Only new text (or "Try again") searches: back from a chosen record ("Pick another"), the same list is still there.
   useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2 || chosen) return;
+    if (q.length < 2) return;
     const controller = new AbortController();
     let retried = false;
-    const search = async () => {
-      setSearching(true);
-      setError(null);
+    const run = async () => {
+      setSearch((s) => ({ q, status: "loading", results: s?.results ?? [], error: null }));
       try {
         const res = await fetch(`/api/discogs/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
         if (!res.ok) throw await apiError(res);
-        const json = (await res.json()) as { results?: RecordInput[] };
+        const json = (await res.json()) as { results?: SearchResult[] };
         // Only what goes on a shelf (LPs, singles, CDs): cassettes and other formats are ignored.
-        setResults((json.results ?? []).filter((r) => r.format_group !== "other"));
+        setSearch({ q, status: "done", results: (json.results ?? []).filter((r) => r.format_group !== "other"), error: null });
       } catch (err) {
         if (controller.signal.aborted) return;
         // Too many searches at once (a busy fair): wait as long as the server says, then try once more on its own.
         if (err instanceof ApiError && err.status === 429 && !retried) {
           retried = true;
-          setError(msg("errors.tooManySearchesRetrying"));
-          timer = setTimeout(() => void search(), retryDelay(err, 3000, 1000, 15_000));
+          setSearch((s) => ({ q, status: "loading", results: s?.results ?? [], error: msg("errors.tooManySearchesRetrying") }));
+          timer = setTimeout(() => void run(), retryDelay(err, 3000, 1000, 15_000));
           return;
         }
         console.error(err);
-        setError(err instanceof ApiError && err.status === 429 ? msg("errors.tooManySearches") : errorReason(err, msg("add.searchFailed")));
-      } finally {
-        if (!controller.signal.aborted) setSearching(false);
+        const error = err instanceof ApiError && err.status === 429 ? msg("errors.tooManySearches") : errorReason(err, msg("add.searchFailed"));
+        setSearch({ q, status: "error", results: [], error });
       }
     };
-    let timer = setTimeout(() => void search(), 450);
+    let timer = setTimeout(() => void run(), 450);
     return () => {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [query, chosen, attempt]);
+  }, [q, attempt]);
 
-  async function choose(result: RecordInput) {
-    setLoadingRelease(true);
-    setError(null);
+  // The search for the text in the field (a search for older text, cut short by typing, says nothing).
+  const current = search?.q === q ? search : null;
+  const searching = current?.status === "loading";
+  const searchError = current?.error ?? null;
+  // The latest results stay on screen while newer text is searched.
+  const results = q.length >= 2 ? (search?.results ?? []) : [];
+
+  async function choose(result: SearchResult) {
+    setLoadingRelease(result.discogs_release_id);
+    setReleaseError(null);
     try {
       const res = await fetch(`/api/discogs/release?id=${result.discogs_release_id}`);
       if (!res.ok) throw await apiError(res);
@@ -107,14 +134,22 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
       if (!json.record) throw new Error("No record in the answer.");
       setChosen(json.record);
     } catch (err) {
-      // Fall back to the search result, which has the basics.
+      // Fall back to the search result, which has the basics (without what's only shown).
       console.error(err);
-      setChosen(result);
-      setError(errorReason(err, msg("add.releaseFailed")));
+      setChosen(recordOfSearchResult(result));
+      setReleaseError(errorReason(err, msg("add.releaseFailed")));
     } finally {
-      setLoadingRelease(false);
+      setLoadingRelease(null);
     }
+    setPicked(result);
+    focusWhere.current = true;
   }
+
+  useEffect(() => {
+    if (!chosen || !focusWhere.current) return;
+    focusWhere.current = false;
+    whereHeading.current?.focus();
+  }, [chosen]);
 
   const { previewInsert } = app;
   const preview = useMemo(() => (chosen ? previewInsert(chosen) : null), [chosen, previewInsert]);
@@ -194,49 +229,54 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                 placeholder={t("add.searchPlaceholder")}
                 className={input}
               />
-              {searching && (
+              {searching && !searchError && (
                 <p className="text-sm text-muted" role="status">
                   {t("add.searching")}
                 </p>
               )}
-              {error?.key === "errors.tooManySearchesRetrying" ? (
+              {searchError?.key === "errors.tooManySearchesRetrying" ? (
                 <p className="text-sm text-muted" role="status">
-                  {renderMsg(t, error)}
+                  {renderMsg(t, searchError)}
                 </p>
               ) : (
-                error && (
+                searchError && (
                   <div role="alert" className="flex flex-wrap items-center gap-2 text-sm font-semibold text-danger">
-                    <span>{renderMsg(t, error)}</span>
+                    <span>{renderMsg(t, searchError)}</span>
                     {/* Waiting alone doesn't search again (only new text does), so offer it. */}
-                    {!searching && (
-                      <button type="button" onClick={() => setAttempt((a) => a + 1)} className={`${btnSecondarySm} font-normal`}>
-                        {t("common.tryAgain")}
-                      </button>
-                    )}
+                    <button type="button" onClick={() => setAttempt((a) => a + 1)} className={`${btnSecondarySm} font-normal`}>
+                      {t("common.tryAgain")}
+                    </button>
                   </div>
                 )
               )}
-              {query.trim().length >= 2 && !searching && !error && results.length === 0 && <p className="text-sm text-muted">{t("add.noResults")}</p>}
+              {current?.status === "done" && current.results.length === 0 && <p className="text-sm text-muted">{t("add.noResults")}</p>}
               <ul className="flex flex-col">
-                {(query.trim().length >= 2 ? results : []).map((r) => (
+                {results.map((r) => (
                   <li key={r.discogs_release_id}>
+                    {/* Editions look alike: the format line (7″ or LP), where and when it came out, and its catalog number tell them apart. */}
                     <button
                       type="button"
-                      disabled={loadingRelease}
+                      disabled={loadingRelease !== null}
+                      aria-busy={loadingRelease === r.discogs_release_id}
                       onClick={() => choose(r)}
-                      className="flex w-full items-center gap-3 rounded-[3px] px-2 py-2 text-left hover:bg-mustard-soft disabled:opacity-50"
+                      className={`flex w-full items-start gap-3 rounded-[3px] px-2 py-2 text-left hover:bg-mustard-soft disabled:opacity-50 ${loadingRelease === r.discogs_release_id ? "bg-mustard-soft" : ""}`}
                     >
                       <Cover src={r.thumb_url ?? r.cover_url} artist={r.artist} title={r.title} size="sm" />
-                      <span className="min-w-0">
+                      <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-ink">{displayArtist(r.artist)}</span>
                         <span className="block truncate text-sm text-ink">{r.title}</span>
-                        <span className="block truncate text-xs text-muted">{[r.year, r.format_name, r.label].filter(Boolean).join(", ")}</span>
+                        <span className="block text-xs text-muted">{formatLine(r)}</span>
+                        <span className="block text-xs text-muted">{[r.year, r.country, r.label, r.catno].filter(Boolean).join(", ")}</span>
                       </span>
+                      {r.format_group !== "other" && (
+                        // Which shelves it goes on.
+                        <span className="mt-0.5 shrink-0 rounded-pill border border-input-line px-2 py-0.5 text-[11px] font-semibold text-ink">{t(`add.tag.${r.format_group}`)}</span>
+                      )}
                     </button>
                   </li>
                 ))}
               </ul>
-              {query.trim().length >= 2 && results.length > 0 && <DiscogsAttribution />}
+              {results.length > 0 && <DiscogsAttribution />}
             </>
           ) : (
             <div className="flex gap-3">
@@ -247,13 +287,21 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                   {[displayArtist(chosen.artist), chosen.year].filter(Boolean).join(", ")}
                   <br />
                   {[formatLine(chosen), chosen.label].filter(Boolean).join(", ")}
+                  {picked?.discogs_release_id === chosen.discogs_release_id && (picked.country || picked.catno) && (
+                    <>
+                      <br />
+                      {[picked.country, picked.catno].filter(Boolean).join(", ")}
+                    </>
+                  )}
                 </p>
                 <DiscogsAttribution href={releaseUrl(chosen.discogs_release_id)} />
                 <button
                   type="button"
                   onClick={() => {
+                    // Back to the same list (no new search); the field gets focus again.
                     setChosen(null);
-                    setError(null);
+                    setPicked(null);
+                    setReleaseError(null);
                   }}
                   className="ml-3 text-xs font-semibold text-ink underline underline-offset-2"
                 >
@@ -270,7 +318,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
           )}
         </Step>
 
-        <Step n={2} title={goesIn ?? t("add.step2")} muted={!chosen}>
+        <Step n={2} title={goesIn ?? t("add.step2")} muted={!chosen} headingRef={whereHeading}>
           {chosen &&
             (!preview?.media ? (
               <Banner tone="warning">{t("add.noShelf", { group: groupLabel })}</Banner>
@@ -297,7 +345,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                 )}
               </>
             ))}
-          {error && chosen && <p className="text-xs text-muted">{t("add.fallback", { error: renderMsg(t, error) })}</p>}
+          {releaseError && chosen && <p className="text-xs text-muted">{t("add.fallback", { error: renderMsg(t, releaseError) })}</p>}
         </Step>
 
         <Step n={3} title={t("add.step3")} muted={!chosen}>

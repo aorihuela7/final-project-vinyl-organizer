@@ -297,6 +297,11 @@
     "releaseFailed": "Couldn't load that release.",
     "noResults": "No releases match. Try the artist and the title.",
     "change": "Pick another",
+    "tag": {
+      "lp": "LP",
+      "single": "Single",
+      "cd": "CD"
+    },
     "goesBetween": "It goes in {place}, between {left} and {right}",
     "goesAfter": "It goes in {place}, right after {left}",
     "goesBefore": "It goes in {place}, right before {right}",
