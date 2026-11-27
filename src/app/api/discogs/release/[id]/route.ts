@@ -12,6 +12,8 @@ const idSchema = z.coerce.number().int().positive().max(1e10);
  * never stored in the database. It comes from the release cached on the server
  * for at most six hours (shared with "Add a new record", so a record just added
  * doesn't ask Discogs again for its card). Works without an account (the demo).
+ * Answers { tracklist, fetchedAt }: when Discogs sent it, so the browser keeps
+ * it only until six hours after that (src/lib/discogs/tracklist-cache.ts).
  */
 export async function GET(request: Request, ctx: { params: Promise<{ id: string }> }) {
   await connection();
@@ -24,8 +26,8 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
   if (!limit.ok) return Response.json({ code: "too_many", retryAfterMs: limit.retryAfterMs }, { status: 429 });
 
   try {
-    const { tracklist } = await getCachedRelease(parsed.data);
-    return Response.json({ tracklist });
+    const { tracklist, fetchedAt } = await getCachedRelease(parsed.data);
+    return Response.json({ tracklist, fetchedAt });
   } catch (err) {
     if (err instanceof DiscogsError && err.status === 404) return Response.json({ code: "release_not_found" }, { status: 404 });
     if (err instanceof DiscogsError && err.status === 429) return Response.json({ code: "discogs_busy", retryAfterMs: err.retryAfterMs }, { status: 503 });

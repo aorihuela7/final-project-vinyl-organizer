@@ -6,6 +6,8 @@ import { percent } from "@/lib/design";
 import { formatLine, offMapText, slotTitle } from "@/lib/shelf/describe";
 import { releaseUrl } from "@/lib/discogs/map";
 import type { TracklistSection } from "@/lib/discogs/tracklist";
+import { readTracklist, rememberTracklist, tracklistExpiry } from "@/lib/discogs/tracklist-cache";
+import { ApiError, apiError, retryDelay } from "@/lib/errors";
 import { discsOf, drawingSize, groupOf, offMapReasons, type MediaView, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
 import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { OutBanner, TakeOutChooser } from "./temporary";
@@ -340,30 +342,77 @@ function Neighbors({
   );
 }
 
-type TracklistResult = { key: string; sections?: TracklistSection[]; failed?: boolean };
+/** How long the card stays on a record before asking for its tracklist: records passed on the way (the rail's arrow keys, "Just to the right") ask nothing. */
+const TRACKLIST_DELAY_MS = 300;
 
-/** The tracklist from Discogs, loaded on demand: grouped by side, with headings and index tracks. */
+/** For one release and attempt (`key`): shown (until `expiresAt`, when known), waiting to try again by itself, or failed. */
+type TracklistState =
+  | { key: string; status: "ready"; sections: TracklistSection[]; expiresAt: number | null }
+  | { key: string; status: "waiting" }
+  | { key: string; status: "error" };
+
+/**
+ * The tracklist from Discogs, loaded on demand: grouped by side, with headings
+ * and index tracks. One seen earlier in this visit shows at once, without
+ * asking again (src/lib/discogs/tracklist-cache.ts). Too many in a minute
+ * (a fair, everyone on one connection): it says so and tries once more by
+ * itself when the server says it can.
+ */
 export function Tracklist({ releaseId }: { releaseId: number }) {
   const { t } = useI18n();
   const [attempt, setAttempt] = useState(0);
   const key = `${releaseId}:${attempt}`;
-  const [result, setResult] = useState<TracklistResult | null>(null);
+  const [result, setResult] = useState<TracklistState | null>(() => {
+    const kept = readTracklist(releaseId);
+    return kept ? { key, status: "ready", ...kept } : null;
+  });
+  const current = result?.key === key ? result : null;
+  const expiresAt = current?.status === "ready" ? current.expiresAt : null;
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/discogs/release/${releaseId}`, { signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        const json = (await res.json()) as { tracklist?: TracklistSection[] };
-        setResult({ key, sections: json.tracklist ?? [] });
-      })
-      .catch((err: Error) => {
-        if (err.name !== "AbortError") setResult({ key, failed: true });
-      });
-    return () => controller.abort();
+    let retried = false;
+    const run = async () => {
+      const kept = readTracklist(releaseId);
+      if (kept) return setResult({ key, status: "ready", ...kept });
+      try {
+        const res = await fetch(`/api/discogs/release/${releaseId}`, { signal: controller.signal });
+        if (!res.ok) throw await apiError(res);
+        const json = (await res.json()) as { tracklist?: TracklistSection[]; fetchedAt?: string };
+        const sections = json.tracklist ?? [];
+        const now = Date.now();
+        const until = tracklistExpiry(json.fetchedAt, res.headers.get("date"), now);
+        if (until !== null) rememberTracklist(releaseId, sections, until, now);
+        setResult({ key, status: "ready", sections, expiresAt: until !== null && until > now ? until : null });
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        // Too many tracklists in a minute, here or on the app's Discogs token: wait as long as the server says, then try once more.
+        if (!retried && err instanceof ApiError && (err.status === 429 || err.code === "discogs_busy")) {
+          retried = true;
+          setResult({ key, status: "waiting" });
+          timer = setTimeout(() => void run(), retryDelay(err, 3000, 1000, 60_000));
+          return;
+        }
+        console.error(err);
+        setResult({ key, status: "error" });
+      }
+    };
+    // Kept from earlier: at once. Otherwise only once the card has stayed on this record for a moment.
+    let timer = setTimeout(() => void run(), readTracklist(releaseId) ? 0 : TRACKLIST_DELAY_MS);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, [releaseId, key]);
 
-  const state = result?.key !== key ? { status: "loading" as const } : result.failed ? { status: "error" as const } : { status: "ready" as const, sections: result.sections ?? [] };
+  // Discogs data is never shown more than six hours after Discogs sent it: then it's asked for again.
+  useEffect(() => {
+    if (expiresAt === null) return;
+    const timer = setTimeout(() => setAttempt((a) => a + 1), Math.max(0, expiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [expiresAt]);
+
+  const state = current ?? { status: "loading" as const };
 
   const sideName = (side: string | null) => {
     if (side === null) return null;
@@ -373,11 +422,16 @@ export function Tracklist({ releaseId }: { releaseId: number }) {
   };
 
   return (
-    <section className="mx-[18px]" aria-labelledby={`tracklist-${releaseId}`} aria-busy={state.status === "loading"}>
+    <section className="mx-[18px]" aria-labelledby={`tracklist-${releaseId}`} aria-busy={state.status === "loading" || state.status === "waiting"}>
       <h3 id={`tracklist-${releaseId}`} className="mb-1.5 font-display text-[17px] text-ink">
         {t("record.tracklist")}
       </h3>
-      {state.status === "loading" && (
+      {state.status === "waiting" && (
+        <p role="status" className="mb-1.5 text-sm text-muted">
+          {t("record.tracklistWaiting")}
+        </p>
+      )}
+      {(state.status === "loading" || state.status === "waiting") && (
         <ul aria-label={t("common.loading")} className="grid gap-1.5">
           {[0, 1, 2].map((i) => (
             <li key={i} className="h-5 animate-pulse rounded-[3px] bg-rule" style={{ width: `${90 - i * 12}%` }} />

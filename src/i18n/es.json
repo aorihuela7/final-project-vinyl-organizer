@@ -521,6 +521,7 @@
     "neighbors": "Los discos de cada lado",
     "tracklist": "Lista de canciones",
     "tracklistFailed": "No se pudo cargar la lista de canciones.",
+    "tracklistWaiting": "Demasiadas listas de canciones en un minuto; esta se carga en unos segundos.",
     "noTracklist": "Discogs no tiene lista de canciones para esta edición.",
     "side": "Lado {side}",
     "disc": "Disco {n}",

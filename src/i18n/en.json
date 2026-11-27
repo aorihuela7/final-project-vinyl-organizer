@@ -521,6 +521,7 @@
     "neighbors": "The records on each side",
     "tracklist": "Tracklist",
     "tracklistFailed": "Couldn't load the tracklist.",
+    "tracklistWaiting": "Too many tracklists in a minute; this one loads in a few seconds.",
     "noTracklist": "Discogs has no tracklist for this release.",
     "side": "Side {side}",
     "disc": "Disc {n}",
