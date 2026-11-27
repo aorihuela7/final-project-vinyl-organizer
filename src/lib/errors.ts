@@ -60,6 +60,8 @@ export function importFailure(code: string | null | undefined, username: string)
   if (code === "private") return msg("errors.private", { username });
   if (code === "invalid") return msg("errors.invalidImport");
   if (code === "too_big") return msg("errors.tooBig");
+  // Retired by another import of another collection, started in another tab or on another device.
+  if (code === "replaced") return msg("errors.importReplaced");
   return discogsMsg(code);
 }
 

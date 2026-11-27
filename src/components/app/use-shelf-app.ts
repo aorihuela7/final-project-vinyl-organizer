@@ -758,8 +758,11 @@ export function useShelfApp(startParam: string | null) {
         }
         if (!isCurrent(gen) || (finished.status !== "done" && finished.status !== "error")) return;
         if (finished.status === "error") {
-          if (background) setNotice({ background: syncFailedNotice(username, jobFailure(username, finished.last_error)) });
-          else if (replacing) failReplacement(username, importError(job, finished.last_error));
+          if (background) {
+            // Retired by an import of another collection (asked for in another tab or on another device): that one is
+            // what matters now, and the tab shows it once it's done. Nothing failed here, so nothing is said.
+            if (finished.last_error !== "replaced") setNotice({ background: syncFailedNotice(username, jobFailure(username, finished.last_error)) });
+          } else if (replacing) failReplacement(username, importError(job, finished.last_error));
           else setStatus({ kind: "onboarding", error: importError(job, finished.last_error), username: job.source === "discogs" ? retryUsername(job.discogs_username) : undefined });
           return;
         }

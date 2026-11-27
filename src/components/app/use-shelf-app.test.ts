@@ -189,6 +189,21 @@ describe("a background sync in an open tab", () => {
     app.unmount();
   });
 
+  it("says nothing when an import of another collection, asked for elsewhere, retires it", async () => {
+    env.account.state = account({ last_synced_at: at(-7 * HOUR) });
+    browser.answer((path) => {
+      if (path === "/api/import/start") return json({ job: job() });
+      if (path === "/api/import/step") return json({ job: job({ status: "error", last_error: "replaced" }) });
+      return undefined;
+    });
+    const app = open();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(browser.bodies("/api/import/step")).toHaveLength(1);
+    expect(app.result().status.kind).toBe("ready");
+    expect(app.result().notice).toBeNull();
+    app.unmount();
+  });
+
   it("“Update now” updates the account's collection, not the one on screen", async () => {
     const app = open();
     await settle();

@@ -850,7 +850,8 @@
     "tooManySearchesRetrying": "Muitas buscas seguidas. Tentando de novo em alguns segundos…",
     "demoBusy": "Muita gente está experimentando a demonstração agora. Tentando de novo em alguns segundos…",
     "tooBig": "Esta coleção é grande demais para o Record Organizer: uma conta pode ter até 25.000 discos.",
-    "collectionChanged": "Sua coleção mudou em outra aba ou em outro dispositivo. Recarregue a página para vê-la."
+    "collectionChanged": "Sua coleção mudou em outra aba ou em outro dispositivo. Recarregue a página para vê-la.",
+    "importReplaced": "Outra importação começou em outra aba ou em outro dispositivo, então esta parou."
   },
   "clerk": {
     "signUpTitle": "Crie sua conta",

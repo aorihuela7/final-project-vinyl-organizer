@@ -94,6 +94,12 @@ describe("import errors", () => {
     expect(renderMsg(translator("pt").t, importFailure("user_not_found", "ana")!)).toBe("Não encontramos o usuário do Discogs “ana”. Confira se está escrito certo.");
   });
 
+  it("say when another import took over, instead of blaming the username or Discogs", () => {
+    expect(renderMsg(en, importFailure("replaced", "bob")!)).toBe("Another import started in another tab or on another device, so this one stopped.");
+    expect(renderMsg(es, importFailure("replaced", "bob")!)).toBe("Empezó otra importación en otra pestaña o en otro dispositivo, así que esta se detuvo.");
+    expect(renderMsg(pt, importFailure("replaced", "bob")!)).toBe("Outra importação começou em outra aba ou em outro dispositivo, então esta parou.");
+  });
+
   it("leave older free-text errors and unknown codes to the generic message", () => {
     expect(importFailure("We couldn't find the Discogs user \"x\". Check the spelling.", "x")).toBeNull();
     expect(importFailure("discogs_error", "x")).toBeNull();
