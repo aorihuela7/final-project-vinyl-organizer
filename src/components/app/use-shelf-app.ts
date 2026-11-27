@@ -37,6 +37,7 @@ import type { CollectionKind } from "@/lib/import/confirm";
 import { ConnectionLost, SESSION_RETRIES, onStepFailure } from "@/lib/import/retry";
 import { localizeShelfNames, placeSuggestionOf, samePlaceName } from "@/lib/shelf/localize";
 import { recomputeLocal, recomputeRemote, restoredPlacement, saveShelves, shelfKeys, undoLocal, undoMoves, type MapUndo, type RecomputePlan, type RestoredMap } from "@/lib/shelf/recompute";
+import { undoAddMoves } from "@/lib/shelf/undo-add";
 import {
   buildViews,
   computeInitial,
@@ -1234,10 +1235,9 @@ export function useShelfApp(startParam: string | null) {
       try {
         const placement = new Map(current.placement);
         placement.delete(recordId);
-        // Undo: move back the records the insertion pushed, if they're still where it left them.
-        const back: Move[] = moves
-          .filter((m) => m.recordId !== recordId && m.from !== null && m.to !== null && placement.get(m.recordId) === m.to)
-          .map((m) => ({ recordId: m.recordId, from: m.to, to: m.from }));
+        // Undo: move back the records the insertion pushed, if they're still where it left them, and the one it
+        // pushed off the shelves, if it's still off them (its room is free again).
+        const back = undoAddMoves(placement, recordId, moves, new Set(current.records.map((r) => r.id)));
         for (const m of back) placement.set(m.recordId, m.to!);
         if (mode === "remote" && supabase) {
           const { error } = await supabase.from("records").delete().eq("id", recordId);
