@@ -671,7 +671,10 @@
     "loading": "Loading the shelf…",
     "missing": "This link doesn't work anymore. Ask the owner for a new one.",
     "stale": "This shelf hasn't been updated in the last six hours, so it can't be shown right now. It shows again once its owner opens Record Organizer.",
-    "error": "Couldn't load the shelf. Try again in a minute."
+    "error": "Couldn't load the shelf. Try again in a minute.",
+    "searchPlaceholder": "Search for an artist or a title on this shelf",
+    "helpTitle": "About shared shelves",
+    "helpText": "Someone shared their record shelf with you, so you can see where each record is and where it goes back, without an account. The link works while its owner keeps it on and their collection is up to date."
   },
   "share": {
     "title": "Share your shelf",

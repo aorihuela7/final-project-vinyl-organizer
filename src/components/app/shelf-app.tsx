@@ -168,7 +168,7 @@ export function ShelfApp() {
     return () => clearTimeout(timer);
   }, [wantsTour, tourReady, startTourOnMap]);
   // An empty map has no record to open and no rail: those steps are skipped.
-  const { steps: tourSteps, sample } = useTourSteps(app.views, app.data?.config ?? null, wide);
+  const { steps: tourSteps, sample } = useTourSteps("owner", app.views, app.data?.config ?? null, wide);
   // While the tour runs, the map shows its example record; the user's own selection waits, untouched, until it ends.
   const [tourStep, setTourStep] = useState<TourStepId | null>(null);
   const touring = tour.active && mapShown;

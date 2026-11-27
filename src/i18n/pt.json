@@ -671,7 +671,10 @@
     "loading": "Carregando a estante…",
     "missing": "Este link não funciona mais. Peça um novo ao dono.",
     "stale": "Esta estante não foi atualizada nas últimas seis horas, então não pode ser mostrada agora. Ela volta a aparecer quando o dono abrir o Record Organizer.",
-    "error": "Não foi possível carregar a estante. Tente de novo em um minuto."
+    "error": "Não foi possível carregar a estante. Tente de novo em um minuto.",
+    "searchPlaceholder": "Busque um artista ou um título nesta estante",
+    "helpTitle": "Sobre as estantes compartilhadas",
+    "helpText": "Alguém compartilhou a estante de discos com você, para você ver onde está cada disco e para onde ele volta, sem conta. O link funciona enquanto o dono não o desativar e a coleção dele estiver em dia."
   },
   "share": {
     "title": "Compartilhe sua estante",

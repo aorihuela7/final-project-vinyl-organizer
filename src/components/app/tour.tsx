@@ -23,11 +23,12 @@ export type TourStep = {
 };
 
 /**
- * The tour's steps, pointing at the real elements: the search, the example
- * record (a column next to the map on larger screens, a sheet on phones), its
- * rail, its compartment, "Add a new record", and Shelves & order.
+ * The tour's steps on the owner's map or a guest's shelf, pointing at the real
+ * elements: the search, the example record (a column next to the map on
+ * larger screens, a sheet on phones), its rail, its compartment, and, for the
+ * owner, "Add a new record" and Shelves & order.
  */
-export function useTourSteps(views: readonly MediaView[], config: ShelfConfig | null, wide: boolean): { steps: TourStep[]; sample: TourSample | null } {
+export function useTourSteps(who: "owner" | "guest", views: readonly MediaView[], config: ShelfConfig | null, wide: boolean): { steps: TourStep[]; sample: TourSample | null } {
   const { t } = useI18n();
   const sample = config ? tourSample(views, mediaInShelfOrder(config.furniture)) : null;
   const railText = t("tour.steps.rail.text", { part: t(`tour.railPart.${railKind(config?.settings.sortLevels[0] ?? "artist")}`) });
@@ -50,7 +51,7 @@ export function useTourSteps(views: readonly MediaView[], config: ShelfConfig | 
         return undefined;
     }
   };
-  const steps = tourStepIds(!!sample).map((id) => ({ id, target: target(id), wait: id === "record", text: id === "rail" ? railText : undefined }));
+  const steps = tourStepIds(who, !!sample).map((id) => ({ id, target: target(id), wait: id === "record", text: id === "rail" ? railText : undefined }));
   return { steps, sample };
 }
 

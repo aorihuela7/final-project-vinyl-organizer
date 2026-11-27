@@ -6,7 +6,7 @@
 import type { ShelfMedia } from "@/lib/layout";
 import type { MediaView } from "@/lib/shelf/model";
 
-/** Help in the header asks the page it's on to run the tour. */
+/** Help in the header asks the page it's on to run the tour (the app, or a shared shelf). */
 export const START_TOUR_EVENT = "ro:start-tour";
 
 export type TourStepId = "search" | "record" | "rail" | "compartment" | "add" | "setup" | "done";
@@ -15,10 +15,11 @@ export type TourStepId = "search" | "record" | "rail" | "compartment" | "add" | 
  * The tour's steps in order. The record comes right after search, so its
  * compartment's outline and the rail's marker are on screen when the rail and
  * the compartments are explained. An empty map has no record to open and no
- * rail.
+ * rail; guests can't add records or change the shelves.
  */
-export function tourStepIds(hasRecords: boolean): TourStepId[] {
-  const all: TourStepId[] = ["search", "record", "rail", "compartment", "add", "setup", "done"];
+export function tourStepIds(who: "owner" | "guest", hasRecords: boolean): TourStepId[] {
+  const all: TourStepId[] =
+    who === "owner" ? ["search", "record", "rail", "compartment", "add", "setup", "done"] : ["search", "record", "rail", "compartment", "done"];
   return hasRecords ? all : all.filter((id) => id !== "record" && id !== "rail");
 }
 

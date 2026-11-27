@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { SignInButton, SignUpButton, UserButton, useAuth } from "@clerk/nextjs";
 import { APP_NAME } from "@/lib/config";
+import { START_TOUR_EVENT } from "@/lib/tour";
 import { useI18n } from "@/i18n/client";
 import { LanguageSelect, LocaleSync } from "./language-select";
 
@@ -36,8 +37,9 @@ export function SiteHeader() {
   const { t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
+  // The tour runs where the person is: on the app, and on a shared shelf (a guest never leaves the shelf they were sent).
   const showHelp = () => {
-    if (pathname === "/app") window.dispatchEvent(new Event("ro:start-tour"));
+    if (pathname === "/app" || pathname.startsWith("/s/")) window.dispatchEvent(new Event(START_TOUR_EVENT));
     else router.push("/app?tour=1");
   };
 

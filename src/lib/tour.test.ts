@@ -17,11 +17,16 @@ const cds = (n: number) => Array.from({ length: n }, (_, i) => rec(`C${i}`, { id
 
 describe("tourStepIds", () => {
   it("opens the record right after search, so the rail's marker is there when the rail is explained", () => {
-    expect(tourStepIds(true)).toEqual(["search", "record", "rail", "compartment", "add", "setup", "done"]);
+    expect(tourStepIds("owner", true)).toEqual(["search", "record", "rail", "compartment", "add", "setup", "done"]);
   });
 
   it("skips the record and the rail on an empty map", () => {
-    expect(tourStepIds(false)).toEqual(["search", "compartment", "add", "setup", "done"]);
+    expect(tourStepIds("owner", false)).toEqual(["search", "compartment", "add", "setup", "done"]);
+  });
+
+  it("gives guests the steps they can use: no adding records, no Shelves & order", () => {
+    expect(tourStepIds("guest", true)).toEqual(["search", "record", "rail", "compartment", "done"]);
+    expect(tourStepIds("guest", false)).toEqual(["search", "compartment", "done"]);
   });
 });
 

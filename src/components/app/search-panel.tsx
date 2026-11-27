@@ -19,15 +19,19 @@ export function SearchPanel({
   views,
   config,
   locations = [],
+  placeholder,
   onPick,
 }: {
   records: StoredRecord[];
   views: MediaView[];
   config: ShelfConfig;
   locations?: TempLocation[];
+  /** Also its label. "…in your collection" by default; a guest searches the owner's shelf. */
+  placeholder?: string;
   onPick: (id: string) => void;
 }) {
   const { t } = useI18n();
+  const label = placeholder ?? t("search.placeholder");
   const id = useId();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -80,14 +84,14 @@ export function SearchPanel({
         aria-controls={`${id}-list`}
         aria-autocomplete="list"
         aria-activedescendant={open && results[active] ? `${id}-opt-${active}` : undefined}
-        aria-label={t("search.placeholder")}
+        aria-label={label}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
           setActive(0);
         }}
         onKeyDown={onKeyDown}
-        placeholder={t("search.placeholder")}
+        placeholder={label}
         autoComplete="off"
         className="w-full rounded-[24px] border border-input-line bg-paper px-[18px] py-3 text-base text-ink placeholder:text-[13px] placeholder:text-muted min-[420px]:placeholder:text-base"
       />

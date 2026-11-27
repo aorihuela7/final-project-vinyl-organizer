@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { clerk } from "@clerk/testing/playwright";
 import { ensureTestUser } from "../scripts/lib/clerk-test";
 import { recordCard, skipTour } from "./fixtures";
@@ -203,7 +203,7 @@ test("guest mode: a read-only link shows the shelf without an account, until it'
   await guest.goto(url);
   await expect(guest.getByRole("heading", { name: "A shared shelf" })).toBeVisible({ timeout: 60_000 });
   await expect(guest.getByRole("region", { name: "Living room" })).toBeVisible();
-  await guest.getByLabel("Search for an artist or a title in your collection").fill("a");
+  await guest.getByLabel("Search for an artist or a title on this shelf").fill("a");
   await guest.getByRole("listbox", { name: "Search results" }).getByRole("option").first().click();
   await expect(recordCard(guest)).toBeVisible();
   // Read-only: no taking out, no adding.
@@ -222,4 +222,99 @@ test("guest mode: a read-only link shows the shelf without an account, until it'
   await guest.reload();
   await expect(guest.getByText("This link doesn't work anymore")).toBeVisible({ timeout: 60_000 });
   await guestContext.close();
+});
+
+/** The browser demo as saved in localStorage: just what a shared shelf needs. */
+type DemoSnapshot = {
+  records: unknown[];
+  placement: Array<[string, string]>;
+  config: {
+    settings: { sortLevels: string[]; ignoreArticles: boolean; slackPct: number; thicknessByFormat?: boolean };
+    furniture: Array<{
+      key: string;
+      name: string;
+      template: string;
+      media: string;
+      rows: number;
+      cols: number;
+      traversal: string;
+      defaultCapacity: number;
+      sortIndex: number;
+      section?: string | null;
+      compartments: Array<{ row: number; col: number; status: string; capacity?: number | null }>;
+    }>;
+  };
+};
+
+/**
+ * What the shared_shelf() database function returns for a guest link, built from the
+ * browser demo's own layout: no account and no real link needed. Compartment ids are the
+ * demo's position keys, so its placements point at them.
+ */
+async function sharedShelfFromDemo(page: Page) {
+  await page.goto("/app?start=demo");
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  const snapshot = (await page.evaluate(() => JSON.parse(localStorage.getItem("ro:local-v1") ?? "null"))) as DemoSnapshot;
+  const { settings, furniture } = snapshot.config;
+  return {
+    stale: false,
+    last_synced_at: new Date().toISOString(),
+    settings: { sort_levels: settings.sortLevels, ignore_articles: settings.ignoreArticles, slack_pct: settings.slackPct, thickness_by_format: !!settings.thicknessByFormat },
+    furniture: furniture.map((f) => ({
+      id: f.key,
+      name: f.name,
+      template: f.template,
+      media: f.media === "lp" ? "vinyl" : f.media,
+      rows: f.rows,
+      cols: f.cols,
+      traversal: f.traversal,
+      default_capacity: f.defaultCapacity,
+      sort_index: f.sortIndex,
+      section: f.section ?? null,
+      compartments: f.compartments.map((c) => ({ id: `${f.sortIndex}:${c.row}:${c.col}`, row: c.row, col: c.col, status: c.status, capacity: c.capacity ?? null })),
+    })),
+    placements: snapshot.placement,
+    records: snapshot.records,
+    locations: [],
+  };
+}
+
+test("Help on a shared shelf runs a short tour right there, and never leaves the shelf", async ({ page }) => {
+  test.setTimeout(120_000);
+  await skipTour(page);
+  await noTracklist(page);
+  const shelf = await sharedShelfFromDemo(page);
+  const answer = (body: unknown) => (route: Route) =>
+    route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
+  await page.route("**/rest/v1/rpc/shared_shelf", answer(shelf));
+  const link = "/s/e2eGuestTourLinkToken01";
+  await page.goto(link);
+  await expect(page.getByRole("heading", { name: "A shared shelf" })).toBeVisible({ timeout: 60_000 });
+  // It's the owner's collection the guest searches, not their own.
+  await expect(page.getByPlaceholder("Search for an artist or a title on this shelf")).toBeVisible();
+
+  await page.getByRole("button", { name: /^Help/ }).click();
+  const titles = ["Search", "The record detail", "The brass rail", "A compartment", "Done"];
+  for (let i = 1; i <= titles.length; i++) {
+    const step = page.getByRole("dialog").filter({ hasText: `${i} of ${titles.length}` });
+    await expect(step.getByRole("heading", { name: titles[i - 1] })).toBeVisible();
+    if (i === 2) await expect(recordCard(page)).toBeVisible();
+    if (i === 3) await expect(page.locator("[data-map] [data-rail-marker]")).toHaveCount(1);
+    await step.getByRole("button", { name: i === titles.length ? "Done" : "Next" }).click();
+  }
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`${link}$`));
+  await expect(page.locator('[data-map] [data-slot]:has([data-found="true"])')).toHaveCount(0);
+
+  // A link that doesn't work anymore: Help says what a shared shelf is, still on the same page.
+  await page.unroute("**/rest/v1/rpc/shared_shelf");
+  await page.route("**/rest/v1/rpc/shared_shelf", answer(null));
+  await page.reload();
+  await expect(page.getByText("This link doesn't work anymore")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: /^Help/ }).click();
+  const help = page.getByRole("dialog", { name: "About shared shelves" });
+  await expect(help).toBeVisible();
+  await help.getByRole("button", { name: "Close" }).click();
+  await expect(help).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`${link}$`));
 });

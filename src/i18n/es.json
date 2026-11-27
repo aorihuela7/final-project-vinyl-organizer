@@ -671,7 +671,10 @@
     "loading": "Cargando la repisa…",
     "missing": "Este enlace ya no funciona. Pídele uno nuevo al dueño.",
     "stale": "Esta repisa no se actualizó en las últimas seis horas, así que no se puede mostrar ahora. Vuelve a verse cuando su dueño abra Record Organizer.",
-    "error": "No se pudo cargar la repisa. Intenta de nuevo en un minuto."
+    "error": "No se pudo cargar la repisa. Intenta de nuevo en un minuto.",
+    "searchPlaceholder": "Busca un artista o un título en esta repisa",
+    "helpTitle": "Sobre las repisas compartidas",
+    "helpText": "Alguien compartió su repisa de discos contigo, para que veas dónde está cada disco y dónde se devuelve, sin cuenta. El enlace funciona mientras su dueño no lo desactive y su colección esté al día."
   },
   "share": {
     "title": "Comparte tu repisa",

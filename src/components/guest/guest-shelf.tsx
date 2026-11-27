@@ -6,6 +6,7 @@ import { buildViews, toSortSettings } from "@/lib/shelf/model";
 import { localizeShelfNames } from "@/lib/shelf/localize";
 import { loadSharedShelf, type SharedShelf } from "@/lib/store/shared";
 import { FRESHNESS_CHECK_MS, isStale } from "@/lib/freshness";
+import { START_TOUR_EVENT, tourSelection, type TourStepId } from "@/lib/tour";
 import { useI18n } from "@/i18n/client";
 import { Banner, card } from "../ui";
 import { BrassRail } from "../app/brass-rail";
@@ -14,6 +15,7 @@ import { MapView } from "../app/map-view";
 import { RecordCard, RecordCardEmpty, findLocation } from "../app/record-details";
 import { SearchPanel } from "../app/search-panel";
 import { Sheet } from "../app/sheet";
+import { TourOverlay, useTourSteps } from "../app/tour";
 import { useMediaQuery } from "../app/use-media-query";
 
 type State = { status: "loading" } | { status: "missing" } | { status: "stale" } | { status: "error" } | { status: "ready"; shelf: SharedShelf };
@@ -86,20 +88,48 @@ export function GuestShelf({ token }: { token: string }) {
     );
   }, []);
 
+  // Help in the header never leaves the shelf: it runs a short tour here (once the shelf has loaded),
+  // or, when there's no shelf to show, says a few words about shared shelves.
+  const [help, setHelp] = useState(false);
+  useEffect(() => {
+    const onHelp = () => setHelp(true);
+    window.addEventListener(START_TOUR_EVENT, onHelp);
+    return () => window.removeEventListener(START_TOUR_EVENT, onHelp);
+  }, []);
+  const { steps: tourSteps, sample } = useTourSteps("guest", views, shownConfig, wide);
+  // While the tour runs, the map shows its example record; the guest's own pick comes back when it ends.
+  const [tourStep, setTourStep] = useState<TourStepId | null>(null);
+  const touring = help && state.status === "ready";
+  const tourView = touring ? tourSelection(tourStep, sample?.id ?? null) : null;
+  const shownFound = tourView ? tourView.found : found;
+  const shownOpen = tourView ? tourView.open : openRecord;
+  const endTour = () => {
+    setTourStep(null);
+    setHelp(false);
+  };
+
   if (state.status !== "ready" || !shelf?.config) {
     const message =
       state.status === "loading" ? t("guest.loading") : state.status === "missing" ? t("guest.missing") : state.status === "stale" ? t("guest.stale") : t("guest.error");
     return (
-      <div className={`${card} mx-auto flex max-w-md flex-col gap-2 p-5`} role={state.status === "loading" ? "status" : "alert"}>
-        <h1 className="font-display text-xl text-ink">{t("guest.title")}</h1>
-        <p className="text-sm text-muted">{message}</p>
-      </div>
+      <>
+        <div className={`${card} mx-auto flex max-w-md flex-col gap-2 p-5`} role={state.status === "loading" ? "status" : "alert"}>
+          <h1 className="font-display text-xl text-ink">{t("guest.title")}</h1>
+          <p className="text-sm text-muted">{message}</p>
+        </div>
+        {/* While it loads, the tour waits for the shelf. */}
+        {help && state.status !== "loading" && (
+          <Sheet title={t("guest.helpTitle")} labelledBy="guest-help-title" onClose={() => setHelp(false)}>
+            <p className="text-ink">{t("guest.helpText")}</p>
+          </Sheet>
+        )}
+      </>
     );
   }
 
   const config = shownConfig ?? shelf.config;
-  const record = openRecord ? byId.get(openRecord) : undefined;
-  const location = openRecord ? findLocation(views, openRecord) : null;
+  const record = shownOpen ? byId.get(shownOpen) : undefined;
+  const location = shownOpen ? findLocation(views, shownOpen) : null;
   const card_ = record ? (
     <RecordCard
       key={record.id}
@@ -124,34 +154,39 @@ export function GuestShelf({ token }: { token: string }) {
 
   return (
     <div className="flex flex-col gap-4">
+      {touring && <TourOverlay steps={tourSteps} onEnd={endTour} onStep={setTourStep} />}
       <div>
         <h1 className="font-display text-2xl text-ink">{t("guest.title")}</h1>
         <p className="text-sm text-muted">{t("guest.intro")}</p>
       </div>
       <Banner>{t("guest.readOnly")}</Banner>
-      <SearchPanel
-        records={shelf.records}
-        views={views}
-        config={config}
-        locations={shelf.locations}
-        onPick={(id) => {
-          setOpenRecord(id);
-          showFound(id);
-        }}
-      />
+      <div data-tour="search">
+        <SearchPanel
+          records={shelf.records}
+          views={views}
+          config={config}
+          locations={shelf.locations}
+          // It's the owner's collection, not the guest's.
+          placeholder={t("guest.searchPlaceholder")}
+          onPick={(id) => {
+            setOpenRecord(id);
+            showFound(id);
+          }}
+        />
+      </div>
       <div className={wide ? "grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-start gap-[22px]" : ""}>
         <MapView
           config={config}
           views={views}
           byId={byId}
-          foundId={found}
-          foundSlot={found ? (findLocation(views, found)?.slot.id ?? null) : null}
+          foundId={shownFound}
+          foundSlot={shownFound ? (findLocation(views, shownFound)?.slot.id ?? null) : null}
           onOpen={(slot) => setOpenSlot(slot)}
           railFor={(view) => (
             <BrassRail
               view={view}
               settings={toSortSettings(config.settings)}
-              foundId={found && view.index.positionOf.has(found) ? found : null}
+              foundId={shownFound && view.index.positionOf.has(shownFound) ? shownFound : null}
               onJump={(id) => document.querySelector(`[data-slot="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" })}
               onPick={(id) => {
                 setOpenRecord(id);
@@ -160,7 +195,11 @@ export function GuestShelf({ token }: { token: string }) {
             />
           )}
         />
-        {wide && <aside className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card">{card_ ?? <RecordCardEmpty />}</aside>}
+        {wide && (
+          <aside className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card" data-tour="record">
+            {card_ ?? <RecordCardEmpty />}
+          </aside>
+        )}
       </div>
       {!wide && card_ && (
         <Sheet bare title={record!.title} labelledBy="record-sheet-title" onClose={() => setOpenRecord(null)}>
