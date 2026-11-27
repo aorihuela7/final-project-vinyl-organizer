@@ -98,6 +98,8 @@ export async function startImport(
       .update({ status: "error", last_error: "replaced" satisfies ImportErrorCode, finished_at: new Date().toISOString(), updated_at: new Date().toISOString() })
       .eq("id", existing.id);
     if (retireError) throw new ImportError(retireError.message, 500);
+    // A replacement stopped halfway leaves nothing of its collection behind.
+    await discardReplacement(supabase, existing);
   }
 
   // One collection per user. An existing one keeps its source and username until
@@ -172,6 +174,7 @@ export async function stepImport(supabase: SupabaseClient, userId: string, jobId
   const job = found as ImportJob;
   if (job.status === "done" || job.status === "error") return { job };
   if (!storedJobSchema.safeParse(job).success) {
+    await discardReplacement(supabase, job);
     const failed = await updateJob(supabase, job.id, { status: "error", last_error: "invalid" satisfies ImportErrorCode, finished_at: new Date().toISOString() });
     return { job: failed ?? job };
   }
@@ -186,6 +189,7 @@ export async function stepImport(supabase: SupabaseClient, userId: string, jobId
       const permanent = err.status === 404 || err.status === 403 || err.status === 401;
       const attempts = job.attempts + 1;
       const failed = permanent || attempts >= MAX_ATTEMPTS;
+      if (failed) await discardReplacement(supabase, job);
       const updated = await updateJob(supabase, job.id, {
         attempts,
         last_error: discogsErrorCode(err.status),
@@ -213,6 +217,7 @@ export async function stepImport(supabase: SupabaseClient, userId: string, jobId
     if (upsertError) {
       // Check violation: the account's record quota. Retrying can't help, so the job stops here.
       if (upsertError.code === "23514") {
+        await discardReplacement(supabase, job);
         const failed = await updateJob(supabase, job.id, { status: "error", last_error: "too_big" satisfies ImportErrorCode, finished_at: new Date().toISOString() });
         return { job: failed ?? job };
       }
@@ -274,6 +279,22 @@ export function readPage(
 export function importPause(remaining: number | null): number | undefined {
   if (remaining === null || remaining >= IMPORT_PACE) return undefined;
   return 2500 + (IMPORT_PACE - 1 - Math.max(0, remaining)) * 400;
+}
+
+/**
+ * A replacement that stops before its end (Discogs refused a page, the account's
+ * record quota, another import took over) changes nothing: the rows it already
+ * wrote go, so the account keeps the collection it had, as the failure notice
+ * says. Only rows it created: the demo and its Discogs user's own collection
+ * share records, and rows of the current collection that it merely updated stay.
+ * A sync of the collection the account has keeps what it read.
+ */
+async function discardReplacement(supabase: SupabaseClient, job: Pick<ImportJob, "id" | "collection_id" | "source" | "discogs_username" | "created_at">) {
+  const { data: collection, error } = await supabase.from("collections").select("source, discogs_username").eq("id", job.collection_id).maybeSingle();
+  if (error) throw new ImportError(error.message, 500);
+  if (!replacesCollection(collection, job)) return;
+  const { error: deleteError } = await supabase.from("records").delete().eq("origin", "import").eq("last_seen_job_id", job.id).gte("created_at", job.created_at);
+  if (deleteError) throw new ImportError(deleteError.message, 500);
 }
 
 /** End of a full sync: sweep unseen records, refresh added ones, stamp the collection. */
