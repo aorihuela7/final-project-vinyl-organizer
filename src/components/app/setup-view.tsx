@@ -447,7 +447,7 @@ export function SetupView({
         <div
           ref={measureBar}
           data-setup-bar
-          className="sticky bottom-0 -mx-4 flex flex-col gap-1.5 border-t border-input-line/60 bg-wall/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6"
+          className="sticky bottom-0 -mx-4 flex flex-col gap-1.5 border-t border-divider/60 bg-wall/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6"
         >
           {confirmDiscard ? (
             <div role="alert" className="flex flex-col gap-2">
@@ -1032,7 +1032,8 @@ function PreviewFurniture({
       ariaPressed: tapMode === "block" ? false : undefined,
       children: (
         <>
-          <span className="absolute top-1 left-1.5 text-2xs text-on-walnut/80 tabular-nums">{order.get(`${c.row}:${c.col}`)}</span>
+          {/* On a badge like the capacity's, so the number reads on the wood (its name says it too). */}
+          <span className="absolute top-1 left-1 rounded-[3px] bg-(--color-badge) px-1 text-2xs text-on-walnut tabular-nums">{order.get(`${c.row}:${c.col}`)}</span>
           {c.capacity !== null && (
             <span className="absolute right-1 bottom-1 rounded-[3px] bg-(--color-badge) px-1 text-2xs text-on-walnut tabular-nums">{c.capacity}</span>
           )}

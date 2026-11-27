@@ -25,7 +25,10 @@
   --color-on-walnut: #f1e4d2;
   --color-mustard: #e8a825;
   --color-mustard-soft: #fbefd3;
-  --color-input-line: #a9b3a2;
+  /* The edge of fields, selects, and toggles: 3.1:1 on the wall, 4.3:1 on paper (WCAG 1.4.11 asks 3:1). */
+  --color-input-line: #6f7a72;
+  /* Lines that only divide the page (the footer, the sticky bar, tools): quieter than a field's edge. */
+  --color-divider: #a9b3a2;
   --color-meter-track: #e6e1d6;
   --color-rule: #ece9e1;
 
