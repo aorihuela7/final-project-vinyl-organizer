@@ -21,6 +21,7 @@ import {
   type StoredRecord,
 } from "@/lib/shelf/model";
 import { builderCellLabel, sectionNames, slotPlace } from "@/lib/shelf/describe";
+import { removeShelf, restoreShelf, setupRows, type RemovedShelf } from "@/lib/shelf/removed-rows";
 import { groupFills, openUnits, shelfHolds, type FillRecord, type GroupFill } from "@/lib/shelf/capacity";
 import { MAX_COLS, MAX_CUBE_ROWS, TEMPLATES, compartmentAspect, isBoxTemplate, rowsPerCube, type TemplateId } from "@/lib/shelf/templates";
 import { suggestTitleLevel } from "@/lib/shelf/sort-hint";
@@ -131,8 +132,7 @@ function automaticName(t: Translator["t"], f: FurnitureConfig): string {
 
 type Counts = Record<ShelfMedia | "other", number>;
 
-/** A shelf removed from the draft, shown with "Undo" where its card was (`at`, among the rows on screen). */
-export type RemovedShelf = { shelf: FurnitureConfig; at: number };
+export type { RemovedShelf };
 
 /**
  * Unsaved edits in Shelves & order. They live above the view, so switching to
@@ -274,9 +274,7 @@ export function SetupView({
   }, [records]);
 
   // The rows on screen: the shelves in flow order, with removed ones still shown where they were.
-  type Row = { kind: "shelf"; shelf: FurnitureConfig; index: number } | { kind: "removed"; entry: RemovedShelf };
-  const rows: Row[] = furniture.map((shelf, index) => ({ kind: "shelf", shelf, index }));
-  for (const entry of removed) rows.splice(Math.min(entry.at, rows.length), 0, { kind: "removed", entry });
+  const rows = setupRows(furniture, removed);
 
   const update = (key: string, change: (f: FurnitureConfig) => FurnitureConfig) =>
     setDraft((d) => ({ ...d, furniture: d.furniture.map((f) => (f.key === key ? change(f) : f)) }));
@@ -295,27 +293,15 @@ export function SetupView({
 
   // Removing is undoable: the card turns into "You removed …" with Undo, until the edits are saved or discarded.
   const remove = (key: string) => {
-    const shelf = furniture.find((f) => f.key === key);
-    if (!shelf) return;
-    const at = rows.findIndex((r) => r.kind === "shelf" && r.shelf.key === key);
-    onEdit((e) => ({
-      ...e,
-      config: { ...e.config, furniture: reindex(sorted(e.config.furniture).filter((f) => f.key !== key)) },
-      removed: [...e.removed, { shelf, at }],
-    }));
+    if (!furniture.some((f) => f.key === key)) return;
+    onEdit((e) => removeShelf(e, key));
     if (openKey === key) setOpenKey(null);
     focusSoon(`undo-remove-${key}`);
   };
 
+  // Back where its row is: after the shelves shown above it.
   const restore = (entry: RemovedShelf) => {
-    // Back where its row is: after the shelves shown above it.
-    const row = rows.findIndex((r) => r.kind === "removed" && r.entry === entry);
-    const above = rows.slice(0, row).filter((r) => r.kind === "shelf").length;
-    onEdit((e) => {
-      const list = sorted(e.config.furniture);
-      list.splice(above, 0, { ...entry.shelf, name: uniqueShelfName(entry.shelf.name, list.map((f) => f.name)) });
-      return { ...e, config: { ...e.config, furniture: reindex(list) }, removed: e.removed.filter((x) => x !== entry) };
-    });
+    onEdit((e) => restoreShelf(e, entry.shelf.key));
     focusSoon(`edit-shelf-${entry.shelf.key}`);
   };
 
