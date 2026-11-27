@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { recordOfSearchResult, releaseUrl, type RecordInput, type SearchResult } from "@/lib/discogs/map";
 import { buildIndex, displayArtist, locate, type ShelfMedia } from "@/lib/layout";
 import { formatLine, slotTitle } from "@/lib/shelf/describe";
+import { findOwnedCopy } from "@/lib/shelf/owned-copy";
+import { isZeroStart } from "@/lib/config";
 import { drawingSize, toLayoutRecord, toSortSettings, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
 import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { useI18n } from "@/i18n/client";
@@ -46,9 +48,10 @@ function Step({
   headingRef?: React.Ref<HTMLHeadingElement>;
 }) {
   return (
-    <section className={`flex flex-col gap-2 ${muted ? "opacity-60" : ""}`}>
-      <h3 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="flex items-baseline gap-2 font-display text-lg text-ink">
-        <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-pill bg-ink font-sans text-xs font-semibold text-paper">
+    // An inactive step greys only its number and title: its buttons and notes keep their contrast.
+    <section className="flex flex-col gap-2">
+      <h3 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={`flex items-baseline gap-2 font-display text-lg ${muted ? "text-muted" : "text-ink"}`}>
+        <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-pill font-sans text-xs font-semibold text-paper ${muted ? "bg-muted" : "bg-ink"}`}>
           {n}
         </span>
         {title}
@@ -179,12 +182,14 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     return m;
   }, [byId, preview]);
 
-  // The same release is already in the collection (a second copy is fine, but usually it's a mistake).
+  // A copy already in the collection, of this release or another edition (a second copy is fine, but usually it's a mistake).
   const already = useMemo(() => {
     if (!chosen || !app.data) return null;
-    const existing = app.data.records.find((r) => r.discogs_release_id === chosen.discogs_release_id);
-    return existing ? { id: existing.id, slot: app.data.placement.get(existing.id) ?? null } : null;
+    const owned = findOwnedCopy(app.data.records, chosen);
+    return owned ? { ...owned, slot: app.data.placement.get(owned.record.id) ?? null } : null;
   }, [chosen, app.data]);
+  // Started from scratch: no Discogs collection to mention.
+  const scratch = app.data?.collection?.source === "discogs" && isZeroStart(app.data.collection.discogs_username);
 
   const slotName = (id: string) => {
     for (const v of app.views) {
@@ -193,18 +198,20 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     }
     return t("app.anotherCompartment");
   };
-  const titleOf = (id: string | undefined) => (id ? (byIdWithNew.get(id)?.title ?? "") : "");
+  const neighbor = (id: string | undefined) => {
+    const r = id ? byIdWithNew.get(id) : undefined;
+    return r ? t("add.neighbor", { title: r.title, artist: displayArtist(r.artist) }) : "";
+  };
 
-  const goesIn = (() => {
+  const goesIn = placed ? t("add.goesIn", { place: slotName(placed.location.slot.id) }) : null;
+  const between = (() => {
     if (!placed) return null;
-    const { location } = placed;
-    const place = slotName(location.slot.id);
-    const left = titleOf(location.before.at(-1)?.record.id);
-    const right = titleOf(location.after[0]?.record.id);
-    if (left && right) return t("add.goesBetween", { place, left, right });
-    if (left) return t("add.goesAfter", { place, left });
-    if (right) return t("add.goesBefore", { place, right });
-    return t("add.goesIn", { place });
+    const left = neighbor(placed.location.before.at(-1)?.record.id);
+    const right = neighbor(placed.location.after[0]?.record.id);
+    if (left && right) return t("add.between", { left, right });
+    if (left) return t("add.after", { left });
+    if (right) return t("add.before", { right });
+    return null;
   })();
 
   // The record card's wide crop of the compartment, at full width (a row of CDs is already wider than that).
@@ -218,7 +225,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
           {!chosen ? (
             <>
               <label htmlFor="discogs-search" className="text-sm text-muted">
-                {t("add.searchLabel")}
+                {scratch ? t("add.searchLabelScratch") : t("add.searchLabel")}
               </label>
               <input
                 id="discogs-search"
@@ -311,9 +318,20 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
             </div>
           )}
           {already && (
-            // Same release already in the collection: say where, and still allow a second copy.
-            <Banner tone="warning">
-              {already.slot ? t("add.already", { place: slotName(already.slot) }) : t("add.alreadyOff")}
+            // Already in the collection (this release or another edition): say where, offer to show it, and still allow a second copy.
+            <Banner tone="warning" className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {already.sameRelease
+                  ? already.slot
+                    ? t("add.already", { place: slotName(already.slot) })
+                    : t("add.alreadyOff")
+                  : already.slot
+                    ? t("add.alreadyEdition", { title: already.record.title, artist: displayArtist(already.record.artist), place: slotName(already.slot) })
+                    : t("add.alreadyEditionOff", { title: already.record.title, artist: displayArtist(already.record.artist) })}
+              </span>
+              <button type="button" onClick={() => onShowRecord(already.record.id, already.slot)} className={btnSecondarySm}>
+                {t("add.showIt")}
+              </button>
             </Banner>
           )}
         </Step>
@@ -326,6 +344,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
               <Banner tone="warning">{t("add.full")}</Banner>
             ) : (
               <>
+                {between && <p className="text-sm text-ink">{between}</p>}
                 {placed && (
                   <div className="surface-interior relative w-full rounded-[3px] border-8 border-walnut" style={{ aspectRatio: aspect }}>
                     <CompartmentDrawing records={placed.drawing} capacity={placed.location.slot.capacity} width={100 * aspect} height={100} foundId={preview.record.id} />
@@ -381,7 +400,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
               {t("common.cancel")}
             </button>
           </div>
-          <p className="text-xs text-muted">{t("add.discogsUnchanged")}</p>
+          {!scratch && <p className="text-xs text-muted">{t("add.discogsUnchanged")}</p>}
         </Step>
       </div>
     </Sheet>

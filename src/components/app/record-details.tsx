@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { displayArtist, locate, type Location } from "@/lib/layout";
+import { artistIdentity, displayArtist, locate, type Location } from "@/lib/layout";
 import { percent } from "@/lib/design";
 import { formatLine, slotTitle } from "@/lib/shelf/describe";
 import { releaseUrl } from "@/lib/discogs/map";
@@ -42,6 +42,8 @@ type CardProps = {
   onPutBack?: () => void;
   /** Records added by hand can be removed (not in the guest view). */
   onRemove?: () => void;
+  /** A collection started from scratch: no Discogs collection to mention. */
+  fromScratch?: boolean;
 };
 
 /**
@@ -64,6 +66,7 @@ export function RecordCard({
   onTakeOut,
   onPutBack,
   onRemove,
+  fromScratch = false,
 }: CardProps) {
   const { t, locale } = useI18n();
   const [choosing, setChoosing] = useState(false);
@@ -169,7 +172,7 @@ export function RecordCard({
 
       {removing && onRemove && (
         <Banner tone="warning" role="alert" className="mx-[18px]">
-          <p>{t("record.removeConfirm", { title: record.title })}</p>
+          <p>{t(fromScratch ? "record.removeConfirmScratch" : "record.removeConfirm", { title: record.title })}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={onRemove} className={btnPrimarySm}>
               {t("record.removeYes")}
@@ -248,6 +251,8 @@ function Neighbors({
               <Cover src={r.thumb_url ?? r.cover_url} artist={r.artist} title={r.title} size="fill" className={c.me ? "outline-3 outline-mustard" : ""} />
               <span className="mt-1 block text-[11px] leading-tight">
                 <span className="line-clamp-2 block">{r.title}</span>
+                {/* The shelf is scanned by artist: a neighbor by someone else says who (titles like "Greatest Hits" don't). */}
+                {!c.me && artistIdentity(r.artist) !== artistIdentity(record.artist) && <span className="block truncate">{displayArtist(r.artist)}</span>}
                 <span className="block">{c.caption}</span>
                 {elsewhere && <span className="block">{t("record.inPlace", { place: elsewhere })}</span>}
               </span>

@@ -1217,7 +1217,13 @@ export function useShelfApp(startParam: string | null) {
         setData(next);
         setNotice({
           tone: "info",
-          msg: moves.length > 0 ? msg("notices.undone", { title: record.title }) : msg("notices.removed", { title: record.title }),
+          msg:
+            moves.length > 0
+              ? msg("notices.undone", { title: record.title })
+              : // Started from scratch: there's no Discogs collection to mention.
+                msg(current.collection?.source === "discogs" && isZeroStart(current.collection.discogs_username) ? "notices.removedScratch" : "notices.removed", {
+                  title: record.title,
+                }),
           moves: back.length > 0 ? back : undefined,
         });
         return true;

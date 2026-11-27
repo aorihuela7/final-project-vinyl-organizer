@@ -197,6 +197,7 @@
     "mapGeneratedEmpty": "Mapa gerado. Sua estante está pronta para o seu primeiro disco.",
     "undone": "Desfeito: “{title}” saiu da sua estante e tudo voltou ao lugar.",
     "removed": "“{title}” saiu da sua estante. Nenhum outro disco se moveu e nada mudou no Discogs.",
+    "removedScratch": "“{title}” foi removido da sua estante. Nenhum outro disco se moveu.",
     "removeFailed": "Não foi possível tirar o disco. Tente de novo.",
     "syncPaused": "A conexão caiu, então a atualização do Discogs pausou. Ela continua quando você voltar a ficar on-line."
   },
@@ -291,6 +292,7 @@
     "step2": "Veja onde ele vai",
     "step3": "Adicionar disco",
     "searchLabel": "Busque no Discogs o disco que você acabou de comprar.",
+    "searchLabelScratch": "Busque um disco que você tem ou acabou de comprar, por artista e título.",
     "searchPlaceholder": "Artista e título, por exemplo Kind of Blue Miles Davis",
     "searching": "Buscando no Discogs…",
     "searchFailed": "A busca falhou.",
@@ -302,10 +304,11 @@
       "single": "Compacto",
       "cd": "CD"
     },
-    "goesBetween": "Ele vai em {place}, entre {left} e {right}",
-    "goesAfter": "Ele vai em {place}, logo depois de {left}",
-    "goesBefore": "Ele vai em {place}, logo antes de {right}",
     "goesIn": "Ele vai em {place}",
+    "between": "Entre {left} e {right}.",
+    "after": "Logo depois de {left}.",
+    "before": "Logo antes de {right}.",
+    "neighbor": "“{title}” de {artist}",
     "noShelf": "Você ainda não tem uma estante para {group}.",
     "full": "Suas estantes estão cheias: não há lugar para ele em lugar nenhum.",
     "fits": "Cabe. É só colocar no lugar: 1 mudança.",
@@ -329,6 +332,9 @@
     },
     "already": "Você já tem este disco, em {place}. Adicione de novo só se for uma segunda cópia.",
     "alreadyOff": "Você já tem este disco. Adicione de novo só se for uma segunda cópia.",
+    "alreadyEdition": "Você já tem “{title}” de {artist} (talvez outra edição), em {place}. Adicione só se for outra cópia.",
+    "alreadyEditionOff": "Você já tem “{title}” de {artist} (talvez outra edição). Adicione só se for outra cópia.",
+    "showIt": "Mostrar",
     "grow": "Aumentar a estante"
   },
   "levelNames": {
@@ -493,6 +499,7 @@
     "emptyText": "Busque um artista ou um título para ver onde está um disco, os discos de cada lado e a lista de faixas. Toque ou clique em um nicho para ver o que tem dentro.",
     "remove": "Tirar da minha coleção",
     "removeConfirm": "Tirar “{title}” da sua coleção? O lugar dele na estante fica livre. Nada muda no Discogs.",
+    "removeConfirmScratch": "Remover “{title}” da sua coleção? O lugar dele na estante fica livre.",
     "removeYes": "Tirar"
   },
   "rail": {

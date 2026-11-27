@@ -197,6 +197,7 @@
     "mapGeneratedEmpty": "Map generated. Your shelf is ready for your first record.",
     "undone": "Undone: “{title}” is off your shelf, and everything is back where it was.",
     "removed": "“{title}” is off your shelf. Nothing else moved, and nothing changed on Discogs.",
+    "removedScratch": "“{title}” is off your shelf. Nothing else moved.",
     "removeFailed": "Couldn't remove the record. Try again.",
     "syncPaused": "The connection dropped, so the update from Discogs paused. It goes on when you're back online."
   },
@@ -291,6 +292,7 @@
     "step2": "See where it goes",
     "step3": "Add record",
     "searchLabel": "Search Discogs for the record you just bought.",
+    "searchLabelScratch": "Search for a record you own or just bought, by artist and title.",
     "searchPlaceholder": "Artist and title, for example Kind of Blue Miles Davis",
     "searching": "Searching Discogs…",
     "searchFailed": "Search failed.",
@@ -302,10 +304,11 @@
       "single": "Single",
       "cd": "CD"
     },
-    "goesBetween": "It goes in {place}, between {left} and {right}",
-    "goesAfter": "It goes in {place}, right after {left}",
-    "goesBefore": "It goes in {place}, right before {right}",
     "goesIn": "It goes in {place}",
+    "between": "Between {left} and {right}.",
+    "after": "Right after {left}.",
+    "before": "Right before {right}.",
+    "neighbor": "“{title}” by {artist}",
     "noShelf": "You don't have a shelf for {group} yet.",
     "full": "Your shelves are full: there's no room for it anywhere.",
     "fits": "It fits. Just put it in: 1 move.",
@@ -329,6 +332,9 @@
     },
     "already": "You already have this record, in {place}. Add it again only if it's a second copy.",
     "alreadyOff": "You already have this record. Add it again only if it's a second copy.",
+    "alreadyEdition": "You already have “{title}” by {artist} (maybe another edition), in {place}. Add it only if it's another copy.",
+    "alreadyEditionOff": "You already have “{title}” by {artist} (maybe another edition). Add it only if it's another copy.",
+    "showIt": "Show it",
     "grow": "Make the shelf bigger"
   },
   "levelNames": {
@@ -493,6 +499,7 @@
     "emptyText": "Search for an artist or a title to see where a record is, the records on each side, and its tracklist. Tap or click a compartment to see what's inside.",
     "remove": "Remove from my collection",
     "removeConfirm": "Remove “{title}” from your collection? Its place on the shelf is left free. Nothing changes on Discogs.",
+    "removeConfirmScratch": "Remove “{title}” from your collection? Its place on the shelf is left free.",
     "removeYes": "Remove it"
   },
   "rail": {

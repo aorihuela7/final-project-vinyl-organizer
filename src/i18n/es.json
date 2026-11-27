@@ -197,6 +197,7 @@
     "mapGeneratedEmpty": "Mapa generado. Tu repisa está lista para tu primer disco.",
     "undone": "Deshecho: “{title}” salió de tu repisa y todo volvió a su lugar.",
     "removed": "“{title}” salió de tu repisa. Ningún otro disco se movió y nada cambió en Discogs.",
+    "removedScratch": "“{title}” salió de tu repisa. Ningún otro disco se movió.",
     "removeFailed": "No se pudo quitar el disco. Vuelve a intentarlo.",
     "syncPaused": "Se cortó la conexión, así que la actualización desde Discogs se pausó. Sigue cuando vuelvas a estar en línea."
   },
@@ -291,6 +292,7 @@
     "step2": "Mira dónde va",
     "step3": "Agregar disco",
     "searchLabel": "Busca en Discogs el disco que acabas de comprar.",
+    "searchLabelScratch": "Busca un disco que tienes o que acabas de comprar, por artista y título.",
     "searchPlaceholder": "Artista y título, por ejemplo Kind of Blue Miles Davis",
     "searching": "Buscando en Discogs…",
     "searchFailed": "La búsqueda falló.",
@@ -302,10 +304,11 @@
       "single": "Single",
       "cd": "CD"
     },
-    "goesBetween": "Va en {place}, entre {left} y {right}",
-    "goesAfter": "Va en {place}, justo después de {left}",
-    "goesBefore": "Va en {place}, justo antes de {right}",
     "goesIn": "Va en {place}",
+    "between": "Entre {left} y {right}.",
+    "after": "Justo después de {left}.",
+    "before": "Justo antes de {right}.",
+    "neighbor": "“{title}” de {artist}",
     "noShelf": "Todavía no tienes una repisa para {group}.",
     "full": "Tus repisas están llenas: no hay lugar para él en ningún lado.",
     "fits": "Cabe. Solo ponlo en su lugar: 1 movimiento.",
@@ -329,6 +332,9 @@
     },
     "already": "Ya tienes este disco, en {place}. Agrégalo de nuevo solo si es una segunda copia.",
     "alreadyOff": "Ya tienes este disco. Agrégalo de nuevo solo si es una segunda copia.",
+    "alreadyEdition": "Ya tienes “{title}” de {artist} (quizás otra edición), en {place}. Agrégalo solo si es otra copia.",
+    "alreadyEditionOff": "Ya tienes “{title}” de {artist} (quizás otra edición). Agrégalo solo si es otra copia.",
+    "showIt": "Mostrarlo",
     "grow": "Agrandar la repisa"
   },
   "levelNames": {
@@ -493,6 +499,7 @@
     "emptyText": "Busca un artista o un título para ver dónde está un disco, los discos de cada lado y su lista de canciones. Toca o haz clic en un compartimiento para ver qué hay adentro.",
     "remove": "Quitar de mi colección",
     "removeConfirm": "¿Quitar “{title}” de tu colección? Su lugar en la repisa queda libre. Nada cambia en Discogs.",
+    "removeConfirmScratch": "¿Quitar “{title}” de tu colección? Su lugar en la repisa queda libre.",
     "removeYes": "Quitarlo"
   },
   "rail": {

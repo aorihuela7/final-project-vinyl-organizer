@@ -306,6 +306,8 @@ export function ShelfApp() {
     return t("app.anotherCompartment");
   };
   const sheetLocation = shownOpen ? findLocation(views, shownOpen) : null;
+  // Started from scratch: no Discogs collection to mention.
+  const fromScratch = data.collection?.source === "discogs" && isZeroStart(data.collection.discogs_username);
   const sortSettings = toSortSettings(config?.settings ?? { sortLevels: ["artist"], ignoreArticles: false, slackPct: 10 });
 
   /**
@@ -569,6 +571,7 @@ export function ShelfApp() {
                         onTakeOut={(name) => void app.takeOut(recordInSheet.id, name)}
                         onPutBack={() => void app.putBack(recordInSheet.id).then((ok) => ok && showFound(recordInSheet.id))}
                         onRemove={() => void removeOpen(recordInSheet.id)}
+                        fromScratch={fromScratch}
                       />
                     ) : (
                       <RecordCardEmpty />
@@ -622,6 +625,7 @@ export function ShelfApp() {
             busy={app.busy}
             onTakeOut={(name) => void app.takeOut(recordInSheet.id, name)}
             onRemove={() => void removeOpen(recordInSheet.id)}
+            fromScratch={fromScratch}
             onPutBack={() =>
               void app.putBack(recordInSheet.id).then((ok) => {
                 if (!ok) return;
