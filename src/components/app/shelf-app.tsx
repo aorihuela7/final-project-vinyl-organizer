@@ -256,8 +256,10 @@ export function ShelfApp() {
   if (app.status.kind === "error" || !app.data) {
     return (
       <div className="mx-auto flex max-w-md flex-col gap-3">
-        {/* A notice (why something failed) is never lost behind this card. */}
-        {app.notice && <NoticeBar notice={app.notice} busy={app.busy} byId={byId} slotName={() => ""} onDismiss={app.dismissNotice} onUndo={() => {}} />}
+        {/* A notice (why something failed) is never lost behind this card; there's no map here for its Undo or moves. */}
+        {app.notice && (
+          <NoticeBar notice={{ tone: app.notice.tone, msg: app.notice.msg }} busy={app.busy} byId={byId} slotName={() => ""} onDismiss={app.dismissNotice} onUndo={() => {}} />
+        )}
         <div className={`${card} flex flex-col gap-3 p-5`} role="alert">
           <h1 className="font-display text-lg text-ink">{t("app.errorTitle")}</h1>
           <p className="text-sm text-muted">{app.status.kind === "error" ? renderMsg(t, app.status.message) : t("app.nothingYet")}</p>
