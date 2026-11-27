@@ -182,8 +182,9 @@ function Interior({ children, blocked, found, aspect = 1, interactive, ariaLabel
     );
   }
   return (
+    // From 900 px up the brass rail stays at the top of the screen: a compartment that gets focus scrolls in below it, not under it.
     <div
-      className={`surface-interior relative overflow-hidden ${interactive ? "cursor-pointer" : ""} ${found ? "outline-3 -outline-offset-1 outline-mustard" : ""}`}
+      className={`surface-interior relative overflow-hidden min-[900px]:scroll-mt-[72px] ${interactive ? "cursor-pointer" : ""} ${found ? "outline-3 -outline-offset-1 outline-mustard" : ""}`}
       style={{ aspectRatio: aspect }}
       role={interactive ? "button" : undefined}
       tabIndex={interactive ? 0 : undefined}

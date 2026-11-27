@@ -17,7 +17,8 @@ test("the tour is offered on the first demo visit and walks through seven steps"
   await expect(offer).toBeVisible({ timeout: 60_000 });
   // With mocked routes Next's dev badge grows ("Cache disabled") and, on phones, covers this button: use the keyboard.
   await offer.getByRole("button", { name: "Show me around" }).press("Enter");
-  const marker = page.locator("[data-map] [data-rail-marker]");
+  // The marker on the found record (the others wait at the start of their rails, parked).
+  const marker = page.locator('[data-map] [data-rail-marker="found"]');
   const foundSlot = page.locator('[data-map] [data-slot]:has([data-found="true"])');
   const titles = ["Search", "The record detail", "The brass rail", "A compartment", "Add a new record", "Shelves & order", "Done"];
   for (let i = 1; i <= 7; i++) {
@@ -87,7 +88,7 @@ test("picking a record inside a compartment moves the outline and the rail marke
   await page.goto("/app?start=demo");
   await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
   const foundSlot = page.locator('[data-map] [data-slot]:has([data-found="true"])');
-  const marker = page.locator("[data-map] [data-rail-marker]").first();
+  const marker = page.locator('[data-map] [data-rail-marker="found"]');
 
   // First a search: its compartment gets the outline and the marker moves to it.
   await page.getByLabel("Search for an artist or a title in your collection").fill("a");
@@ -124,7 +125,7 @@ test("dragging the rail's marker and letting go picks the record at that spot", 
   await page.getByLabel("Search for an artist or a title in your collection").fill("a");
   await page.getByRole("listbox", { name: "Search results" }).getByRole("option").first().click();
   if (await page.getByRole("dialog").count()) await page.getByRole("dialog").getByRole("button", { name: "Close" }).first().click();
-  const marker = page.locator("[data-map] [data-rail-marker]").first();
+  const marker = page.locator('[data-map] [data-rail-marker="found"]');
   await expect(marker).toBeVisible();
   const before = await marker.getAttribute("aria-valuetext");
   const slotBefore = await foundSlot.getAttribute("data-slot");
@@ -299,7 +300,7 @@ test("Help on a shared shelf runs a short tour right there, and never leaves the
     const step = page.getByRole("dialog").filter({ hasText: `${i} of ${titles.length}` });
     await expect(step.getByRole("heading", { name: titles[i - 1] })).toBeVisible();
     if (i === 2) await expect(recordCard(page)).toBeVisible();
-    if (i === 3) await expect(page.locator("[data-map] [data-rail-marker]")).toHaveCount(1);
+    if (i === 3) await expect(page.locator('[data-map] [data-rail-marker="found"]')).toHaveCount(1);
     await step.getByRole("button", { name: i === titles.length ? "Done" : "Next" }).click();
   }
   await expect(page.getByRole("dialog")).toHaveCount(0);

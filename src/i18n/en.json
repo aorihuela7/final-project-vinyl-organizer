@@ -540,7 +540,15 @@
       "one": "{label}: {count} record. Go to where it starts",
       "other": "{label}: {count} records. Go to where they start"
     },
-    "marker": "Record on the rail: drag it, or use the arrow keys, to pick another"
+    "range": {
+      "one": "{first} to {last}: {count} record",
+      "other": "{first} to {last}: {count} records"
+    },
+    "rangeGo": {
+      "one": "{first} to {last}: {count} record. Go to where it starts",
+      "other": "{first} to {last}: {count} records. Go to where they start"
+    },
+    "marker": "Record on the rail: drag it and let go, or use the arrow keys and press Enter, to pick another"
   },
   "compartment": {
     "count": {

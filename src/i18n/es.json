@@ -540,7 +540,15 @@
       "one": "{label}: {count} disco. Ir a donde empieza",
       "other": "{label}: {count} discos. Ir a donde empiezan"
     },
-    "marker": "Disco en el riel: arrástralo, o usa las flechas, para elegir otro"
+    "range": {
+      "one": "De {first} a {last}: {count} disco",
+      "other": "De {first} a {last}: {count} discos"
+    },
+    "rangeGo": {
+      "one": "De {first} a {last}: {count} disco. Ir a donde empieza",
+      "other": "De {first} a {last}: {count} discos. Ir a donde empiezan"
+    },
+    "marker": "Disco en el riel: arrástralo y suéltalo, o usa las flechas y presiona Enter, para elegir otro"
   },
   "compartment": {
     "count": {
