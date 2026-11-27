@@ -202,6 +202,8 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
         ({ record, fetchedAt } = await fetchRelease(chosen.discogs_release_id));
         setChosen(record);
         setChosenAt(fetchedAt);
+        // The full release now, not the search result's data.
+        setReleaseError(null);
       } catch (err) {
         console.error(err);
         // Not fresh, but still fine to show: it's stored as old as it is, and the next sync refreshes it in time.
