@@ -37,6 +37,7 @@ import {
   type LayoutEvent,
 } from "@/lib/store/remote";
 import { replacesCollection } from "@/lib/import/replace";
+import { withTimeout } from "@/lib/timeout";
 import { localizeShelfNames } from "@/lib/shelf/localize";
 import {
   buildViews,
@@ -132,23 +133,6 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** How long saving the shelves may take before it's given up (a phone losing signal mid-save). */
 const SAVE_TIMEOUT_MS = 20_000;
-
-/** Runs `work`, giving up after `ms`: the signal cancels the request still running, and the promise rejects. */
-async function withTimeout<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new Error("The save took too long."));
-    }, ms);
-  });
-  try {
-    return await Promise.race([work(controller.signal), timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /** Drops ?start=demo from the address once it's been answered, so a reload doesn't ask again. */
 function dropStartParam() {
