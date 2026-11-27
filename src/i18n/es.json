@@ -335,6 +335,17 @@
     "alreadyEdition": "Ya tienes “{title}” de {artist} (quizás otra edición), en {place}. Agrégalo solo si es otra copia.",
     "alreadyEditionOff": "Ya tienes “{title}” de {artist} (quizás otra edición). Agrégalo solo si es otra copia.",
     "showIt": "Mostrarlo",
+    "addedIn": "Agregaste “{title}” en {place}.",
+    "addedOff": "Agregaste “{title}”, pero no está en la repisa: no hay lugar.",
+    "addedFits": "Solo ponlo en su lugar: 1 movimiento.",
+    "addedMoves": {
+      "one": "{count} movimiento por hacer.",
+      "other": "{count} movimientos por hacer."
+    },
+    "addedPushedOff": {
+      "one": "“{title}” ya no cabe en tus repisas.",
+      "other": "{count} discos ya no caben en tus repisas."
+    },
     "grow": "Agrandar la repisa"
   },
   "levelNames": {

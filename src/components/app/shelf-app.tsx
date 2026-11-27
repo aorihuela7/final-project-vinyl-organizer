@@ -644,9 +644,14 @@ export function ShelfApp() {
           config={config}
           byId={byId}
           initial={pendingAdd}
-          onClose={() => {
+          onClose={(lastAdded) => {
             setAdding(false);
             setPendingAdd(null);
+            // The last record added is marked on the map; on larger screens its card fills the column too (on phones a sheet would cover the map).
+            if (lastAdded) {
+              showFound(lastAdded);
+              if (wide) setOpenRecord(lastAdded);
+            }
           }}
           onAddShelf={(media, record) => openPrepared("add", media, record)}
           onGrowShelf={(media, record) => openPrepared("grow", media, record)}

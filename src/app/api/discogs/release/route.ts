@@ -1,13 +1,17 @@
+import { connection } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { DiscogsError, getRelease } from "@/lib/discogs/client";
 import { mapRelease } from "@/lib/discogs/map";
+import { getCachedRelease } from "@/lib/discogs/release-cache";
+import { freshEnoughToStore } from "@/lib/freshness";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
 
 const idSchema = z.coerce.number().int().positive().max(1e10);
 
 /** One release from Discogs, with full artist, format, and cover data, before adding it. */
 export async function GET(request: Request) {
+  await connection();
   const { userId } = await auth();
   const parsed = idSchema.safeParse(new URL(request.url).searchParams.get("id"));
   if (!parsed.success) return Response.json({ code: "invalid" }, { status: 400 });
@@ -16,8 +20,11 @@ export async function GET(request: Request) {
   if (!limit.ok) return Response.json({ code: "too_many", retryAfterMs: limit.retryAfterMs }, { status: 429 });
 
   try {
-    const { data } = await getRelease(parsed.data);
-    return Response.json({ record: mapRelease(data) });
+    // The release the record card's tracklist will come from, so the card of a record just added doesn't ask Discogs again.
+    const cached = await getCachedRelease(parsed.data);
+    // This copy may be stored: one cached hours ago for someone's card (fine to show) is fetched again, so the record is as fresh as it says.
+    const record = freshEnoughToStore(cached.fetchedAt) ? cached.record : mapRelease((await getRelease(parsed.data)).data);
+    return Response.json({ record });
   } catch (err) {
     if (err instanceof DiscogsError && err.status === 404) return Response.json({ code: "release_not_found" }, { status: 404 });
     if (err instanceof DiscogsError && err.status === 429) return Response.json({ code: "discogs_busy", retryAfterMs: err.retryAfterMs }, { status: 503 });

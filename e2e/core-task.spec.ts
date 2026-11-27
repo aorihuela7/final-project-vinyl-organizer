@@ -94,6 +94,9 @@ test("signs up, loads the demo into the account, and adds a new purchase", async
   await page.screenshot({ path: `docs/screenshots/add-${testInfo.project.name}.png` });
   await add.getByRole("button", { name: "Add record" }).click();
   await expect(page.getByText(/^Record added/)).toBeVisible({ timeout: 30_000 });
+  // The dialog stays open for the next purchase, saying where this one went.
+  await expect(add.getByText(/^Added “.+” in Living room, row \d+, column \d+\./)).toBeVisible();
+  await expect(add.getByRole("searchbox")).toHaveValue("");
 
   // It's saved: after a reload, search finds it on the shelf.
   await page.reload();

@@ -1,0 +1,213 @@
+import type { Page, Route } from "@playwright/test";
+import { expect, recordCard, test } from "./fixtures";
+
+/**
+ * "Add a new record" in the browser demo, with a small shelf seeded in this
+ * browser and Playwright answering for Discogs (search and releases), so no
+ * request reaches Discogs and every place is known in advance.
+ */
+
+type Hit = Record<string, unknown> & { discogs_release_id: number; artist: string; title: string };
+
+function hit(id: number, artist: string, title: string, extra: Record<string, unknown> = {}): Hit {
+  return {
+    discogs_release_id: id,
+    discogs_instance_id: null,
+    artist,
+    title,
+    year: 1959,
+    label: "Columbia",
+    genre: "Jazz",
+    styles: [],
+    format_name: "Vinyl",
+    format_qty: 1,
+    format_descriptions: ["LP", "Album"],
+    media: "vinyl",
+    size_inches: 12,
+    format_group: "lp",
+    cover_url: null,
+    thumb_url: null,
+    discogs_url: `https://www.discogs.com/release/${id}`,
+    date_added: null,
+    country: "US",
+    catno: null,
+    ...extra,
+  };
+}
+
+/** A shelf named Bench, one row of `cols` compartments of `capacity`, with these records in its first compartment. */
+function seed(page: Page, { cols, capacity, records }: { cols: number; capacity: number; records: Array<[artist: string, title: string]> }) {
+  const stored = records.map(([artist, title], i) => {
+    const { country: _country, catno: _catno, ...record } = hit(500_000 + i, artist, title);
+    void [_country, _catno];
+    return { ...record, id: `d${i}`, origin: "import" };
+  });
+  const snapshot = {
+    version: 2,
+    records: stored,
+    fetchedAt: new Date().toISOString(),
+    config: {
+      furniture: [{ key: "f0", name: "Bench", template: "custom", media: "lp", rows: 1, cols, traversal: "rows", defaultCapacity: capacity, sortIndex: 0, compartments: [] }],
+      settings: { sortLevels: ["artist"], ignoreArticles: false, slackPct: 10 },
+    },
+    placement: stored.map((r) => [r.id, "0:0:0"]),
+    events: [],
+    locations: [],
+  };
+  return page.addInitScript((value) => {
+    if (sessionStorage.getItem("seeded")) return;
+    localStorage.setItem("ro:local-v1", value);
+    sessionStorage.setItem("seeded", "1");
+  }, JSON.stringify(snapshot));
+}
+
+/** Answers the Discogs routes with these results; counts the searches. */
+async function discogs(page: Page, results: Hit[], { searchDelay = 0 } = {}) {
+  const calls = { search: 0 };
+  await page.route("**/api/discogs/search**", async (route: Route) => {
+    calls.search++;
+    if (searchDelay) await new Promise((r) => setTimeout(r, searchDelay));
+    await route.fulfill({ json: { results } }).catch(() => {});
+  });
+  await page.route(/\/api\/discogs\/release\?id=/, (route) => {
+    const id = Number(new URL(route.request().url()).searchParams.get("id"));
+    const found = results.find((r) => r.discogs_release_id === id);
+    if (!found) return route.fulfill({ status: 404, json: { code: "release_not_found" } });
+    // A release has no country or catalog number fields: those only come with search results, for display.
+    const { country: _country, catno: _catno, ...record } = found;
+    void [_country, _catno];
+    return route.fulfill({ json: { record } });
+  });
+  await page.route(/\/api\/discogs\/release\/\d+/, (route) => route.fulfill({ json: { tracklist: [] } }));
+  return calls;
+}
+
+const waltz = hit(900_001, "Bill Evans Trio", "Waltz For Debby", { catno: "RLP 9399", format_descriptions: ["LP", "Album", "Mono"] });
+const waltzReissue = hit(900_002, "Bill Evans Trio", "Waltz For Debby", { year: 2010, country: "Europe", catno: "OJC20 210-1", format_descriptions: ["LP", "Album", "Reissue", "180 Gram"] });
+const maiden = hit(900_003, "Herbie Hancock", "Maiden Voyage", { label: "Blue Note", catno: "BLP 4195" });
+const soWhat = hit(900_004, "Miles Davis", "So What", { catno: "4-41539", format_descriptions: ['7"', "45 RPM", "Single"], size_inches: 7, format_group: "single" });
+const kindOfBlueAgain = hit(900_005, "Miles Davis", "Kind of Blue", { year: 1997, catno: "CK 64935", format_descriptions: ["LP", "Album", "Reissue"] });
+
+test("entering records in a row: the dialog stays open, says where each one went, and Undo is right there", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await seed(page, { cols: 2, capacity: 10, records: [["John Coltrane", "A Love Supreme"], ["Miles Davis", "Kind Of Blue"]] });
+  const calls = await discogs(page, [waltz, waltzReissue, maiden, soWhat, kindOfBlueAgain], { searchDelay: 1200 });
+  await page.goto("/app");
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+
+  const open = page.getByRole("button", { name: "+ Add a new record" }).first();
+  await open.click();
+  const add = page.getByRole("dialog", { name: "Add a new record" });
+  const search = add.getByRole("searchbox");
+  await expect(search).toBeFocused();
+
+  // Text that drops under two characters mid-search leaves no "Searching Discogs…" behind.
+  await search.fill("bi");
+  await expect(add.getByText("Searching Discogs…")).toBeVisible();
+  await search.fill("b");
+  await expect(add.getByText("Searching Discogs…")).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await expect(add.getByText("Searching Discogs…")).toHaveCount(0);
+
+  // Editions can be told apart: format, year, country, label, catalog number, and the shelf they go on.
+  await search.fill("waltz for debby");
+  const rows = add.getByRole("listitem");
+  await expect(rows.filter({ hasText: "Vinyl, LP, Album, Reissue, 180 Gram" })).toContainText("2010, Europe, Columbia, OJC20 210-1");
+  await expect(rows.filter({ hasText: "So What" })).toContainText('Vinyl, 7", 45 RPM, Single');
+  await expect(rows.filter({ hasText: "So What" }).getByText("Single", { exact: true })).toBeVisible();
+  await expect(add.getByRole("link", { name: "Data provided by Discogs" })).toBeVisible();
+  const searches = calls.search;
+
+  // Choosing says where it goes, between which records (by title and artist), and moves focus there.
+  await add.getByRole("button", { name: /OJC20 210-1/ }).click();
+  const where = add.getByRole("heading", { name: /It goes in Bench, column 1/ });
+  await expect(where).toBeFocused();
+  await expect(add.getByText("Right before “A Love Supreme” by John Coltrane.")).toBeVisible();
+  await expect(add.getByText("Europe, OJC20 210-1")).toBeVisible();
+
+  // "Pick another" goes back to the same list without asking Discogs again.
+  await add.getByRole("button", { name: "Pick another" }).click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("waltz for debby");
+  await expect(add.getByRole("button", { name: /OJC20 210-1/ })).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(calls.search).toBe(searches);
+
+  // Added: the dialog stays, with where it went, and an empty search for the next one.
+  await add.getByRole("button", { name: /RLP 9399/ }).click();
+  await add.getByRole("button", { name: "Add record" }).click();
+  await expect(add.getByText("Added “Waltz For Debby” in Bench, column 1. Just put it in: 1 move.")).toBeVisible();
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await expect(add.getByRole("button", { name: "Done" })).toBeVisible();
+  await expect(page.getByText("Record added. Just put it in: 1 move.")).toBeAttached();
+  await page.screenshot({ path: `test-results/add-in-a-row-${testInfo.project.name}.png` });
+
+  // The next record, right here; then Undo takes it out again.
+  await search.fill("maiden voyage");
+  await add.getByRole("button", { name: /Maiden Voyage/ }).click();
+  await add.getByRole("button", { name: "Add record" }).click();
+  await expect(add.getByText("Added “Maiden Voyage” in Bench, column 1. Just put it in: 1 move.")).toBeVisible();
+  await expect(page.getByText("4 records, sorted by artist", { exact: false })).toBeAttached();
+  await add.getByRole("button", { name: "Undo" }).click();
+  await expect(add.getByText("Undone: “Maiden Voyage” is off your shelf, and everything is back where it was.")).toBeVisible();
+  await expect(page.getByText("3 records, sorted by artist", { exact: false })).toBeAttached();
+
+  // Another edition of a record already on the shelf is flagged, and Show it opens that copy.
+  await search.fill("kind of blue");
+  await add.getByRole("button", { name: /CK 64935/ }).click();
+  await expect(add.getByText("You already have “Kind Of Blue” by Miles Davis (maybe another edition), in Bench, column 1. Add it only if it's another copy.")).toBeVisible();
+  await add.getByRole("button", { name: "Show it" }).click();
+  await expect(add).toHaveCount(0);
+  await expect(recordCard(page).getByRole("heading", { name: "Kind Of Blue" })).toBeVisible();
+  if (testInfo.project.name === "mobile") await page.getByRole("dialog").getByRole("button", { name: "Close" }).first().click();
+
+  // Done after adding marks the last record added on the map (and, on larger screens, opens its card).
+  await open.click();
+  await search.fill("waltz");
+  await add.getByRole("button", { name: /OJC20 210-1/ }).click();
+  await add.getByRole("button", { name: "Add record" }).click();
+  await expect(add.getByText(/^Added “Waltz For Debby”/)).toBeVisible();
+  await add.getByRole("button", { name: "Done" }).click();
+  await expect(add).toHaveCount(0);
+  await expect(open).toBeFocused();
+  await expect(page.locator('[data-map] [data-found="true"]')).toHaveCount(1);
+  if (testInfo.project.name === "desktop") await expect(recordCard(page).getByRole("heading", { name: "Waltz For Debby" })).toBeVisible();
+  else await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a full shelf: adding names what would fall off, offers to make room first, and says what really happened", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page, { cols: 1, capacity: 2, records: [["John Coltrane", "A Love Supreme"], ["Miles Davis", "Kind Of Blue"]] });
+  const evans = hit(910_001, "Bill Evans", "Sunday At The Village Vanguard");
+  const shorter = hit(910_002, "Wayne Shorter", "Speak No Evil", { label: "Blue Note" });
+  await discogs(page, [evans, shorter]);
+  await page.goto("/app");
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+
+  await page.getByRole("button", { name: "+ Add a new record" }).first().click();
+  const add = page.getByRole("dialog", { name: "Add a new record" });
+  await add.getByRole("searchbox").fill("jazz");
+
+  // It sorts first: the last record would fall off. Making room is the main button; adding stays possible.
+  await add.getByRole("button", { name: /Bill Evans/ }).click();
+  await expect(add.getByText("Adding it pushes “Kind Of Blue” off your shelves.")).toBeVisible();
+  await expect(add.getByText("Miles Davis, Kind Of Blue: from Bench, off the shelves (no room)")).toBeVisible();
+  await expect(add.getByText("Bill Evans, Sunday At The Village Vanguard: goes in Bench")).toBeVisible();
+  await expect(add.getByRole("button", { name: "Make the shelf bigger" })).toHaveClass(/bg-ink/);
+  await expect(add.getByRole("button", { name: "Add record" })).toHaveCount(0);
+  await add.getByRole("button", { name: "Add it anyway" }).click();
+  await expect(add.getByText("Added “Sunday At The Village Vanguard” in Bench. “Kind Of Blue” no longer fits on your shelves.")).toBeVisible();
+  await expect(page.getByText("Record added. “Kind Of Blue” no longer fits on your shelves.")).toBeAttached();
+  await add.getByRole("button", { name: "See the moves" }).click();
+  await expect(add.getByRole("listitem").filter({ hasText: "Miles Davis, Kind Of Blue: from Bench, off the shelves (no room)" })).toBeVisible();
+
+  // It sorts last: no room for it at all, and nothing says "1 move".
+  await add.getByRole("searchbox").fill("jazz");
+  await add.getByRole("button", { name: /Wayne Shorter/ }).click();
+  await expect(add.getByText("Your shelves are full: there's no room for it anywhere.")).toBeVisible();
+  await add.getByRole("button", { name: "Add it anyway" }).click();
+  await expect(add.getByText("Added “Speak No Evil”, but it isn't on the shelf: there's no room.")).toBeVisible();
+  await expect(page.getByText("Record added, but it isn't on the shelf: there's no room. Make a shelf bigger in Shelves & order to place it.")).toBeAttached();
+  await expect(page.getByText("1 move", { exact: false })).toHaveCount(0);
+});

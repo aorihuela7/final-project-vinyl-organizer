@@ -59,6 +59,9 @@ test("start from scratch: an empty collection, and records added by hand stay in
   await expect(a.getByText("Your shelf is empty.", { exact: false })).toBeVisible({ timeout: 60_000 });
   await a.getByRole("button", { name: "+ Add a new record" }).first().click();
   const add = a.getByRole("dialog");
+  // Started from scratch: the search doesn't assume a purchase, and nothing mentions a Discogs collection.
+  await expect(add.getByText("Search for a record you own or just bought, by artist and title.")).toBeVisible();
+  await expect(add.getByText("Discogs collection", { exact: false })).toHaveCount(0);
   await add.getByRole("searchbox").fill("Kind of Blue Miles Davis");
   await add.getByRole("button", { name: /Miles Davis/ }).first().click({ timeout: 30_000 });
   await expect(add.getByText(/It goes in/)).toBeVisible({ timeout: 30_000 });
@@ -86,16 +89,20 @@ test("start from scratch: an empty collection, and records added by hand stay in
   await expect(another.getByRole("button", { name: "Add record" })).toBeEnabled({ timeout: 30_000 });
   await another.getByRole("button", { name: "Add record" }).click();
   await expect(a.getByText("2 records, sorted by artist", { exact: false })).toBeVisible({ timeout: 30_000 });
-  await a.getByRole("button", { name: "Undo" }).click();
-  await expect(a.getByText(/^Undone:/)).toBeVisible({ timeout: 30_000 });
+  // The dialog stays open for the next record, with Undo right there.
+  await another.getByRole("button", { name: "Undo" }).click();
+  await expect(another.getByText(/^Undone:/)).toBeVisible({ timeout: 30_000 });
+  await another.getByRole("button", { name: "Done" }).click();
+  await expect(a.getByText(/^Undone:/)).toBeVisible();
   await expect(a.getByText("1 record, sorted by artist", { exact: false })).toBeVisible();
 
   // A record added by hand can be removed from its card.
   await a.getByLabel("Search for an artist or a title in your collection").fill("Kind of Blue");
   await a.getByRole("listbox", { name: "Search results" }).getByRole("option").first().click();
   await a.locator("[data-record-card]").getByRole("button", { name: "Remove from my collection" }).click();
+  await expect(a.getByText(/^Remove “.+” from your collection\? Its place on the shelf is left free\.$/)).toBeVisible();
   await a.getByRole("button", { name: "Remove it" }).click();
-  await expect(a.getByText(/is off your shelf/)).toBeVisible({ timeout: 30_000 });
+  await expect(a.getByText(/^“.+” is off your shelf\. Nothing else moved\.$/)).toBeVisible({ timeout: 30_000 });
   await expect(a.getByText("0 records, sorted by artist", { exact: false })).toBeVisible();
   await a.reload();
   await expect(a.getByText("Your shelf is empty.", { exact: false })).toBeVisible({ timeout: 60_000 });
@@ -108,6 +115,7 @@ test("start from scratch: an empty collection, and records added by hand stay in
   await expect(back.getByRole("button", { name: "Add record" })).toBeEnabled({ timeout: 30_000 });
   await back.getByRole("button", { name: "Add record" }).click();
   await expect(a.getByText("1 record, sorted by artist", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await back.getByRole("button", { name: "Done" }).click();
 
   // Choosing the demo from the landing page asks before replacing what they built.
   await a.goto("/app?start=demo");
@@ -188,8 +196,9 @@ test("a full shelf grows from \"Add a new record\", and the record opens again o
   if (await confirm.isVisible().catch(() => false)) await confirm.click();
   await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
   const add = async (q: string, re: RegExp) => {
-    await page.getByRole("button", { name: "+ Add a new record" }).first().click();
-    const d = page.getByRole("dialog");
+    const d = page.getByRole("dialog", { name: "Add a new record" });
+    // After adding, the dialog stays open with an empty search for the next record.
+    if (!(await d.isVisible())) await page.getByRole("button", { name: "+ Add a new record" }).first().click();
     await d.getByRole("searchbox").fill(q);
     await d.getByRole("button", { name: re }).first().click({ timeout: 30_000 });
     return d;
@@ -220,6 +229,7 @@ test("a full shelf grows from \"Add a new record\", and the record opens again o
   await expect(reopened.getByRole("button", { name: "Add record" })).toBeEnabled({ timeout: 30_000 });
   await reopened.getByRole("button", { name: "Add record" }).click();
   await expect(page.getByText("2 records, sorted by artist", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await reopened.getByRole("button", { name: "Done" }).click();
 
   // A recompute can be undone, and the account keeps the map as it was.
   await page.getByRole("button", { name: "Shelves & order" }).click();

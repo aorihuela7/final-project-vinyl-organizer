@@ -335,6 +335,17 @@
     "alreadyEdition": "Você já tem “{title}” de {artist} (talvez outra edição), em {place}. Adicione só se for outra cópia.",
     "alreadyEditionOff": "Você já tem “{title}” de {artist} (talvez outra edição). Adicione só se for outra cópia.",
     "showIt": "Mostrar",
+    "addedIn": "Você adicionou “{title}” em {place}.",
+    "addedOff": "Você adicionou “{title}”, mas ele não está na estante: não há lugar.",
+    "addedFits": "É só colocar no lugar: 1 mudança.",
+    "addedMoves": {
+      "one": "{count} mudança a fazer.",
+      "other": "{count} mudanças a fazer."
+    },
+    "addedPushedOff": {
+      "one": "“{title}” não cabe mais nas suas estantes.",
+      "other": "{count} discos não cabem mais nas suas estantes."
+    },
     "grow": "Aumentar a estante"
   },
   "levelNames": {

@@ -335,6 +335,17 @@
     "alreadyEdition": "You already have “{title}” by {artist} (maybe another edition), in {place}. Add it only if it's another copy.",
     "alreadyEditionOff": "You already have “{title}” by {artist} (maybe another edition). Add it only if it's another copy.",
     "showIt": "Show it",
+    "addedIn": "Added “{title}” in {place}.",
+    "addedOff": "Added “{title}”, but it isn't on the shelf: there's no room.",
+    "addedFits": "Just put it in: 1 move.",
+    "addedMoves": {
+      "one": "{count} move to make.",
+      "other": "{count} moves to make."
+    },
+    "addedPushedOff": {
+      "one": "“{title}” no longer fits on your shelves.",
+      "other": "{count} records no longer fit on your shelves."
+    },
     "grow": "Make the shelf bigger"
   },
   "levelNames": {

@@ -32,7 +32,9 @@ test("the demo built without an account is saved when the visitor signs up", asy
   await page.getByRole("dialog").getByRole("button", { name: /Miles Davis/ }).first().click({ timeout: 30_000 });
   await page.getByRole("dialog").getByRole("button", { name: "Add record" }).click();
   await expect(page.getByText(/^Record added/)).toBeVisible({ timeout: 30_000 });
-  await page.keyboard.press("Escape"); // close the record card if it opened as a sheet
+  // The dialog stays open for the next record; Escape closes it.
+  await expect(page.getByRole("dialog").getByText(/^Added “/)).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   const account = newAccount("save");

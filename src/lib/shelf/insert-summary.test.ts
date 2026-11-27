@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { translator, renderMsg, type Msg } from "@/i18n/core";
 import { insertRecord, traverse, type LayoutRecord, type Placement, type SortSettings } from "@/lib/layout";
 import { rec, shelf } from "@/lib/layout/test-helpers";
-import { addedNotice, summarizeInsert } from "./insert-summary";
+import { addedLine, addedNotice, summarizeInsert } from "./insert-summary";
 import { moveLine } from "./describe";
 
 const byArtist: SortSettings = { levels: ["artist"], ignoreArticles: false };
@@ -60,6 +60,36 @@ describe("what adding a record says", () => {
     expect(summary).toEqual({ placed: true, movedCount: 2, pushedOff: ["Doors"] });
     expect(say(addedNotice(summary, titleOf))).toBe("Record added. “Doors album” no longer fits on your shelves.");
     expect(say(addedNotice({ ...summary, pushedOff: ["Doors", "Cher"] }, titleOf))).toBe("Record added. 2 records no longer fit on your shelves.");
+  });
+});
+
+describe("the line kept in the dialog after adding", () => {
+  const line = (...args: Parameters<typeof addedLine>) => addedLine(...args).map(say).join(" ");
+
+  it("says where it went and what to do on the shelf", () => {
+    expect(line({ placed: true, movedCount: 1, pushedOff: [] }, "Kind Of Blue", "Living room, row 3, column 3", titleOf)).toBe(
+      "Added “Kind Of Blue” in Living room, row 3, column 3. Just put it in: 1 move.",
+    );
+    expect(line({ placed: true, movedCount: 3, pushedOff: [] }, "Kind Of Blue", "Living room, row 3, column 3", titleOf)).toBe(
+      "Added “Kind Of Blue” in Living room, row 3, column 3. 3 moves to make.",
+    );
+  });
+
+  it("says when there was no room, and what fell off", () => {
+    expect(line({ placed: false, movedCount: 0, pushedOff: [] }, "Kind Of Blue", null, titleOf)).toBe("Added “Kind Of Blue”, but it isn't on the shelf: there's no room.");
+    expect(line({ placed: true, movedCount: 2, pushedOff: ["Doors"] }, "Kind Of Blue", "Bench", titleOf)).toBe(
+      "Added “Kind Of Blue” in Bench. “Doors album” no longer fits on your shelves.",
+    );
+  });
+
+  it("speaks Spanish and Portuguese", () => {
+    const summary = { placed: true, movedCount: 1, pushedOff: [] };
+    expect(addedLine(summary, "Kind Of Blue", "Sala", titleOf).map((m) => renderMsg(translator("es").t, m)).join(" ")).toBe(
+      "Agregaste “Kind Of Blue” en Sala. Solo ponlo en su lugar: 1 movimiento.",
+    );
+    expect(addedLine(summary, "Kind Of Blue", "Sala", titleOf).map((m) => renderMsg(translator("pt").t, m)).join(" ")).toBe(
+      "Você adicionou “Kind Of Blue” em Sala. É só colocar no lugar: 1 mudança.",
+    );
   });
 });
 

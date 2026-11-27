@@ -25,3 +25,15 @@ export function addedNotice(summary: InsertSummary, titleOf: (id: string) => str
   if (summary.pushedOff.length > 0) return msg("notices.addedPushedOff", { count: summary.pushedOff.length, title: titleOf(summary.pushedOff[0]!) });
   return summary.movedCount <= 1 ? msg("notices.addedOneMove") : msg("notices.addedMoves", { count: summary.movedCount });
 }
+
+/**
+ * The line "Add a new record" keeps at the top after adding, while the next
+ * record is searched: where it went (or that there was no room), then what to
+ * do on the real shelf or what fell off it.
+ */
+export function addedLine(summary: InsertSummary | null, title: string, place: string | null, titleOf: (id: string) => string): Msg[] {
+  if (!summary?.placed || place === null) return [msg("add.addedOff", { title })];
+  const where = msg("add.addedIn", { title, place });
+  if (summary.pushedOff.length > 0) return [where, msg("add.addedPushedOff", { count: summary.pushedOff.length, title: titleOf(summary.pushedOff[0]!) })];
+  return [where, summary.movedCount <= 1 ? msg("add.addedFits") : msg("add.addedMoves", { count: summary.movedCount })];
+}

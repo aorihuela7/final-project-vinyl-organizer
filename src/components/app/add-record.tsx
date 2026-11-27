@@ -2,16 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { recordOfSearchResult, releaseUrl, type RecordInput, type SearchResult } from "@/lib/discogs/map";
-import { buildIndex, displayArtist, locate, type ShelfMedia } from "@/lib/layout";
+import { buildIndex, displayArtist, locate, type Move, type ShelfMedia } from "@/lib/layout";
 import { formatLine, slotTitle } from "@/lib/shelf/describe";
 import { findOwnedCopy } from "@/lib/shelf/owned-copy";
+import { addedLine, summarizeInsert, type InsertSummary } from "@/lib/shelf/insert-summary";
 import { isZeroStart } from "@/lib/config";
 import { drawingSize, toLayoutRecord, toSortSettings, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
 import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { useI18n } from "@/i18n/client";
 import { msg, renderMsg, type Msg } from "@/i18n/core";
 import { ApiError, apiError, errorReason, retryDelay } from "@/lib/errors";
-import { Banner, btnPrimary, btnSecondary, btnSecondarySm, input } from "../ui";
+import { Banner, btnPrimary, btnSecondary, btnSecondarySm, btnText, input } from "../ui";
 import { CompartmentDrawing } from "./compartment-drawing";
 import { Cover } from "./cover";
 import { DiscogsAttribution } from "./discogs-attribution";
@@ -23,7 +24,9 @@ type Props = {
   app: ShelfApp;
   config: ShelfConfig;
   byId: Map<string, StoredRecord>;
-  onClose: () => void;
+  /** Closed: with the last record added while it was open, if it's still in the collection. */
+  onClose: (lastAdded: string | null) => void;
+  /** Closes it and opens a record's card. */
   onShowRecord: (id: string, slotId: string | null) => void;
   /** No shelf for this record's format yet: go build one. */
   onAddShelf?: (media: ShelfMedia, record: RecordInput) => void;
@@ -61,9 +64,14 @@ function Step({
   );
 }
 
+/** The record just added, while the dialog stays open for the next one: where it went, and what Undo puts back. */
+type Added = { record: StoredRecord; target: string | null; moves: Move[]; summary: InsertSummary | null; undone: boolean };
+
 /**
  * "Add a new record": find it on Discogs, see where it goes (the compartment,
- * the records on each side, and what has to move), then add it.
+ * the records on each side, and what has to move), then add it. The dialog
+ * stays open after adding, with a line saying where the record went (Undo,
+ * Show it) above an empty search, so entering many records takes few steps.
  */
 /** One Discogs search: the text it was for, where it stands, and what it found. */
 type Search = { q: string; status: "loading" | "done" | "error"; results: SearchResult[]; error: Msg | null };
@@ -84,6 +92,11 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
   // After choosing, focus goes to the heading that says where the record goes.
   const whereHeading = useRef<HTMLHeadingElement>(null);
   const focusWhere = useRef(false);
+  // The last record added, and every record added while the dialog is open (oldest first).
+  const [added, setAdded] = useState<Added | null>(null);
+  const [addedIds, setAddedIds] = useState<string[]>([]);
+  const [showMoves, setShowMoves] = useState(false);
+  const addedLineRef = useRef<HTMLDivElement>(null);
 
   // Debounced search through our server route (the Discogs token never reaches the browser).
   // Only new text (or "Try again") searches: back from a chosen record ("Pick another"), the same list is still there.
@@ -154,6 +167,35 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     whereHeading.current?.focus();
   }, [chosen]);
 
+  async function add() {
+    if (!chosen) return;
+    const result = await app.addRecord(chosen);
+    if (!result) return;
+    const insert = result.preview;
+    setAdded({ record: result.stored, target: insert?.target ?? null, moves: insert?.moves ?? [], summary: insert ? summarizeInsert(insert, result.stored.id) : null, undone: false });
+    setAddedIds((ids) => [...ids, result.stored.id]);
+    setShowMoves(false);
+    // Ready for the next one: the search comes back empty (no results from the last one), and its field takes focus (autoFocus).
+    setChosen(null);
+    setPicked(null);
+    setReleaseError(null);
+    setQuery("");
+    setSearch(null);
+  }
+
+  async function undo() {
+    if (!added) return;
+    if (await app.removeRecord(added.record.id, added.moves)) setAdded({ ...added, undone: true });
+  }
+
+  // The line about the record just added stays in view above the empty search.
+  useEffect(() => {
+    if (added) addedLineRef.current?.scrollIntoView({ block: "nearest" });
+  }, [added]);
+
+  // Closing shows the last record added that's still in the collection.
+  const close = () => onClose(addedIds.findLast((id) => byId.has(id)) ?? null);
+
   const { previewInsert } = app;
   const preview = useMemo(() => (chosen ? previewInsert(chosen) : null), [chosen, previewInsert]);
   // Records that adding would push off the shelves (never the new one), and whether the new one finds no room or pushes others out.
@@ -218,9 +260,40 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
   const aspect = placed?.location.slot.media === "cd" ? CD_ROW_ASPECT : 1.6;
   const groupLabel = chosen ? t(`mediaShort.${chosen.format_group === "other" ? "lp" : chosen.format_group}`) : "";
 
+  const addedText = added
+    ? added.undone
+      ? t("notices.undone", { title: added.record.title })
+      : addedLine(added.summary, added.record.title, added.target ? slotName(added.target) : null, (id) => byId.get(id)?.title ?? "")
+          .map((m) => renderMsg(t, m))
+          .join(" ")
+    : null;
+
   return (
-    <Sheet title={t("add.title")} onClose={onClose}>
+    <Sheet title={t("add.title")} onClose={close}>
       <div className="flex flex-col gap-5">
+        {added && (
+          <div ref={addedLineRef}>
+            <Banner tone={added.summary?.placed && added.summary.pushedOff.length === 0 ? "info" : "warning"} className="flex flex-col gap-1">
+              <p>{addedText}</p>
+              {!added.undone && (
+                <div className="-ml-2 flex flex-wrap gap-1">
+                  <button type="button" disabled={app.busy} onClick={() => void undo()} className={btnText}>
+                    {t("app.undo")}
+                  </button>
+                  <button type="button" onClick={() => onShowRecord(added.record.id, added.target)} className={btnText}>
+                    {t("add.showIt")}
+                  </button>
+                  {added.moves.length > 1 && (
+                    <button type="button" aria-expanded={showMoves} onClick={() => setShowMoves((open) => !open)} className={btnText}>
+                      {showMoves ? t("app.hideMoves") : t("app.seeMoves")}
+                    </button>
+                  )}
+                </div>
+              )}
+              {showMoves && !added.undone && <MoveList moves={added.moves} byId={byId} slotName={slotName} className="text-ink" />}
+            </Banner>
+          </div>
+        )}
         <Step n={1} title={t("add.step1")}>
           {!chosen ? (
             <>
@@ -385,19 +458,15 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                 <button
                   type="button"
                   disabled={app.busy || !chosen || !preview?.media}
-                  onClick={async () => {
-                    if (!chosen) return;
-                    const result = await app.addRecord(chosen);
-                    if (result) onShowRecord(result.stored.id, result.preview?.target ?? null);
-                  }}
+                  onClick={() => void add()}
                   className={noRoom && onGrowShelf ? btnSecondary : btnPrimary}
                 >
                   {app.busy ? t("add.adding") : noRoom ? t("add.addAnyway") : t("add.add")}
                 </button>
               </>
             )}
-            <button type="button" onClick={onClose} className={btnSecondary}>
-              {t("common.cancel")}
+            <button type="button" onClick={close} className={btnSecondary}>
+              {addedIds.length > 0 ? t("common.done") : t("common.cancel")}
             </button>
           </div>
           {!scratch && <p className="text-xs text-muted">{t("add.discogsUnchanged")}</p>}
