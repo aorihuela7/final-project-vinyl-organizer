@@ -13,6 +13,7 @@ import { FRESHNESS_CHECK_MS, isStale } from "@/lib/freshness";
 import { CLERK_WAIT_MS, knownSignedOut } from "@/lib/auth-hint";
 import { NO_NOTICES, noticeSlots, type NoticeAction, type NoticeSlots } from "@/lib/notice-queue";
 import { newSince, placeNewRecords } from "@/lib/shelf/place-new";
+import { addedNotice, summarizeInsert } from "@/lib/shelf/insert-summary";
 import { msg, type Msg } from "@/i18n/core";
 import { ApiError, apiError, errorReason, importFailure, retryDelay } from "@/lib/errors";
 import { useI18n } from "@/i18n/client";
@@ -1165,9 +1166,12 @@ export function useShelfApp(startParam: string | null) {
           if (mode === "remote" && supabase) await supabase.from("records").delete().eq("id", stored.id);
           throw err;
         }
+        // The truth about what happened: no room for it, a record pushed off the shelves, or the moves it takes.
+        const summary = summarizeInsert(result, stored.id);
+        const titleOf = (id: string) => data.records.find((r) => r.id === id)?.title ?? "";
         setNotice({
-          tone: "success",
-          msg: result.movedCount <= 1 ? msg("notices.addedOneMove") : msg("notices.addedMoves", { count: result.movedCount }),
+          tone: summary.placed && summary.pushedOff.length === 0 ? "success" : "warning",
+          msg: addedNotice(summary, titleOf),
           moves: result.moves,
           undo: { recordId: stored.id, moves: result.moves },
         });

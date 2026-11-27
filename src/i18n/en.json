@@ -93,9 +93,9 @@
     },
     "seeMoves": "See the moves",
     "hideMoves": "Hide the moves",
-    "moveLine": "{record}: {from} to {to}",
-    "moveNew": "new",
-    "offTheShelf": "off the shelf",
+    "moveLine": "{record}: from {from} to {to}",
+    "moveIn": "{record}: goes in {to}",
+    "moveOff": "{record}: from {from}, off the shelves (no room)",
     "anotherCompartment": "another compartment",
     "recordFallback": "Record",
     "levelThen": ", then ",
@@ -180,6 +180,11 @@
     "addedMoves": {
       "one": "Record added: {count} move.",
       "other": "Record added: {count} moves."
+    },
+    "addedOffShelf": "Record added, but it isn't on the shelf: there's no room. Make a shelf bigger in Shelves & order to place it.",
+    "addedPushedOff": {
+      "one": "Record added. “{title}” no longer fits on your shelves.",
+      "other": "Record added. {count} records no longer fit on your shelves."
     },
     "addFailed": "Couldn't add the record.",
     "demoReadySingles": "Demo ready: {lps} LPs, {singles} singles, and {cds} CDs.",
@@ -303,11 +308,14 @@
       "one": "That compartment is full: {count} move.",
       "other": "That compartment is full: {count} moves."
     },
-    "putItIn": "put it in",
-    "overflow": "The last record no longer fits on your shelves.",
+    "overflowNamed": {
+      "one": "Adding it pushes “{title}” off your shelves.",
+      "other": "Adding it pushes {count} records off your shelves."
+    },
     "fallback": "({error} Showing the search result's data.)",
     "add": "Add record",
     "adding": "Adding…",
+    "addAnyway": "Add it anyway",
     "discogsUnchanged": "Adding saves it here only; your Discogs collection doesn't change.",
     "addShelf": {
       "lp": "Add an LP shelf",

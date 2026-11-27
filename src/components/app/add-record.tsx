@@ -9,10 +9,11 @@ import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { useI18n } from "@/i18n/client";
 import { msg, renderMsg, type Msg } from "@/i18n/core";
 import { ApiError, apiError, errorReason, retryDelay } from "@/lib/errors";
-import { Banner, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, input } from "../ui";
+import { Banner, btnPrimary, btnSecondary, btnSecondarySm, input } from "../ui";
 import { CompartmentDrawing } from "./compartment-drawing";
 import { Cover } from "./cover";
 import { DiscogsAttribution } from "./discogs-attribution";
+import { MoveList } from "./move-list";
 import { Sheet } from "./sheet";
 import type { ShelfApp } from "./use-shelf-app";
 
@@ -115,7 +116,11 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     }
   }
 
-  const preview = useMemo(() => (chosen ? app.previewInsert(chosen) : null), [chosen, app]);
+  const { previewInsert } = app;
+  const preview = useMemo(() => (chosen ? previewInsert(chosen) : null), [chosen, previewInsert]);
+  // Records that adding would push off the shelves (never the new one), and whether the new one finds no room or pushes others out.
+  const pushedOff = preview?.media ? preview.overflow.filter((id) => id !== preview.record.id) : [];
+  const noRoom = !!preview?.media && (!preview.target || pushedOff.length > 0);
 
   const placed = useMemo(() => {
     if (!preview || !preview.media || !preview.target) return null;
@@ -146,8 +151,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     return existing ? { id: existing.id, slot: app.data.placement.get(existing.id) ?? null } : null;
   }, [chosen, app.data]);
 
-  const slotName = (id: string | null) => {
-    if (id === null) return t("app.offTheShelf");
+  const slotName = (id: string) => {
     for (const v of app.views) {
       const s = v.index.slotById.get(id);
       if (s) return slotTitle(s, config.furniture.find((f) => f.key === s.shelfKey), t);
@@ -269,23 +273,9 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
         <Step n={2} title={goesIn ?? t("add.step2")} muted={!chosen}>
           {chosen &&
             (!preview?.media ? (
-              <Banner tone="warning" className="flex flex-wrap items-center justify-between gap-2">
-                <span>{t("add.noShelf", { group: groupLabel })}</span>
-                {onAddShelf && chosen.format_group !== "other" && (
-                  <button type="button" onClick={() => onAddShelf(chosen.format_group as ShelfMedia, chosen)} className={btnPrimarySm}>
-                    {t(`add.addShelf.${chosen.format_group as ShelfMedia}`)}
-                  </button>
-                )}
-              </Banner>
+              <Banner tone="warning">{t("add.noShelf", { group: groupLabel })}</Banner>
             ) : !preview.target ? (
-              <Banner tone="warning" className="flex flex-wrap items-center justify-between gap-2">
-                <span>{t("add.full")}</span>
-                {onGrowShelf && (
-                  <button type="button" onClick={() => onGrowShelf(preview.media!, chosen)} className={btnPrimarySm}>
-                    {t("add.grow")}
-                  </button>
-                )}
-              </Banner>
+              <Banner tone="warning">{t("add.full")}</Banner>
             ) : (
               <>
                 {placed && (
@@ -298,32 +288,12 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                 ) : (
                   <div className="text-sm text-ink">
                     <p className="font-semibold">{t("add.moves", { count: preview.movedCount })}</p>
-                    <ol className="mt-1 list-decimal pl-5">
-                      {preview.moves.map((m) => {
-                        const r = byIdWithNew.get(m.recordId);
-                        return (
-                          <li key={m.recordId}>
-                            {t("app.moveLine", {
-                              record: r ? `${displayArtist(r.artist)}, ${r.title}` : t("app.recordFallback"),
-                              from: m.from === null ? t("add.putItIn") : slotName(m.from),
-                              to: slotName(m.to),
-                            })}
-                          </li>
-                        );
-                      })}
-                    </ol>
+                    <MoveList moves={preview.moves} byId={byIdWithNew} slotName={slotName} className="mt-1" />
                   </div>
                 )}
-                {preview.overflow.length > 0 && (
-                  // Adding would push a record off the shelves: offer to make room first.
-                  <Banner tone="warning" className="flex flex-wrap items-center justify-between gap-2">
-                    <span>{t("add.overflow")}</span>
-                    {onGrowShelf && (
-                      <button type="button" onClick={() => onGrowShelf(preview.media!, chosen)} className={btnPrimarySm}>
-                        {t("add.grow")}
-                      </button>
-                    )}
-                  </Banner>
+                {pushedOff.length > 0 && (
+                  // Adding would push records off the shelves: say which (step 3 offers to make room first).
+                  <Banner tone="warning">{t("add.overflowNamed", { count: pushedOff.length, title: byIdWithNew.get(pushedOff[0]!)?.title ?? "" })}</Banner>
                 )}
               </>
             ))}
@@ -332,18 +302,33 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
 
         <Step n={3} title={t("add.step3")} muted={!chosen}>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={app.busy || !chosen || !preview?.media}
-              onClick={async () => {
-                if (!chosen) return;
-                const result = await app.addRecord(chosen);
-                if (result) onShowRecord(result.stored.id, result.preview?.target ?? null);
-              }}
-              className={btnPrimary}
-            >
-              {app.busy ? t("add.adding") : t("add.add")}
-            </button>
+            {chosen && !preview?.media && onAddShelf && chosen.format_group !== "other" ? (
+              // No shelf for its format yet: build one first (adding waits until the map is generated).
+              <button type="button" onClick={() => onAddShelf(chosen.format_group as ShelfMedia, chosen)} className={btnPrimary}>
+                {t(`add.addShelf.${chosen.format_group as ShelfMedia}`)}
+              </button>
+            ) : (
+              <>
+                {/* No room for it, or it would push records off: making room is the main way; adding stays possible. */}
+                {noRoom && onGrowShelf && (
+                  <button type="button" onClick={() => onGrowShelf(preview!.media!, chosen!)} className={btnPrimary}>
+                    {t("add.grow")}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={app.busy || !chosen || !preview?.media}
+                  onClick={async () => {
+                    if (!chosen) return;
+                    const result = await app.addRecord(chosen);
+                    if (result) onShowRecord(result.stored.id, result.preview?.target ?? null);
+                  }}
+                  className={noRoom && onGrowShelf ? btnSecondary : btnPrimary}
+                >
+                  {app.busy ? t("add.adding") : noRoom ? t("add.addAnyway") : t("add.add")}
+                </button>
+              </>
+            )}
             <button type="button" onClick={onClose} className={btnSecondary}>
               {t("common.cancel")}
             </button>

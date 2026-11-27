@@ -10,7 +10,7 @@ import { SignUpButton } from "@clerk/nextjs";
 import { isZeroStart } from "@/lib/config";
 import { replaceConfirmText } from "@/lib/import/confirm";
 import { clearPendingImport } from "@/lib/local/pending";
-import { displayArtist, type ShelfMedia, type Slot } from "@/lib/layout";
+import type { ShelfMedia, Slot } from "@/lib/layout";
 import { groupOf, offMapCounts, prepareShelves, sameShelfConfig, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
 import { slotTitle } from "@/lib/shelf/describe";
 import { CompartmentSheet } from "./compartment-sheet";
@@ -29,6 +29,7 @@ import { SetupView, sectionNames, type PreparedShelf, type SetupDraft } from "./
 import type { RecordInput } from "@/lib/discogs/map";
 import { Sheet } from "./sheet";
 import { AddRecord } from "./add-record";
+import { MoveList } from "./move-list";
 import { CollectionPanel } from "./collection-panel";
 import { useShelfApp, type Notice } from "./use-shelf-app";
 import { useI18n } from "@/i18n/client";
@@ -297,8 +298,7 @@ export function ShelfApp() {
   const recordInSheet = shownOpen ? byId.get(shownOpen) : undefined;
   // "Demo ready": said in the demo's own banner.
   const demoReady = app.mode === "local" && app.notice?.demoReady ? app.notice : null;
-  const slotName = (id: string | null) => {
-    if (id === null) return t("app.offTheShelf");
+  const slotName = (id: string) => {
     for (const v of views) {
       const slot = v.index.slotById.get(id);
       if (slot) return slotTitle(slot, config?.furniture.find((f) => f.key === slot.shelfKey), t);
@@ -670,7 +670,7 @@ function NoticeBar({
   notice: Notice;
   busy: boolean;
   byId: Map<string, StoredRecord>;
-  slotName: (id: string | null) => string;
+  slotName: (id: string) => string;
   onDismiss: () => void;
   onUndo: (notice: Notice) => void;
 }) {
@@ -701,22 +701,7 @@ function NoticeBar({
           ✕
         </button>
       </div>
-      {open && notice.moves && (
-        <ol className="mt-2 list-decimal pl-5 text-ink">
-          {notice.moves.slice(0, 50).map((m) => {
-            const r = byId.get(m.recordId);
-            return (
-              <li key={m.recordId}>
-                {t("app.moveLine", {
-                  record: r ? `${displayArtist(r.artist)}, ${r.title}` : t("app.recordFallback"),
-                  from: m.from === null ? t("app.moveNew") : slotName(m.from),
-                  to: slotName(m.to),
-                })}
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      {open && notice.moves && <MoveList moves={notice.moves} byId={byId} slotName={slotName} className="mt-2 text-ink" />}
     </Banner>
   );
 }

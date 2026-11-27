@@ -1,4 +1,4 @@
-import type { Slot } from "@/lib/layout";
+import { displayArtist, type Move, type Slot } from "@/lib/layout";
 import type { Translator } from "@/i18n/core";
 import type { FurnitureConfig } from "./model";
 import { rowsPerCube } from "./templates";
@@ -51,4 +51,20 @@ export function formatLine(r: { format_name: string | null; format_qty: number |
   if (r.format_name) parts.push(r.format_qty && r.format_qty > 1 ? `${r.format_qty} × ${r.format_name}` : r.format_name);
   for (const d of r.format_descriptions ?? []) if (d && !parts.includes(d)) parts.push(d);
   return parts.join(", ");
+}
+
+/** "Miles Davis, Kind Of Blue": how a list of moves names a record. */
+export function artistAndTitle(r: { artist: string; title: string }): string {
+  return `${displayArtist(r.artist)}, ${r.title}`;
+}
+
+/**
+ * One line of a list of moves, picked by which end is missing: a new record
+ * goes in its compartment, a record pushed past the last compartment comes off
+ * the shelves, and every other record goes from one compartment to another.
+ */
+export function moveLine(move: Move, record: string, slotName: (id: string) => string, t: T): string {
+  if (move.from === null) return move.to === null ? record : t("app.moveIn", { record, to: slotName(move.to) });
+  if (move.to === null) return t("app.moveOff", { record, from: slotName(move.from) });
+  return t("app.moveLine", { record, from: slotName(move.from), to: slotName(move.to) });
 }

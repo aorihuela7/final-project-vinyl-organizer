@@ -94,8 +94,8 @@
     "seeMoves": "Ver mudanças",
     "hideMoves": "Esconder mudanças",
     "moveLine": "{record}: de {from} para {to}",
-    "moveNew": "novo",
-    "offTheShelf": "fora da estante",
+    "moveIn": "{record}: vai em {to}",
+    "moveOff": "{record}: sai de {from} e fica fora das estantes (sem lugar)",
     "anotherCompartment": "outro nicho",
     "recordFallback": "Disco",
     "levelThen": ", depois ",
@@ -180,6 +180,11 @@
     "addedMoves": {
       "one": "Disco adicionado: {count} mudança.",
       "other": "Disco adicionado: {count} mudanças."
+    },
+    "addedOffShelf": "Disco adicionado, mas ele não está na estante: não há lugar. Aumente uma estante em Estantes e ordem para colocá-lo.",
+    "addedPushedOff": {
+      "one": "Disco adicionado. “{title}” não cabe mais nas suas estantes.",
+      "other": "Disco adicionado. {count} discos não cabem mais nas suas estantes."
     },
     "addFailed": "Não foi possível adicionar o disco.",
     "demoReadySingles": "Demonstração pronta: {lps} LPs, {singles} compactos e {cds} CDs.",
@@ -303,11 +308,14 @@
       "one": "Esse nicho está cheio: {count} mudança.",
       "other": "Esse nicho está cheio: {count} mudanças."
     },
-    "putItIn": "colocar",
-    "overflow": "O último disco não cabe mais nas suas estantes.",
+    "overflowNamed": {
+      "one": "Se você adicionar, “{title}” fica fora das suas estantes.",
+      "other": "Se você adicionar, {count} discos ficam fora das suas estantes."
+    },
     "fallback": "({error} Mostrando os dados do resultado da busca.)",
     "add": "Adicionar disco",
     "adding": "Adicionando…",
+    "addAnyway": "Adicionar mesmo assim",
     "discogsUnchanged": "Adicionar salva só aqui; sua coleção do Discogs não muda.",
     "addShelf": {
       "lp": "Adicionar uma estante de LPs",

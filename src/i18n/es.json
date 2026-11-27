@@ -94,8 +94,8 @@
     "seeMoves": "Ver movimientos",
     "hideMoves": "Ocultar movimientos",
     "moveLine": "{record}: de {from} a {to}",
-    "moveNew": "nuevo",
-    "offTheShelf": "fuera de la repisa",
+    "moveIn": "{record}: va en {to}",
+    "moveOff": "{record}: sale de {from} y queda fuera de las repisas (no hay lugar)",
     "anotherCompartment": "otro compartimiento",
     "recordFallback": "Disco",
     "levelThen": ", luego ",
@@ -180,6 +180,11 @@
     "addedMoves": {
       "one": "Disco agregado: {count} movimiento.",
       "other": "Disco agregado: {count} movimientos."
+    },
+    "addedOffShelf": "Disco agregado, pero no está en la repisa: no hay lugar. Agranda una repisa en Repisas y orden para ubicarlo.",
+    "addedPushedOff": {
+      "one": "Disco agregado. “{title}” ya no cabe en tus repisas.",
+      "other": "Disco agregado. {count} discos ya no caben en tus repisas."
     },
     "addFailed": "No se pudo agregar el disco.",
     "demoReadySingles": "Demostración lista: {lps} LP, {singles} singles y {cds} CD.",
@@ -303,11 +308,14 @@
       "one": "Ese compartimiento está lleno: {count} movimiento.",
       "other": "Ese compartimiento está lleno: {count} movimientos."
     },
-    "putItIn": "ponerlo",
-    "overflow": "El último disco ya no cabe en tus repisas.",
+    "overflowNamed": {
+      "one": "Si lo agregas, “{title}” queda fuera de tus repisas.",
+      "other": "Si lo agregas, {count} discos quedan fuera de tus repisas."
+    },
     "fallback": "({error} Se muestran los datos del resultado de búsqueda.)",
     "add": "Agregar disco",
     "adding": "Agregando…",
+    "addAnyway": "Agregarlo de todos modos",
     "discogsUnchanged": "Agregarlo lo guarda solo aquí; tu colección de Discogs no cambia.",
     "addShelf": {
       "lp": "Agregar una repisa de LP",
