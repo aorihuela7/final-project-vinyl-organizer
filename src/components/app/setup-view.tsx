@@ -217,8 +217,16 @@ export function SetupView({
   const [openKey, setOpenKey] = useState<string | null>(() =>
     prepared ? prepared.key : initial.furniture.length > 0 && !hasMap ? [...initial.furniture].sort((a, b) => a.sortIndex - b.sortIndex)[0]!.key : null,
   );
-  const openShelf = (key: string) => setOpenKey(key);
-  const closeShelf = () => setOpenKey(null);
+  /** Opens a shelf in the builder, with focus on its heading (it takes the place of the card that had focus). */
+  const openShelf = (key: string) => {
+    setOpenKey(key);
+    focusSoon(`shelf-${key}-title`);
+  };
+  /** Closes the builder: focus goes back to the shelf's Edit. */
+  const closeShelf = (key: string) => {
+    setOpenKey(null);
+    focusSoon(`edit-shelf-${key}`);
+  };
   const preparedKey = prepared?.key;
   useEffect(() => {
     if (!preparedKey) return;
@@ -376,7 +384,7 @@ export function SetupView({
                 thickness={thickness}
                 onChange={(change) => update(f.key, change)}
                 onTyping={setTyping}
-                onClose={closeShelf}
+                onClose={() => closeShelf(f.key)}
               />
             ) : (
               <ShelfCard
@@ -756,7 +764,15 @@ function ShelfBuilder({
       compartments: x.compartments.map((c) => (c.row === row && c.col === col ? { ...c, status: c.status === "blocked" ? "available" : "blocked" } : c)),
     }));
   };
-  const closeEditor = () => setEditing(null);
+  /** Closes the capacity field: focus goes back to the compartment it was for. */
+  const closeEditor = () => {
+    const at = editing;
+    setEditing(null);
+    if (!at) return;
+    requestAnimationFrame(() =>
+      document.getElementById(id)?.querySelector<HTMLElement>(`[data-slot="${CSS.escape(`b:${at.row}:${at.col}`)}"] [role="button"]`)?.focus(),
+    );
+  };
 
   // CDs stand in two rows per cube: changeMedia splits or joins the rows.
   // A name that changes with the size stays unique among the shelves.
@@ -795,7 +811,7 @@ function ShelfBuilder({
       {/* What gives the shelf its shape: the drawing comes right after these on phones. */}
       <div className={`${card} flex flex-col gap-3.5 p-[18px] min-[900px]:col-start-1 min-[900px]:row-start-1`}>
         <div className="flex items-start justify-between gap-2">
-          <h3 id={`${id}-title`} className="font-display text-xl text-ink">
+          <h3 id={`${id}-title`} tabIndex={-1} className="font-display text-xl text-ink">
             {f.name.trim() || t("builder.newShelf")}
           </h3>
           <button type="button" onClick={onClose} className={btnSecondarySm}>
@@ -1008,7 +1024,7 @@ function PreviewFurniture({
     const blocked = c.status === "blocked";
     const place = slotPlace(c, f, t);
     const label = `${place}: ${blocked ? t("builder.blocked") : t("builder.available")}${c.capacity ? `, ${t("builder.capacityN", { count: c.capacity })}` : ""}`;
-    const common = { aspect, interactive: true, ariaLabel: label, onActivate: () => onTap(c.row, c.col), plate: null };
+    const common = { aspect, interactive: true, ariaLabel: label, onActivate: () => onTap(c.row, c.col), plate: null, dataSlot: `b:${c.row}:${c.col}` };
     if (blocked) return { ...common, blocked: t("map.blocked"), ariaPressed: tapMode === "block" ? true : undefined };
     return {
       ...common,

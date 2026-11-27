@@ -36,7 +36,7 @@ import { AddRecord } from "./add-record";
 import { MoveList } from "./move-list";
 import { CollectionPanel } from "./collection-panel";
 import { useShelfApp, type Notice } from "./use-shelf-app";
-import { focusRecordCard, focusSearch, jumpToSlot } from "./map-focus";
+import { focusMapTab, focusRecordCard, focusSearch, jumpToSlot } from "./map-focus";
 import { useI18n } from "@/i18n/client";
 import { renderMsg } from "@/i18n/core";
 import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, btnText, card } from "../ui";
@@ -459,6 +459,8 @@ export function ShelfApp() {
             onSaved={() => {
               setSetupDraft(null);
               setTab("map");
+              // Keyboard focus goes with the user to the new map, instead of staying on a button that's gone.
+              focusMapTab();
             }}
             onCancel={() => setSetupDraft(null)}
           />
@@ -478,6 +480,7 @@ export function ShelfApp() {
                 key={id}
                 type="button"
                 data-tour={id === "setup" ? "setup" : undefined}
+                data-view-tab={id}
                 aria-pressed={tab === id}
                 onClick={() => (id === "map" ? leaveSetup() : setTab(id))}
                 className={`inline-flex items-center gap-1.5 rounded-pill px-4 py-1.5 font-semibold ${tab === id ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
@@ -511,8 +514,9 @@ export function ShelfApp() {
                   setTab("map");
                   // Records added one by one were just spread over the shelves: the hint about it has done its job.
                   if (fromScratch && data.records.length > 0) markHintDone(spreadHint);
-                  // The record that was waiting for room opens again, ready to add.
+                  // The record that was waiting for room opens again, ready to add; otherwise focus goes to the map.
                   if (pendingAdd) setAdding(true);
+                  else focusMapTab();
                 }}
                 onCancel={() => {
                   setSetupDraft(null);

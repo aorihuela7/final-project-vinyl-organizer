@@ -30,3 +30,12 @@ export function focusSearch() {
   // The collection search field (the app's, or a guest's), marked data-collection-search.
   document.querySelector<HTMLElement>("[data-collection-search]")?.focus();
 }
+
+/**
+ * After the map is generated from Shelves & order: focus goes to the Map tab,
+ * at the top of the page next to the notice that says what changed, once the
+ * map is drawn (two frames later, after the confirmation sheet has closed).
+ */
+export function focusMapTab() {
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-view-tab="map"]')?.focus()));
+}
