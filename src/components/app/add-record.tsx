@@ -5,7 +5,7 @@ import { releaseUrl, type RecordInput } from "@/lib/discogs/map";
 import { buildIndex, displayArtist, locate, type ShelfMedia } from "@/lib/layout";
 import { formatLine, slotTitle } from "@/lib/shelf/describe";
 import { drawingSize, toLayoutRecord, toSortSettings, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
-import { compartmentAspect } from "@/lib/shelf/templates";
+import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { useI18n } from "@/i18n/client";
 import { msg, renderMsg, type Msg } from "@/i18n/core";
 import { ApiError, apiError, errorReason, retryDelay } from "@/lib/errors";
@@ -168,8 +168,8 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     return t("add.goesIn", { place });
   })();
 
-  const furnitureOfTarget = placed ? config.furniture.find((f) => f.key === placed.location.slot.shelfKey) : undefined;
-  const aspect = furnitureOfTarget ? compartmentAspect(furnitureOfTarget.template, furnitureOfTarget.media) : 1;
+  // The record card's wide crop of the compartment, at full width (a row of CDs is already wider than that).
+  const aspect = placed?.location.slot.media === "cd" ? CD_ROW_ASPECT : 1.6;
   const groupLabel = chosen ? t(`mediaShort.${chosen.format_group === "other" ? "lp" : chosen.format_group}`) : "";
 
   return (
@@ -289,7 +289,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
             ) : (
               <>
                 {placed && (
-                  <div className="surface-interior relative w-full max-w-72 border-8 border-walnut" style={{ aspectRatio: aspect }}>
+                  <div className="surface-interior relative w-full rounded-[3px] border-8 border-walnut" style={{ aspectRatio: aspect }}>
                     <CompartmentDrawing records={placed.drawing} capacity={placed.location.slot.capacity} width={100 * aspect} height={100} foundId={preview.record.id} />
                   </div>
                 )}
