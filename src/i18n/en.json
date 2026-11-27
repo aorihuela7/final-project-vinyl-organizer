@@ -161,6 +161,7 @@
       "one": "Map updated: {count} record changed compartment.",
       "other": "Map updated: {count} records changed compartment."
     },
+    "mapUpdatedNone": "Map updated: no record changed compartment.",
     "mapGenerated": {
       "one": "Map generated: {count} record placed.",
       "other": "Map generated: {count} records placed."
@@ -323,6 +324,7 @@
       "one": "{count} record will change compartment.",
       "other": "{count} records will change compartment."
     },
+    "willChangeNone": "No record will change compartment.",
     "willPlace": {
       "one": "{count} record will be placed.",
       "other": "{count} records will be placed."

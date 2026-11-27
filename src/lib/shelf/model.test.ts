@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { changeMedia, changeTemplate, demoConfig, drawingSize, newFurniture, withoutRemovedOptions, type ShelfConfig, type StoredRecord } from "./model";
+import { countChanges } from "@/lib/layout";
+import {
+  changeMedia,
+  changeTemplate,
+  computeInitial,
+  demoConfig,
+  drawingSize,
+  newFurniture,
+  placementByPosition,
+  relayoutMoves,
+  withoutRemovedOptions,
+  type FurnitureConfig,
+  type ShelfConfig,
+  type StoredRecord,
+} from "./model";
 import { CD_ROW_ASPECT, compartmentAspect, rowsPerCube } from "./templates";
 import { shelfHolds } from "./capacity";
 
@@ -104,5 +118,76 @@ describe("withoutRemovedOptions", () => {
     expect(withoutRemovedOptions(onlyTag).settings.sortLevels).toEqual(["artist"]);
     const clean = demoConfig();
     expect(withoutRemovedOptions(clean)).toBe(clean);
+  });
+});
+
+describe("relayoutMoves: which records really change compartment", () => {
+  const records = (n: number, group: "lp" | "single" | "cd") =>
+    Array.from(
+      { length: n },
+      (_, i) => ({ id: `${group}${i}`, media: group === "cd" ? "cd" : "vinyl", format_group: group, artist: `Artist ${String(i).padStart(4, "0")}`, title: "T", genre: "Rock" }) as unknown as StoredRecord,
+    );
+  const collection = [...records(300, "lp"), ...records(13, "single"), ...records(114, "cd")];
+
+  /** A saved config (compartments with database ids) and its placement keyed by those ids, as the signed-in app loads them. */
+  function saved(config: ShelfConfig) {
+    const withIds: ShelfConfig = {
+      ...config,
+      furniture: config.furniture.map((f) => ({ ...f, compartments: f.compartments.map((c) => ({ ...c, id: `${f.key}/${c.row}/${c.col}` })) })),
+    };
+    const placement = new Map<string, string>();
+    for (const [recordId, position] of computeInitial(collection, config).byPosition) {
+      const [sortIndex, row, col] = position.split(":").map(Number);
+      const shelf = withIds.furniture.find((f) => f.sortIndex === sortIndex)!;
+      placement.set(recordId, shelf.compartments.find((c) => c.row === row && c.col === col)!.id!);
+    }
+    return { config: withIds, placement };
+  }
+  const reindex = (list: FurnitureConfig[]) => list.map((f, i) => ({ ...f, sortIndex: i }));
+
+  it("changes no record when shelves of different formats swap places", () => {
+    const before = saved(demoConfig(collection));
+    const [living, studio, singles] = structuredClone(before.config.furniture);
+    const draft: ShelfConfig = { ...before.config, furniture: reindex([living!, singles!, studio!]) };
+    const after = computeInitial(collection, draft).byPosition;
+    expect(relayoutMoves(before.placement, before.config.furniture, after, draft.furniture)).toEqual([]);
+    // Compared by position in the flow, every single and every CD seemed to move.
+    expect(countChanges(placementByPosition(before.placement, before.config.furniture), after)).toBe(13 + 114);
+  });
+
+  it("removing the only CD shelf changes exactly its CDs, which go off the shelf", () => {
+    const before = saved(demoConfig(collection));
+    const draft: ShelfConfig = { ...before.config, furniture: reindex(structuredClone(before.config.furniture).filter((f) => f.media !== "cd")) };
+    const moves = relayoutMoves(before.placement, before.config.furniture, computeInitial(collection, draft).byPosition, draft.furniture);
+    expect(moves).toHaveLength(114);
+    expect(moves.every((m) => m.recordId.startsWith("cd") && m.from !== null && m.to === null)).toBe(true);
+  });
+
+  it("counts the records that really move when two LP shelves swap places", () => {
+    const a = { ...newFurniture("custom", 0, "lp", "A"), key: "a" };
+    const b = { ...newFurniture("custom", 1, "lp", "B"), key: "b" };
+    const one = (f: FurnitureConfig) => ({ ...f, rows: 1, cols: 1, defaultCapacity: 10, compartments: [{ row: 0, col: 0, status: "available" as const, capacity: null }] });
+    const settings = { sortLevels: ["artist" as const], ignoreArticles: false, slackPct: 0 };
+    const config: ShelfConfig = { furniture: [one(a), one(b)], settings };
+    const lps = records(15, "lp");
+    const before = computeInitial(lps, config).byPosition;
+    const draft: ShelfConfig = { furniture: [{ ...one(b), sortIndex: 0 }, { ...one(a), sortIndex: 1 }], settings };
+    const after = computeInitial(lps, draft).byPosition;
+    // 8 records were in A and 7 in B; now the first 8 go in B and the rest in A: all 15 move.
+    expect(relayoutMoves(before, config.furniture, after, draft.furniture)).toHaveLength(15);
+    // By position nothing seemed to change: the first shelf still holds the first 8.
+    expect(countChanges(before, after)).toBe(0);
+  });
+
+  it("counts the records a smaller capacity takes off the shelf", () => {
+    const before = saved(demoConfig(collection));
+    const draft = structuredClone(before.config);
+    const living = draft.furniture.find((f) => f.media === "lp")!;
+    living.defaultCapacity = 5;
+    const moves = relayoutMoves(before.placement, before.config.furniture, computeInitial(collection, draft).byPosition, draft.furniture);
+    const off = moves.filter((m) => m.to === null);
+    // 14 open cubes × 5 records: 70 LPs stay on the shelf, 230 don't fit any more.
+    expect(off).toHaveLength(230);
+    expect(moves.every((m) => m.recordId.startsWith("lp"))).toBe(true);
   });
 });

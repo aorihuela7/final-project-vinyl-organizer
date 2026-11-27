@@ -13,6 +13,7 @@ import {
   positionKey,
   traverse,
   type LayoutRecord,
+  type Move,
   type Placement,
   type ShelfIndex,
   type ShelfMedia,
@@ -462,6 +463,62 @@ export function placementByPosition(placement: Placement, furniture: readonly Fu
     if (pos) out.set(recordId, pos);
   }
   return out;
+}
+
+/**
+ * Where a compartment physically is: its shelf (by key), row, and column.
+ * Unlike the position key (sortIndex:row:col), it doesn't change when shelves
+ * are reordered or one before it is removed, so it tells which records really
+ * go to another compartment. A shelf keeps its key in the draft being edited.
+ */
+export function compartmentIdentity(shelfKey: string, row: number, col: number): string {
+  return `${shelfKey}:${row}:${col}`;
+}
+
+/** The stored placement (record → compartment id) as record → physical compartment. */
+export function placementByIdentity(placement: Placement, furniture: readonly FurnitureConfig[]): Map<string, string> {
+  const identities = new Map<string, string>();
+  const specs = toShelfSpecs(furniture);
+  for (const media of SHELF_MEDIA) for (const s of traverse(specs, media)) identities.set(s.id, compartmentIdentity(s.shelfKey, s.row, s.col));
+  const out = new Map<string, string>();
+  for (const [recordId, slotId] of placement) {
+    const identity = identities.get(slotId);
+    if (identity) out.set(recordId, identity);
+  }
+  return out;
+}
+
+/** A computed layout (record → position key in `furniture`, as computeInitial returns it) as record → physical compartment. */
+export function positionsByIdentity(byPosition: ReadonlyMap<string, string>, furniture: readonly FurnitureConfig[]): Map<string, string> {
+  const keyOf = new Map(furniture.map((f) => [f.sortIndex, f.key]));
+  const out = new Map<string, string>();
+  for (const [recordId, position] of byPosition) {
+    const [sortIndex, row, col] = position.split(":").map(Number);
+    const key = keyOf.get(sortIndex!);
+    if (key !== undefined) out.set(recordId, compartmentIdentity(key, row!, col!));
+  }
+  return out;
+}
+
+/**
+ * The records a new layout puts in another compartment, or takes off the
+ * shelf, compared by physical compartment rather than by position in the flow:
+ * reordering shelves of different formats, or removing one, doesn't count the
+ * records that stay where they are. `from` and `to` are compartment
+ * identities; a record that had no compartment and still has none isn't a move.
+ */
+export function relayoutMoves(
+  before: Placement,
+  beforeFurniture: readonly FurnitureConfig[],
+  after: ReadonlyMap<string, string>,
+  afterFurniture: readonly FurnitureConfig[],
+): Move[] {
+  const from = placementByIdentity(before, beforeFurniture);
+  const to = positionsByIdentity(after, afterFurniture);
+  const moves: Move[] = [];
+  for (const [recordId, identity] of to) if (from.get(recordId) !== identity) moves.push({ recordId, from: from.get(recordId) ?? null, to: identity });
+  for (const [recordId, identity] of from) if (!to.has(recordId)) moves.push({ recordId, from: identity, to: null });
+  return moves;
 }
 
 export type Computed = {

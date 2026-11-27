@@ -14,7 +14,6 @@ import { useI18n } from "@/i18n/client";
 import type { RecordInput } from "@/lib/discogs/map";
 import {
   collapseMoves,
-  countChanges,
   insertRecord,
   restrictToSection,
   SHELF_MEDIA,
@@ -47,7 +46,7 @@ import {
   withoutBrandNames,
   misplacedRecords,
   sizeOf,
-  placementByPosition,
+  relayoutMoves,
   toLayoutRecord,
   toSortSettings,
   type MediaView,
@@ -703,10 +702,10 @@ export function useShelfApp(startParam: string | null) {
       const records = data?.records ?? [];
       const { byPosition, layout } = computeInitial(records, config);
       const hasMap = !!data?.config && (data?.placement.size ?? 0) > 0;
-      const before = hasMap ? placementByPosition(data!.placement, data!.config!.furniture) : new Map<string, string>();
       return {
         config,
-        changed: hasMap ? countChanges(before, byPosition) : byPosition.size,
+        // Compared compartment by compartment: reordering shelves of different formats moves nobody.
+        changed: hasMap ? relayoutMoves(data!.placement, data!.config!.furniture, byPosition, config.furniture).length : byPosition.size,
         placed: byPosition.size,
         leftover: SHELF_MEDIA.reduce((n, m) => n + layout.groups[m].leftover.length, 0),
         notPlaced: layout.notPlaced.length,
@@ -730,14 +729,12 @@ export function useShelfApp(startParam: string | null) {
           const { next: current } = await reloadRemote(supabase);
           const { byPosition: target } = computeInitial(current.records, config);
           const hasMap = !!current.config && current.placement.size > 0;
-          const before = hasMap ? placementByPosition(current.placement, current.config!.furniture) : new Map<string, string>();
-          const moves: Move[] = [];
-          for (const [id, to] of target) if (before.get(id) !== to) moves.push({ recordId: id, from: before.get(id) ?? null, to });
-          for (const [id, from] of before) if (!target.has(id)) moves.push({ recordId: id, from, to: null });
+          // The records that really change compartment (by shelf, row, and column), for the layout log.
+          const moves = hasMap ? relayoutMoves(current.placement, current.config!.furniture, target, config.furniture) : [];
           const event: LayoutEvent = {
             kind: hasMap ? "relayout" : "initial",
-            moves: hasMap ? moves : [],
-            movedCount: hasMap ? countChanges(before, target) : target.size,
+            moves,
+            movedCount: hasMap ? moves.length : target.size,
           };
           await saveSetupRemote(supabase, config, target, event);
           const { next } = await reloadRemote(supabase);
@@ -753,7 +750,9 @@ export function useShelfApp(startParam: string | null) {
             preview.leftover > 0
               ? msg("notices.mapLeftover", { count: preview.leftover })
               : preview.hasMap
-                ? msg("notices.mapUpdated", { count: preview.changed })
+                ? preview.changed === 0
+                  ? msg("notices.mapUpdatedNone")
+                  : msg("notices.mapUpdated", { count: preview.changed })
                 : preview.placed === 0 && data.records.length === 0
                   ? msg("notices.mapGeneratedEmpty")
                   : msg("notices.mapGenerated", { count: preview.placed }),
