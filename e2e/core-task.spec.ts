@@ -82,7 +82,7 @@ test("signs up, loads the demo into the account, and adds a new purchase", async
   await page.getByRole("button", { name: "Load the demo" }).click();
   await expect(page.getByRole("region", { name: "Living room" })).toBeVisible({ timeout: 120_000 });
   await expect(page.getByRole("region", { name: "Studio" })).toBeVisible();
-  await expect(page.getByText("This demo lives only in this browser")).toHaveCount(0);
+  await expect(page.getByText(/lives only in this browser/)).toHaveCount(0);
 
   // "Add a new record" with Discogs search, then Add record.
   await page.getByRole("button", { name: "+ Add a new record" }).click();

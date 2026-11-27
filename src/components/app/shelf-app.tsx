@@ -293,6 +293,8 @@ export function ShelfApp() {
   const withoutShelf = offMap.filter((o) => o.noShelf > 0);
   const outsideSections = offMap.filter((o) => o.outsideSections > 0);
   const recordInSheet = openRecord ? byId.get(openRecord) : undefined;
+  // "Demo ready": said in the demo's own banner.
+  const demoReady = app.mode === "local" && app.notice?.demoReady ? app.notice : null;
   const slotName = (id: string | null) => {
     if (id === null) return t("app.offTheShelf");
     for (const v of views) {
@@ -334,17 +336,25 @@ export function ShelfApp() {
       {tourWaiting}
       {tour.active && mapShown && <TourOverlay steps={tourSteps} onEnd={tour.end} />}
       {app.mode === "local" && (
-        <Banner className="flex flex-wrap items-center justify-between gap-2">
-          <span>{t("app.demoBanner")}</span>
-          {/* Without Clerk the button would do nothing (the notice above says why). */}
-          {!app.authUnavailable && (
-            <SignUpButton mode="modal" forceRedirectUrl="/app">
-              {/* Signing up saves this demo: a collection asked for earlier (a closed sign-up) doesn't replace it. */}
-              <button type="button" onClick={clearPendingImport} className={btnPrimarySm}>
-                {t("app.signUpToSave")}
+        // One strip for the demo: right after it loads it also says what's on the shelves, and ✕ hides only that part.
+        <Banner className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+          <span>{demoReady ? t("app.demoReadyHere", { ready: renderMsg(t, demoReady.msg) }) : t("app.demoBanner")}</span>
+          <span className="flex items-center gap-1">
+            {/* Without Clerk the button would do nothing (the notice above says why). */}
+            {!app.authUnavailable && (
+              <SignUpButton mode="modal" forceRedirectUrl="/app">
+                {/* Signing up saves this demo: a collection asked for earlier (a closed sign-up) doesn't replace it. */}
+                <button type="button" onClick={clearPendingImport} className={btnPrimarySm}>
+                  {t("app.signUpToSave")}
+                </button>
+              </SignUpButton>
+            )}
+            {demoReady && (
+              <button type="button" onClick={app.dismissNotice} aria-label={t("common.dismiss")} className={btnText}>
+                ✕
               </button>
-            </SignUpButton>
-          )}
+            )}
+          </span>
         </Banner>
       )}
       {/* A collection started from scratch also syncs (to refresh its records' Discogs data), but quietly. */}
@@ -358,7 +368,7 @@ export function ShelfApp() {
               : t("app.updating")}
         </Banner>
       )}
-      {app.notice && (
+      {app.notice && !demoReady && (
         <NoticeBar
           notice={app.notice}
           busy={app.busy}
@@ -664,25 +674,30 @@ function NoticeBar({
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const undo = !!(notice.undo || notice.undoLayout);
+  const moves = !!notice.moves && notice.moves.length > 0;
   return (
     <Banner tone={notice.tone === "warning" ? "warning" : "info"}>
-      <div className="flex items-start justify-between gap-2">
-        <p>{renderMsg(t, notice.msg)}</p>
-        <div className="flex shrink-0 gap-1">
-          {(notice.undo || notice.undoLayout) && (
-            <button type="button" disabled={busy} onClick={() => onUndo(notice)} className={btnText}>
-              {t("app.undo")}
-            </button>
-          )}
-          {notice.moves && notice.moves.length > 0 && (
-            <button type="button" onClick={() => setOpen((o) => !o)} className={btnText}>
-              {open ? t("app.hideMoves") : t("app.seeMoves")}
-            </button>
-          )}
-          <button type="button" onClick={onDismiss} aria-label={t("common.dismiss")} className={btnText}>
-            ✕
-          </button>
-        </div>
+      {/* The message and ✕ on one line; on phones the actions go under the message instead of squeezing it into a narrow column. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-0.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <p className="col-start-1 row-start-1">{renderMsg(t, notice.msg)}</p>
+        {(undo || moves) && (
+          <div className="col-span-2 row-start-2 -ml-2 flex flex-wrap gap-1 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:ml-0">
+            {undo && (
+              <button type="button" disabled={busy} onClick={() => onUndo(notice)} className={btnText}>
+                {t("app.undo")}
+              </button>
+            )}
+            {moves && (
+              <button type="button" onClick={() => setOpen((o) => !o)} className={btnText}>
+                {open ? t("app.hideMoves") : t("app.seeMoves")}
+              </button>
+            )}
+          </div>
+        )}
+        <button type="button" onClick={onDismiss} aria-label={t("common.dismiss")} className={`${btnText} col-start-2 row-start-1 sm:col-start-3`}>
+          ✕
+        </button>
       </div>
       {open && notice.moves && (
         <ol className="mt-2 list-decimal pl-5 text-ink">

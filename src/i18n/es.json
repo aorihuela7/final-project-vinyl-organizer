@@ -65,6 +65,7 @@
     "nothingYet": "Todavía no hay nada que mostrar.",
     "startOver": "Empezar de nuevo",
     "demoBanner": "Esta demostración vive solo en este navegador. Crea una cuenta para guardarla e importar tu propia colección.",
+    "demoReadyHere": "{ready} Vive solo en este navegador.",
     "signUpToSave": "Crear cuenta para guardar",
     "updating": "Actualizando desde Discogs…",
     "buildTitle": "Arma tu repisa",
@@ -91,8 +92,8 @@
       "one": "{count} LP todavía no tiene repisa de LP.",
       "other": "{count} LP todavía no tienen repisa de LP."
     },
-    "seeMoves": "Ver los movimientos",
-    "hideMoves": "Ocultar los movimientos",
+    "seeMoves": "Ver movimientos",
+    "hideMoves": "Ocultar movimientos",
     "moveLine": "{record}: de {from} a {to}",
     "moveNew": "nuevo",
     "offTheShelf": "fuera de la repisa",
@@ -140,7 +141,7 @@
   "notices": {
     "replaced": "La colección de Discogs de “{username}” reemplazó a la anterior. Arma tu repisa para ella.",
     "localSaveFailed": "Este navegador no pudo guardar la demostración. Se va a reiniciar cuando salgas.",
-    "demoReady": "Demostración lista: {lps} LP y {cds} CD en repisas ya armadas, ordenados por artista, luego título.",
+    "demoReady": "Demostración lista: {lps} LP y {cds} CD.",
     "demoFailed": "No se pudo cargar la colección de demostración. Intenta de nuevo en un minuto.",
     "demoSaved": "Tu repisa de demostración quedó guardada en tu cuenta.",
     "relaidOut": "La mayoría de los discos eran nuevos, así que se volvió a ordenar toda la repisa con tu configuración.",
@@ -182,7 +183,7 @@
       "other": "Disco agregado: {count} movimientos."
     },
     "addFailed": "No se pudo agregar el disco.",
-    "demoReadySingles": "Demostración lista: {lps} LP, {singles} singles y {cds} CD en repisas ya armadas, ordenados por artista, luego título.",
+    "demoReadySingles": "Demostración lista: {lps} LP, {singles} singles y {cds} CD.",
     "replacedZero": "Tu colección ahora empieza de cero. Arma tu repisa y después agrega tus discos uno por uno.",
     "zeroFailed": "No se pudo empezar una colección vacía en este momento. Vuelve a intentarlo en un minuto.",
     "replaceZeroFailed": "No se pudo empezar de cero en este momento. Tu colección actual no cambió.",

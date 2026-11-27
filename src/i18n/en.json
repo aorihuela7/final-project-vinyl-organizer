@@ -65,6 +65,7 @@
     "nothingYet": "Nothing to show yet.",
     "startOver": "Start over",
     "demoBanner": "This demo lives only in this browser. Sign up to save it and to import your own collection.",
+    "demoReadyHere": "{ready} It lives only in this browser.",
     "signUpToSave": "Sign up to save",
     "updating": "Updating from Discogs…",
     "buildTitle": "Build your shelf",
@@ -140,7 +141,7 @@
   "notices": {
     "replaced": "The Discogs collection of “{username}” replaced the previous one. Build your shelf for it.",
     "localSaveFailed": "This browser couldn't save the demo. It will reset when you leave.",
-    "demoReady": "Demo ready: {lps} LPs and {cds} CDs on prebuilt shelves, sorted by artist, then title.",
+    "demoReady": "Demo ready: {lps} LPs and {cds} CDs.",
     "demoFailed": "Couldn't load the demo collection. Try again in a minute.",
     "demoSaved": "Your demo shelf is saved to your account.",
     "relaidOut": "Most records were new, so the whole shelf was laid out again with your settings.",
@@ -182,7 +183,7 @@
       "other": "Record added: {count} moves."
     },
     "addFailed": "Couldn't add the record.",
-    "demoReadySingles": "Demo ready: {lps} LPs, {singles} singles, and {cds} CDs on prebuilt shelves, sorted by artist, then title.",
+    "demoReadySingles": "Demo ready: {lps} LPs, {singles} singles, and {cds} CDs.",
     "replacedZero": "Your collection now starts from scratch. Build your shelf, then add your records one by one.",
     "zeroFailed": "Couldn't start an empty collection right now. Try again in a minute.",
     "replaceZeroFailed": "Couldn't start from scratch right now. Your current collection didn't change.",

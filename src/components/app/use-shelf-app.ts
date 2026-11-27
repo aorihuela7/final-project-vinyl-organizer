@@ -87,8 +87,16 @@ export type LayoutUndo = { config: ShelfConfig; placement: Placement; moves: Mov
 /**
  * undo: a record just added, and the moves its insertion made, so "Undo" can put everything back.
  * undoLayout: the map before a recompute ("Map updated"), for its "Undo".
+ * demoReady: the browser demo just loaded; it's shown inside the demo's banner, not as a strip of its own.
  */
-export type Notice = { tone: "info" | "success" | "warning"; msg: Msg; moves?: Move[]; undo?: { recordId: string; moves: Move[] }; undoLayout?: LayoutUndo };
+export type Notice = {
+  tone: "info" | "success" | "warning";
+  msg: Msg;
+  moves?: Move[];
+  undo?: { recordId: string; moves: Move[] };
+  undoLayout?: LayoutUndo;
+  demoReady?: boolean;
+};
 
 export type MapPreview = {
   config: ShelfConfig;
@@ -389,6 +397,7 @@ export function useShelfApp(startParam: string | null) {
             singles: layout.groups.single.sortedIds.length,
             cds: layout.groups.cd.sortedIds.length,
           }),
+          demoReady: true,
         });
         return;
       } catch (err) {

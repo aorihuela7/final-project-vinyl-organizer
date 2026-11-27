@@ -43,7 +43,7 @@ test("the demo built without an account is saved when the visitor signs up", asy
 
   await expect(page.getByText("Your demo shelf is saved to your account.")).toBeVisible({ timeout: 120_000 });
   await expect(page.getByRole("region", { name: "Living room" }).getByText("Blocked")).toHaveCount(1);
-  await expect(page.getByText("This demo lives only in this browser")).toHaveCount(0);
+  await expect(page.getByText(/lives only in this browser/)).toHaveCount(0);
   // The record added before signing up came along, on the shelf.
   await page.getByLabel("Search for an artist or a title in your collection").fill("Kind of Blue");
   await expect(page.getByRole("listbox", { name: "Search results" }).getByText(/% in from the left/).first()).toBeVisible();
