@@ -24,6 +24,7 @@ import { groupFills, openUnits, shelfHolds, type FillRecord, type GroupFill } fr
 import { MAX_COLS, MAX_CUBE_ROWS, TEMPLATES, compartmentAspect, isBoxTemplate, rowsPerCube, type TemplateId } from "@/lib/shelf/templates";
 import { suggestTitleLevel } from "@/lib/shelf/sort-hint";
 import { miniSize } from "@/lib/visual/mini";
+import { scrollBehavior } from "@/lib/motion";
 import { useI18n } from "@/i18n/client";
 import type { Translator } from "@/i18n/core";
 import { genreName } from "@/i18n/core";
@@ -231,7 +232,7 @@ export function SetupView({
   useEffect(() => {
     if (!preparedKey) return;
     // Show why we're here: the note, with the new or bigger shelf open right under it.
-    const timer = setTimeout(() => document.getElementById("prepared-shelf")?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
+    const timer = setTimeout(() => document.getElementById("prepared-shelf")?.scrollIntoView({ block: "start", behavior: scrollBehavior() }), 50);
     return () => clearTimeout(timer);
   }, [preparedKey]);
 

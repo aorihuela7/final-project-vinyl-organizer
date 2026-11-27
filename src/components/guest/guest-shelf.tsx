@@ -8,6 +8,7 @@ import { recordSummary } from "@/lib/shelf/describe";
 import { localizeShelfNames } from "@/lib/shelf/localize";
 import { loadSharedShelf, type SharedShelf } from "@/lib/store/shared";
 import { FRESHNESS_CHECK_MS, isStale } from "@/lib/freshness";
+import { scrollBehavior } from "@/lib/motion";
 import { START_TOUR_EVENT, tourSelection, type TourStepId } from "@/lib/tour";
 import { useI18n } from "@/i18n/client";
 import { Banner, card } from "../ui";
@@ -94,7 +95,7 @@ export function GuestShelf({ token }: { token: string }) {
     setFound(id);
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        document.querySelector('[data-map] [data-found="true"]')?.scrollIntoView({ block: "center", behavior: "smooth" });
+        document.querySelector('[data-map] [data-found="true"]')?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
       }),
     );
   }, []);

@@ -6,6 +6,7 @@ import { loadPreferences, savePreferences, type TourStatus } from "@/lib/store/p
 import { mediaInShelfOrder, type MediaView, type ShelfConfig } from "@/lib/shelf/model";
 import { tourSample, tourStepIds, type TourSample, type TourStepId } from "@/lib/tour";
 import { railKind } from "@/lib/visual/rail";
+import { scrollBehavior } from "@/lib/motion";
 import { useI18n } from "@/i18n/client";
 import { Banner, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm } from "../ui";
 import { Sheet } from "./sheet";
@@ -236,7 +237,6 @@ export function TourOverlay({ steps, onEnd, onStep }: { steps: TourStep[]; onEnd
   useLayoutEffect(() => {
     const step = stepsRef.current[index]!;
     onStepRef.current?.(step.id);
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
     const find = () => (typeof step.target === "function" ? step.target() : step.target ? document.querySelector(step.target) : null);
     const measure = () => {
@@ -247,7 +247,7 @@ export function TourOverlay({ steps, onEnd, onStep }: { steps: TourStep[]; onEnd
     };
     // The element may appear a moment later (the record card opens with its step).
     const timer = setTimeout(() => {
-      find()?.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+      find()?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
       measure();
       nextButton.current?.focus();
     }, step.wait ? 350 : 30);
@@ -332,7 +332,7 @@ export function TourOverlay({ steps, onEnd, onStep }: { steps: TourStep[]; onEnd
       {rect ? (
         <div
           aria-hidden
-          className="pointer-events-none absolute rounded-[6px] shadow-[0_0_0_9999px_rgb(34_48_42/0.55)] transition-all duration-300"
+          className="pointer-events-none absolute rounded-[6px] shadow-[0_0_0_9999px_rgb(34_48_42/0.55)] transition-all duration-300 motion-reduce:transition-none"
           style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
         />
       ) : (

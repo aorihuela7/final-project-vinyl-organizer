@@ -40,6 +40,7 @@ import { useShelfApp, type Notice } from "./use-shelf-app";
 import { focusMapTab, focusRecordCard, focusSearch, jumpToSlot } from "./map-focus";
 import { useI18n } from "@/i18n/client";
 import { renderMsg } from "@/i18n/core";
+import { scrollBehavior } from "@/lib/motion";
 import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, btnText, card } from "../ui";
 import { collectionSummary } from "./summary";
 
@@ -84,7 +85,7 @@ export function ShelfApp() {
     // Two frames later, once the outline is on the new compartment.
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        document.querySelector('[data-map] [data-found="true"]')?.scrollIntoView({ block: "center", behavior: "smooth" });
+        document.querySelector('[data-map] [data-found="true"]')?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
       }),
     );
   }, []);
@@ -376,7 +377,7 @@ export function ShelfApp() {
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         const button = document.querySelector<HTMLElement>("[data-generate-map]");
-        button?.scrollIntoView({ block: "center", behavior: "smooth" });
+        button?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
         button?.focus({ preventScroll: true });
       }),
     );

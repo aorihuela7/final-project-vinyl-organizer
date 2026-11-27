@@ -202,8 +202,8 @@ export function RailBar({
 
 /** The marker's pill: 14 px wide with a 2 px ink ring, hanging from 25 px down to 12 px under the rail. */
 const MARKER_PILL = "h-[21px] w-3.5 rounded-[7px] shadow-[0_0_0_2px_var(--color-ink)]";
-/** The found moment: the marker slides to the record (1 s). */
-const MARKER_SLIDE = "transition-[left] duration-1000 ease-[cubic-bezier(.3,.9,.25,1)]";
+/** The found moment: the marker slides to the record (1 s), or jumps there when the user asked for less motion. */
+const MARKER_SLIDE = "transition-[left] duration-1000 ease-[cubic-bezier(.3,.9,.25,1)] motion-reduce:transition-none";
 /** Where the marker hangs, kept inside the rail's ends so it never sticks out past the rounded brass. */
 const markerLeft = (fraction: number) => `clamp(7px, ${fraction * 100}%, calc(100% - 7px))`;
 

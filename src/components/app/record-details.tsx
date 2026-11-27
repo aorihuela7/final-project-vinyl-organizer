@@ -8,6 +8,7 @@ import { releaseUrl } from "@/lib/discogs/map";
 import type { TracklistSection } from "@/lib/discogs/tracklist";
 import { readTracklist, rememberTracklist, tracklistExpiry } from "@/lib/discogs/tracklist-cache";
 import { ApiError, apiError, retryDelay } from "@/lib/errors";
+import { scrollBehavior } from "@/lib/motion";
 import { discsOf, drawingSize, groupOf, offMapReasons, type MediaView, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
 import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { OutBanner, TakeOutChooser } from "./temporary";
@@ -104,7 +105,7 @@ export function RecordCard({
     focusNext.current = null;
     target.focus({ preventScroll: true });
     // The whole block in view (the chooser's options and its field, not only its first button).
-    (target.closest<HTMLElement>("[data-status-block]") ?? target).scrollIntoView({ block: "nearest", behavior: "smooth" });
+    (target.closest<HTMLElement>("[data-status-block]") ?? target).scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
   });
   const takeOut = async (name: string) => {
     if (!onTakeOut || !(await onTakeOut(name))) return;

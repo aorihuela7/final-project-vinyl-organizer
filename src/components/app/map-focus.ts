@@ -2,6 +2,7 @@
  * Moving focus around the map, shared by the owner's app and a shared shelf:
  * the rail's jumps, a pick made with the keyboard, and the way back to the search.
  */
+import { scrollBehavior } from "@/lib/motion";
 
 /**
  * Brings a compartment of the map into view and gives it focus without a
@@ -10,7 +11,7 @@
 export function jumpToSlot(slotId: string) {
   const cell = document.querySelector<HTMLElement>(`[data-map] [data-slot="${CSS.escape(slotId)}"]`);
   if (!cell) return;
-  cell.scrollIntoView({ block: "center", behavior: "smooth" });
+  cell.scrollIntoView({ block: "center", behavior: scrollBehavior() });
   cell.querySelector<HTMLElement>('[role="button"]')?.focus({ preventScroll: true });
 }
 

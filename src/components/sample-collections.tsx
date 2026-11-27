@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { SAMPLE_COLLECTIONS, type SampleCollection } from "@/lib/config";
+import { scrollBehavior } from "@/lib/motion";
 import { useI18n } from "@/i18n/client";
 import { DiscogsAttribution } from "./app/discogs-attribution";
 import { input } from "./ui";
@@ -84,8 +85,7 @@ export function UsernameField({ id, value, onChange, placeholder, invalid, descr
   useLayoutEffect(() => {
     if (!shown || !bringUp.current) return;
     bringUp.current = false;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const up = (smooth: boolean) => field.current?.scrollIntoView({ block: "start", behavior: smooth && !reduced ? "smooth" : "auto" });
+    const up = (smooth: boolean) => field.current?.scrollIntoView({ block: "start", behavior: smooth ? scrollBehavior() : "auto" });
     up(true);
     // The keyboard opening shrinks what's visible and leaves more room to scroll: bring the field up once more.
     const viewport = window.visualViewport;
