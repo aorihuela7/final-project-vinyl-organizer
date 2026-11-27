@@ -245,7 +245,11 @@ export function ShelfApp() {
         <h1 className="font-display text-lg text-ink">{t("app.errorTitle")}</h1>
         <p className="text-sm text-muted">{app.status.kind === "error" ? renderMsg(t, app.status.message) : t("app.nothingYet")}</p>
         <div className="flex gap-2">
-          <button type="button" onClick={() => window.location.reload()} className={btnPrimary}>
+          <button
+            type="button"
+            onClick={() => (app.status.kind === "error" && app.status.retry === "demo" ? app.startDemo() : window.location.reload())}
+            className={btnPrimary}
+          >
             {t("common.tryAgain")}
           </button>
           {app.mode === "local" && (

@@ -8,7 +8,7 @@
 export function refuseCrossSite(request: Request): Response | null {
   const site = request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin" && site !== "none") {
-    return Response.json({ error: "Cross-site requests aren't allowed." }, { status: 403 });
+    return Response.json({ code: "cross_site" }, { status: 403 });
   }
   const origin = request.headers.get("origin");
   if (!site && origin) {
@@ -19,11 +19,11 @@ export function refuseCrossSite(request: Request): Response | null {
     } catch {
       // "null" or garbage: not our origin
     }
-    if (!host || originHost !== host) return Response.json({ error: "Cross-site requests aren't allowed." }, { status: 403 });
+    if (!host || originHost !== host) return Response.json({ code: "cross_site" }, { status: 403 });
   }
   const type = request.headers.get("content-type") ?? "";
   if (!/^application\/json\b/i.test(type)) {
-    return Response.json({ error: "Send JSON." }, { status: 415 });
+    return Response.json({ code: "json_only" }, { status: 415 });
   }
   return null;
 }

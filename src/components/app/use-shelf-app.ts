@@ -9,7 +9,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth, useClerk } from "@clerk/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO, FRESHNESS_MS, ZERO_START, isZeroStart } from "@/lib/config";
-import { msg, rawMsg, type Msg } from "@/i18n/core";
+import { msg, type Msg } from "@/i18n/core";
+import { ApiError, apiError, errorReason, importFailure, isOffline, retryDelay } from "@/lib/errors";
 import { useI18n } from "@/i18n/client";
 import type { RecordInput } from "@/lib/discogs/map";
 import {
@@ -78,7 +79,8 @@ export type Status =
   /** Another collection was asked for (from the landing page) while the user has one: confirm before replacing it. */
   | { kind: "confirmReplace"; target: ReplaceTarget; count: number }
   | { kind: "ready" }
-  | { kind: "error"; message: Msg };
+  /** retry "demo": "Try again" loads the demo again (the address no longer asks for it). */
+  | { kind: "error"; message: Msg; retry?: "demo" };
 
 /** The map as it was before a recompute, and the moves the recompute made, so "Undo" can put it back (this session only). */
 export type LayoutUndo = { config: ShelfConfig; placement: Placement; moves: Move[] };
@@ -118,15 +120,15 @@ export type InsertPreview = {
 
 const isStale = (iso: string | null | undefined) => !iso || Date.now() - new Date(iso).getTime() > FRESHNESS_MS;
 
+/** Calls one of the app's API routes. A failure throws an ApiError with the route's code; no connection throws fetch's TypeError. */
 async function api<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method: body === undefined ? "GET" : "POST",
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const json = (await res.json().catch(() => ({}))) as T & { error?: string; retryAfterMs?: number };
-  if (!res.ok) throw Object.assign(new Error(json.error ?? `Request failed (${res.status}).`), { status: res.status, retryAfterMs: json.retryAfterMs });
-  return json;
+  if (!res.ok) throw await apiError(res);
+  return (await res.json()) as T;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -157,21 +159,30 @@ export type ReplaceTarget = { source: "demo" } | { source: "discogs"; username: 
 // "Start from zero" is an import of an empty Discogs collection behind the
 // scenes: its username and its Discogs errors never reach the screen.
 
-/** Why an import failed, as the user sees it. */
+/** Why an import failed, as the user sees it (from the job's code). */
 const importError = (username: string | undefined, error: string | null | undefined): Msg =>
-  isZeroStart(username) ? msg("notices.zeroFailed") : error ? rawMsg(error) : msg("notices.importFailed");
+  isZeroStart(username) ? msg("notices.zeroFailed") : (importFailure(error, username ?? "") ?? msg("notices.importFailed"));
 
 /** The username to put back in the field after a failed import. */
 const retryUsername = (username: string | undefined): string | undefined => (isZeroStart(username) ? undefined : username);
 
-/** A background update from Discogs that failed. */
-const syncFailedNotice = (username: string | undefined, error: string | null | undefined): Notice => ({
+/** A background update from Discogs that failed, and why. */
+const syncFailedNotice = (username: string | undefined, reason: Msg): Notice => ({
   tone: "warning",
-  msg: msg("notices.syncFailed", { message: isZeroStart(username) ? msg("notices.discogsDown") : error || "?" }),
+  msg: msg("notices.syncFailed", { message: isZeroStart(username) ? msg("notices.discogsDown") : reason }),
 });
 
-/** An error from a server or the network, as raw text (it comes in English), or a fallback message. */
-const errorMsg = (err: unknown, fallback: Msg): Msg => (err instanceof Error && err.message ? rawMsg(err.message) : fallback);
+/** Why a job failed, from its code (a sync: Discogs is the likely cause). */
+const jobFailure = (username: string, error: string | null | undefined): Msg => importFailure(error, username) ?? msg("notices.discogsDown");
+
+/** What to tell the user about an error (never its own text, which goes to the console). */
+function errorMsg(err: unknown, fallback: Msg, offline?: Msg): Msg {
+  console.error(err);
+  return errorReason(err, fallback, offline);
+}
+
+/** How many times the demo is fetched again on its own while the server is busy. */
+const DEMO_RETRIES = 5;
 
 function demoRecords(payload: { records: RecordInput[] }): StoredRecord[] {
   return withoutOtherFormats(payload.records.map((r) => ({ ...r, id: `d${r.discogs_instance_id}`, origin: "import" as const })));
@@ -283,26 +294,37 @@ export function useShelfApp(startParam: string | null) {
 
   const startLocalDemo = useCallback(async () => {
     setStatus({ kind: "loading", message: msg("app.loadingDemo") });
-    try {
-      const payload = await api<{ records: RecordInput[]; fetchedAt: string }>("/api/demo");
-      const records = demoRecords(payload);
-      const config = demoConfig(records, demoNames());
-      const { byPosition, layout } = computeInitial(records, config);
-      const next: AppData = { records, config, placement: byPosition, collection: null, fetchedAt: payload.fetchedAt };
-      persistLocal(next, { kind: "initial", movedCount: byPosition.size });
-      if (!alive.current) return;
-      setData(next);
-      setStatus({ kind: "ready" });
-      setNotice({
-        tone: "success",
-        msg: msg(layout.groups.single.sortedIds.length > 0 ? "notices.demoReadySingles" : "notices.demoReady", {
-          lps: layout.groups.lp.sortedIds.length,
-          singles: layout.groups.single.sortedIds.length,
-          cds: layout.groups.cd.sortedIds.length,
-        }),
-      });
-    } catch (err) {
-      setStatus({ kind: "error", message: errorMsg(err, msg("notices.demoFailed")) });
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const payload = await api<{ records: RecordInput[]; fetchedAt: string }>("/api/demo");
+        const records = demoRecords(payload);
+        const config = demoConfig(records, demoNames());
+        const { byPosition, layout } = computeInitial(records, config);
+        const next: AppData = { records, config, placement: byPosition, collection: null, fetchedAt: payload.fetchedAt };
+        persistLocal(next, { kind: "initial", movedCount: byPosition.size });
+        if (!alive.current) return;
+        setData(next);
+        setStatus({ kind: "ready" });
+        setNotice({
+          tone: "success",
+          msg: msg(layout.groups.single.sortedIds.length > 0 ? "notices.demoReadySingles" : "notices.demoReady", {
+            lps: layout.groups.lp.sortedIds.length,
+            singles: layout.groups.single.sortedIds.length,
+            cds: layout.groups.cd.sortedIds.length,
+          }),
+        });
+        return;
+      } catch (err) {
+        if (!alive.current) return;
+        // Busy (many people at once, or Discogs having a moment): say so and try again on its own.
+        if (err instanceof ApiError && (err.status === 429 || err.status >= 500) && attempt < DEMO_RETRIES) {
+          setStatus({ kind: "loading", message: msg("errors.demoBusy") });
+          await sleep(retryDelay(err, 5000, 2000, 20_000));
+          continue;
+        }
+        setStatus({ kind: "error", message: errorMsg(err, msg("notices.demoFailed")), retry: "demo" });
+        return;
+      }
     }
   }, [persistLocal, demoNames]);
 
@@ -464,7 +486,8 @@ export function useShelfApp(startParam: string | null) {
             await applyPlacementsRemote(client, placed.placement, placed.moves, { kind: "insert", moves: placed.moves, movedCount: placed.moves.length });
           } catch (err) {
             saved = false;
-            setNotice({ tone: "warning", msg: msg("notices.placeFailed", { message: err instanceof Error ? err.message : "?" }) });
+            console.error(err);
+            setNotice({ tone: "warning", msg: msg("notices.placeFailed") });
           }
         }
         if (saved) {
@@ -486,7 +509,7 @@ export function useShelfApp(startParam: string | null) {
   );
 
   /** A replacement failed: nothing changed, so go back to the current collection and say why. */
-  const failReplacement = useCallback((username: string, message: string) => {
+  const failReplacement = useCallback((username: string, message: Msg) => {
     setStatus({ kind: "ready" });
     setNotice({
       tone: "warning",
@@ -511,8 +534,8 @@ export function useShelfApp(startParam: string | null) {
         const finished = await runJob(client, job, background);
         if (!alive.current || (finished.status !== "done" && finished.status !== "error")) return;
         if (finished.status === "error") {
-          if (background) setNotice(syncFailedNotice(username, finished.last_error));
-          else if (replacing) failReplacement(username, finished.last_error ?? "The import failed.");
+          if (background) setNotice(syncFailedNotice(username, jobFailure(username, finished.last_error)));
+          else if (replacing) failReplacement(username, importError(username, finished.last_error));
           else setStatus({ kind: "onboarding", error: importError(username, finished.last_error), username: input.source === "discogs" ? retryUsername(input.username) : undefined });
           return;
         }
@@ -520,10 +543,14 @@ export function useShelfApp(startParam: string | null) {
         if (replacing && alive.current) setNotice(replacedNotice(username));
       } catch (err) {
         if (!alive.current) return;
-        const message = err instanceof Error ? err.message : "";
-        if (background) setNotice(syncFailedNotice(username, message));
-        else if (replacing) failReplacement(username, message);
-        else setStatus({ kind: "onboarding", error: importError(username, message), username: input.source === "discogs" ? retryUsername(input.username) : undefined });
+        if (background) setNotice(syncFailedNotice(username, errorMsg(err, msg("notices.discogsDown"))));
+        else if (replacing) failReplacement(username, errorMsg(err, msg("notices.importFailed")));
+        else
+          setStatus({
+            kind: "onboarding",
+            error: isZeroStart(username) && !isOffline(err) ? msg("notices.zeroFailed") : errorMsg(err, msg("notices.importFailed")),
+            username: input.source === "discogs" ? retryUsername(input.username) : undefined,
+          });
       } finally {
         if (alive.current && background) setSyncJob(null);
       }
@@ -615,8 +642,8 @@ export function useShelfApp(startParam: string | null) {
           if (!alive.current) return;
           const username = finished.source === "demo" ? DEMO_KEY : finished.discogs_username;
           if (finished.status === "error") {
-            if (background) setNotice(syncFailedNotice(username, finished.last_error));
-            else if (replacing) failReplacement(username, finished.last_error ?? "The import failed.");
+            if (background) setNotice(syncFailedNotice(username, jobFailure(username, finished.last_error)));
+            else if (replacing) failReplacement(username, importError(username, finished.last_error));
             else setStatus({ kind: "onboarding", error: importError(finished.discogs_username, finished.last_error), username: retryUsername(finished.discogs_username) });
             setSyncJob(null);
             return;
@@ -909,7 +936,7 @@ export function useShelfApp(startParam: string | null) {
         });
         return { stored, preview: result };
       } catch (err) {
-        setNotice({ tone: "warning", msg: errorMsg(err, msg("notices.addFailed")) });
+        setNotice({ tone: "warning", msg: errorMsg(err, msg("notices.addFailed"), msg("errors.offlineSave")) });
         return null;
       } finally {
         setBusy(false);
@@ -953,8 +980,8 @@ export function useShelfApp(startParam: string | null) {
           moves: back.length > 0 ? back : undefined,
         });
         return true;
-      } catch {
-        setNotice({ tone: "warning", msg: msg("notices.removeFailed") });
+      } catch (err) {
+        setNotice({ tone: "warning", msg: errorMsg(err, msg("notices.removeFailed"), msg("errors.offlineSave")) });
         return false;
       } finally {
         setBusy(false);
@@ -986,7 +1013,7 @@ export function useShelfApp(startParam: string | null) {
         setNotice({ tone: "info", msg: msg("temp.takenOut", { location: found.name }) });
         return found;
       } catch (err) {
-        setNotice({ tone: "warning", msg: errorMsg(err, msg("temp.failed")) });
+        setNotice({ tone: "warning", msg: errorMsg(err, msg("temp.failed"), msg("errors.offlineSave")) });
         return null;
       } finally {
         setBusy(false);
@@ -1009,7 +1036,7 @@ export function useShelfApp(startParam: string | null) {
         setNotice({ tone: "success", msg: msg("temp.putBack") });
         return true;
       } catch (err) {
-        setNotice({ tone: "warning", msg: errorMsg(err, msg("temp.failed")) });
+        setNotice({ tone: "warning", msg: errorMsg(err, msg("temp.failed"), msg("errors.offlineSave")) });
         return false;
       } finally {
         setBusy(false);

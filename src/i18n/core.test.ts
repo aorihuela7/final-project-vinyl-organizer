@@ -37,9 +37,4 @@ describe("messages", () => {
     const m = msg("notices.newPlaced", { count: 3, moves: msg("notices.moves", { count: 1 }) });
     expect(renderMsg(t, m)).toBe("3 new records are on your shelf now, with 1 move.");
   });
-
-  it("passes raw text through", () => {
-    const { t } = translator("en");
-    expect(renderMsg(t, { text: "Discogs is busy." })).toBe("Discogs is busy.");
-  });
 });

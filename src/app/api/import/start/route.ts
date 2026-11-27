@@ -10,22 +10,20 @@ export async function POST(request: Request) {
   const refused = refuseCrossSite(request);
   if (refused) return refused;
   const session = await getServerSession();
-  if (!session) return Response.json({ error: "Sign in to import a collection." }, { status: 401 });
+  if (!session) return Response.json({ code: "signed_out" }, { status: 401 });
 
   const limit = rateLimit(`import-start:${session.userId}`, 10, 60_000);
-  if (!limit.ok) return Response.json({ error: "Too many imports started. Wait a minute." }, { status: 429 });
+  if (!limit.ok) return Response.json({ code: "too_many", retryAfterMs: limit.retryAfterMs }, { status: 429 });
 
   const body = await request.json().catch(() => null);
   const parsed = startImportSchema.safeParse(body);
-  if (!parsed.success) {
-    return Response.json({ error: parsed.error.issues[0]?.message ?? "Invalid request." }, { status: 400 });
-  }
+  if (!parsed.success) return Response.json({ code: "invalid" }, { status: 400 });
 
   try {
     const job = await startImport(session.supabase, session.userId, parsed.data);
     return Response.json({ job });
   } catch (err) {
-    const { status, message } = publicError(err, "Couldn't start the import. Try again in a minute.", "import/start");
-    return Response.json({ error: message }, { status });
+    const { status, code } = publicError(err, "server", "import/start");
+    return Response.json({ code }, { status });
   }
 }

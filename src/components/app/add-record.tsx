@@ -7,7 +7,9 @@ import { formatLine, slotTitle } from "@/lib/shelf/describe";
 import { drawingSize, toLayoutRecord, toSortSettings, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
 import { compartmentAspect } from "@/lib/shelf/templates";
 import { useI18n } from "@/i18n/client";
-import { Banner, btnPrimary, btnPrimarySm, btnSecondary, input } from "../ui";
+import { msg, renderMsg, type Msg } from "@/i18n/core";
+import { ApiError, apiError, errorReason, retryDelay } from "@/lib/errors";
+import { Banner, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, input } from "../ui";
 import { CompartmentDrawing } from "./compartment-drawing";
 import { Cover } from "./cover";
 import { DiscogsAttribution } from "./discogs-attribution";
@@ -51,7 +53,9 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<RecordInput[]>([]);
   const [searching, setSearching] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Msg | null>(null);
+  // "Try again" after a failed search runs it again with the same text.
+  const [attempt, setAttempt] = useState(0);
   const [chosen, setChosen] = useState<RecordInput | null>(initial);
   const [loadingRelease, setLoadingRelease] = useState(false);
 
@@ -60,39 +64,52 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     const q = query.trim();
     if (q.length < 2 || chosen) return;
     const controller = new AbortController();
-    const timer = setTimeout(async () => {
+    let retried = false;
+    const search = async () => {
       setSearching(true);
       setError(null);
       try {
         const res = await fetch(`/api/discogs/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
-        const json = (await res.json()) as { results?: RecordInput[]; error?: string };
-        if (!res.ok) throw new Error(json.error ?? t("add.searchFailed"));
+        if (!res.ok) throw await apiError(res);
+        const json = (await res.json()) as { results?: RecordInput[] };
         // Only what goes on a shelf (LPs, singles, CDs): cassettes and other formats are ignored.
         setResults((json.results ?? []).filter((r) => r.format_group !== "other"));
       } catch (err) {
-        if ((err as Error).name !== "AbortError") setError((err as Error).message);
+        if (controller.signal.aborted) return;
+        // Too many searches at once (a busy fair): wait as long as the server says, then try once more on its own.
+        if (err instanceof ApiError && err.status === 429 && !retried) {
+          retried = true;
+          setError(msg("errors.tooManySearchesRetrying"));
+          timer = setTimeout(() => void search(), retryDelay(err, 3000, 1000, 15_000));
+          return;
+        }
+        console.error(err);
+        setError(err instanceof ApiError && err.status === 429 ? msg("errors.tooManySearches") : errorReason(err, msg("add.searchFailed")));
       } finally {
         if (!controller.signal.aborted) setSearching(false);
       }
-    }, 450);
+    };
+    let timer = setTimeout(() => void search(), 450);
     return () => {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [query, chosen, t]);
+  }, [query, chosen, attempt]);
 
   async function choose(result: RecordInput) {
     setLoadingRelease(true);
     setError(null);
     try {
       const res = await fetch(`/api/discogs/release?id=${result.discogs_release_id}`);
-      const json = (await res.json()) as { record?: RecordInput; error?: string };
-      if (!res.ok || !json.record) throw new Error(json.error ?? t("add.releaseFailed"));
+      if (!res.ok) throw await apiError(res);
+      const json = (await res.json()) as { record?: RecordInput };
+      if (!json.record) throw new Error("No record in the answer.");
       setChosen(json.record);
     } catch (err) {
       // Fall back to the search result, which has the basics.
+      console.error(err);
       setChosen(result);
-      setError((err as Error).message);
+      setError(errorReason(err, msg("add.releaseFailed")));
     } finally {
       setLoadingRelease(false);
     }
@@ -178,10 +195,22 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                   {t("add.searching")}
                 </p>
               )}
-              {error && (
-                <p role="alert" className="text-sm font-semibold text-danger">
-                  {error}
+              {error?.key === "errors.tooManySearchesRetrying" ? (
+                <p className="text-sm text-muted" role="status">
+                  {renderMsg(t, error)}
                 </p>
+              ) : (
+                error && (
+                  <div role="alert" className="flex flex-wrap items-center gap-2 text-sm font-semibold text-danger">
+                    <span>{renderMsg(t, error)}</span>
+                    {/* Waiting alone doesn't search again (only new text does), so offer it. */}
+                    {!searching && (
+                      <button type="button" onClick={() => setAttempt((a) => a + 1)} className={`${btnSecondarySm} font-normal`}>
+                        {t("common.tryAgain")}
+                      </button>
+                    )}
+                  </div>
+                )
               )}
               {query.trim().length >= 2 && !searching && !error && results.length === 0 && <p className="text-sm text-muted">{t("add.noResults")}</p>}
               <ul className="flex flex-col">
@@ -298,7 +327,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                 )}
               </>
             ))}
-          {error && chosen && <p className="text-xs text-muted">{t("add.fallback", { error })}</p>}
+          {error && chosen && <p className="text-xs text-muted">{t("add.fallback", { error: renderMsg(t, error) })}</p>}
         </Step>
 
         <Step n={3} title={t("add.step3")} muted={!chosen}>

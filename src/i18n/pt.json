@@ -140,7 +140,7 @@
     "demoFailed": "Não foi possível carregar a coleção de demonstração. Tente de novo em um minuto.",
     "demoSaved": "Sua estante de demonstração está salva na sua conta.",
     "relaidOut": "A maioria dos discos era nova, então a estante inteira foi organizada de novo com suas configurações.",
-    "placeFailed": "Não foi possível colocar os discos novos ({message}). Gere o mapa de novo para incluí-los.",
+    "placeFailed": "Não foi possível colocar os discos novos. Gere o mapa de novo para incluí-los.",
     "newPlaced": {
       "one": "{count} disco novo já está na sua estante, com {moves}.",
       "other": "{count} discos novos já estão na sua estante, com {moves}."
@@ -677,5 +677,20 @@
       "veale001": "rock, jazz e blues em vinil",
       "wcdwinnell": "eletrônica e rock em vinil e CD"
     }
+  },
+  "errors": {
+    "offline": "Sem conexão. Confira sua internet e tente de novo.",
+    "offlineSave": "Sem conexão, então nada foi salvo. Tente de novo.",
+    "signedOut": "Sua sessão terminou. Entre de novo para continuar.",
+    "tooMany": "Muitas solicitações seguidas. Espere um momento e tente de novo.",
+    "discogsBusy": "O Discogs está ocupado agora. Tente de novo em um minuto.",
+    "userNotFound": "Não encontramos o usuário do Discogs “{username}”. Confira se está escrito certo.",
+    "private": "A coleção de “{username}” não é pública. Deixe-a pública nas configurações de privacidade do Discogs e tente de novo.",
+    "invalidImport": "Esta importação não pôde continuar. Comece de novo.",
+    "releaseNotFound": "Essa edição não está mais no Discogs.",
+    "tooManySearches": "Muitas buscas seguidas. Espere alguns segundos e tente de novo.",
+    "tooManySearchesRetrying": "Muitas buscas seguidas. Tentando de novo em alguns segundos…",
+    "demoBusy": "Muita gente está experimentando a demonstração agora. Tentando de novo em alguns segundos…",
+    "tooBig": "Esta coleção é grande demais para o Record Organizer: uma conta pode ter até 25.000 discos."
   }
 }

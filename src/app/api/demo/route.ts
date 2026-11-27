@@ -27,10 +27,12 @@ async function getDemoRecords(): Promise<{ records: RecordInput[]; fetchedAt: st
 export async function GET(request: Request) {
   await connection();
   const limit = rateLimit(`demo:${clientKey(null, request)}`, 20, 60_000);
-  if (!limit.ok) return Response.json({ error: "Too many requests. Wait a minute." }, { status: 429 });
+  if (!limit.ok) return Response.json({ code: "too_many", retryAfterMs: limit.retryAfterMs }, { status: 429 });
   try {
     return Response.json(await getDemoRecords());
-  } catch {
-    return Response.json({ error: "Couldn't load the demo collection from Discogs. Try again in a minute." }, { status: 502 });
+  } catch (err) {
+    console.error("[demo]", err);
+    // Discogs busy or down: the browser tries again after a moment.
+    return Response.json({ code: "discogs_down", retryAfterMs: 5000 }, { status: 502 });
   }
 }

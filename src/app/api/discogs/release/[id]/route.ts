@@ -25,15 +25,16 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
   await connection();
   const { userId } = await auth();
   const parsed = idSchema.safeParse((await ctx.params).id);
-  if (!parsed.success) return Response.json({ error: "Invalid release id." }, { status: 400 });
+  if (!parsed.success) return Response.json({ code: "invalid" }, { status: 400 });
 
   const limit = rateLimit(`tracklist:${clientKey(userId, request)}`, userId ? 30 : 15, 60_000);
-  if (!limit.ok) return Response.json({ error: "Too many requests. Wait a few seconds." }, { status: 429 });
+  if (!limit.ok) return Response.json({ code: "too_many", retryAfterMs: limit.retryAfterMs }, { status: 429 });
 
   try {
     return Response.json({ tracklist: await getTracklist(parsed.data) });
   } catch (err) {
-    if (err instanceof DiscogsError && err.status === 404) return Response.json({ error: "That release doesn't exist on Discogs." }, { status: 404 });
-    return Response.json({ error: "Discogs isn't available right now." }, { status: 502 });
+    if (err instanceof DiscogsError && err.status === 404) return Response.json({ code: "release_not_found" }, { status: 404 });
+    if (err instanceof DiscogsError && err.status === 429) return Response.json({ code: "discogs_busy", retryAfterMs: err.retryAfterMs }, { status: 503 });
+    return Response.json({ code: "discogs_down" }, { status: 502 });
   }
 }

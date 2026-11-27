@@ -33,10 +33,10 @@ async function getSampleCounts(): Promise<SampleCount[]> {
 export async function GET(request: Request) {
   await connection();
   const limit = rateLimit(`samples:${clientKey(null, request)}`, 20, 60_000);
-  if (!limit.ok) return Response.json({ error: "Too many requests. Wait a minute." }, { status: 429 });
+  if (!limit.ok) return Response.json({ code: "too_many", retryAfterMs: limit.retryAfterMs }, { status: 429 });
   try {
     return Response.json({ samples: await getSampleCounts() });
   } catch {
-    return Response.json({ error: "Couldn't reach Discogs. Try again in a minute." }, { status: 502 });
+    return Response.json({ code: "discogs_down" }, { status: 502 });
   }
 }

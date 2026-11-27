@@ -140,7 +140,7 @@
     "demoFailed": "Couldn't load the demo collection. Try again in a minute.",
     "demoSaved": "Your demo shelf is saved to your account.",
     "relaidOut": "Most records were new, so the whole shelf was laid out again with your settings.",
-    "placeFailed": "Couldn't place the new records ({message}). Generate the map again to include them.",
+    "placeFailed": "Couldn't place the new records. Generate the map again to include them.",
     "newPlaced": {
       "one": "{count} new record is on your shelf now, with {moves}.",
       "other": "{count} new records are on your shelf now, with {moves}."
@@ -677,5 +677,20 @@
       "veale001": "rock, jazz, and blues on vinyl",
       "wcdwinnell": "electronic and rock on vinyl and CD"
     }
+  },
+  "errors": {
+    "offline": "No connection. Check your internet connection and try again.",
+    "offlineSave": "No connection, so nothing was saved. Try again.",
+    "signedOut": "Your session ended. Sign in again to continue.",
+    "tooMany": "Too many requests in a row. Wait a moment and try again.",
+    "discogsBusy": "Discogs is busy right now. Try again in a minute.",
+    "userNotFound": "We couldn't find the Discogs user “{username}”. Check the spelling.",
+    "private": "The collection of “{username}” isn't public. Make it public in your Discogs privacy settings and try again.",
+    "invalidImport": "This import couldn't continue. Start it again.",
+    "releaseNotFound": "That release isn't on Discogs anymore.",
+    "tooManySearches": "Too many searches in a row. Wait a few seconds and try again.",
+    "tooManySearchesRetrying": "Too many searches in a row. Trying again in a few seconds…",
+    "demoBusy": "A lot of people are trying the demo right now. Trying again in a few seconds…",
+    "tooBig": "This collection is too big for Record Organizer: an account can hold up to 25,000 records."
   }
 }

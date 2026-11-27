@@ -122,21 +122,17 @@ export const dictionaries = DICTIONARIES as Record<Locale, Dictionary>;
 
 /**
  * A message to show later, in whatever language is current then: a key with
- * its variables (which may themselves be messages), or raw text (errors that
- * come from a server).
+ * its variables (which may themselves be messages). There's no raw-text kind
+ * on purpose: errors from a server, the database, or the browser are never
+ * shown as they come (see src/lib/errors.ts).
  */
-export type Msg = { key: MessageKey; vars?: Record<string, string | number | Msg> } | { text: string };
+export type Msg = { key: MessageKey; vars?: Record<string, string | number | Msg> };
 
 export function msg(key: MessageKey, vars?: Record<string, string | number | Msg>): Msg {
   return { key, vars };
 }
 
-export function rawMsg(text: string): Msg {
-  return { text };
-}
-
 export function renderMsg(t: Translator["t"], m: Msg): string {
-  if ("text" in m) return m.text;
   if (!m.vars) return t(m.key);
   const vars: Vars = {};
   for (const [k, v] of Object.entries(m.vars)) vars[k] = typeof v === "object" ? renderMsg(t, v) : v;

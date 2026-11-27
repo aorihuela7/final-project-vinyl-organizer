@@ -140,7 +140,7 @@
     "demoFailed": "No se pudo cargar la colección de demostración. Intenta de nuevo en un minuto.",
     "demoSaved": "Tu repisa de demostración quedó guardada en tu cuenta.",
     "relaidOut": "La mayoría de los discos eran nuevos, así que se volvió a ordenar toda la repisa con tu configuración.",
-    "placeFailed": "No se pudieron ubicar los discos nuevos ({message}). Genera el mapa de nuevo para incluirlos.",
+    "placeFailed": "No se pudieron ubicar los discos nuevos. Genera el mapa de nuevo para incluirlos.",
     "newPlaced": {
       "one": "{count} disco nuevo ya está en tu repisa, con {moves}.",
       "other": "{count} discos nuevos ya están en tu repisa, con {moves}."
@@ -677,5 +677,20 @@
       "veale001": "rock, jazz y blues en vinilo",
       "wcdwinnell": "electrónica y rock en vinilo y CD"
     }
+  },
+  "errors": {
+    "offline": "No hay conexión. Revisa tu conexión a internet y vuelve a intentarlo.",
+    "offlineSave": "No hay conexión, así que no se guardó nada. Vuelve a intentarlo.",
+    "signedOut": "Tu sesión terminó. Vuelve a iniciar sesión para seguir.",
+    "tooMany": "Demasiadas solicitudes seguidas. Espera un momento y vuelve a intentarlo.",
+    "discogsBusy": "Discogs está ocupado en este momento. Vuelve a intentarlo en un minuto.",
+    "userNotFound": "No encontramos el usuario de Discogs “{username}”. Revisa cómo está escrito.",
+    "private": "La colección de “{username}” no es pública. Hazla pública en la configuración de privacidad de Discogs y vuelve a intentarlo.",
+    "invalidImport": "Esta importación no pudo seguir. Vuelve a empezarla.",
+    "releaseNotFound": "Esa edición ya no está en Discogs.",
+    "tooManySearches": "Demasiadas búsquedas seguidas. Espera unos segundos y vuelve a intentarlo.",
+    "tooManySearchesRetrying": "Demasiadas búsquedas seguidas. Se vuelve a intentar en unos segundos…",
+    "demoBusy": "Mucha gente está probando la demostración en este momento. Se vuelve a intentar en unos segundos…",
+    "tooBig": "Esta colección es demasiado grande para Record Organizer: una cuenta puede tener hasta 25.000 discos."
   }
 }

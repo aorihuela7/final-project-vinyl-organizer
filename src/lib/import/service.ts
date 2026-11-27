@@ -11,6 +11,7 @@ import { mapCollectionItem, mapRelease } from "@/lib/discogs/map";
 import type { DiscogsCollectionItem, DiscogsCollectionPage } from "@/lib/discogs/types";
 import { replacesCollection } from "./replace";
 import { storedJobSchema } from "@/lib/validation";
+import { discogsErrorCode, type ApiErrorCode, type ImportErrorCode } from "@/lib/error-codes";
 
 export type ImportJob = {
   id: string;
@@ -27,7 +28,8 @@ export type ImportJob = {
   items_total: number | null;
   items_done: number;
   attempts: number;
-  last_error: string | null;
+  /** An ImportErrorCode (older rows may hold English text): the browser picks the words. */
+  last_error: ImportErrorCode | string | null;
   created_at: string;
   updated_at: string;
   finished_at: string | null;
@@ -39,10 +41,12 @@ const MAX_ATTEMPTS = 5;
 /** Added records refreshed per finished sync (each costs one Discogs request). */
 const MAX_ADDED_REFRESH = 25;
 
+/** A failure a route answers with `code` (the message is only for the logs). */
 export class ImportError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly code: ApiErrorCode = status === 404 ? "not_found" : "server",
   ) {
     super(message);
   }
@@ -75,7 +79,7 @@ export async function startImport(
     // A different collection was asked for: retire the active job and start the new one.
     const { error: retireError } = await supabase
       .from("import_jobs")
-      .update({ status: "error", last_error: "Replaced by a newer import.", finished_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .update({ status: "error", last_error: "replaced" satisfies ImportErrorCode, finished_at: new Date().toISOString(), updated_at: new Date().toISOString() })
       .eq("id", existing.id);
     if (retireError) throw new ImportError(retireError.message, 500);
   }
@@ -110,6 +114,8 @@ export async function startImport(
       const again = await activeJob(supabase);
       if (again) return again;
     }
+    // Check violation: the database's limit on imports started per hour.
+    if (error.code === "23514") throw new ImportError(error.message, 429, "too_many");
     throw new ImportError(error.message, 500);
   }
   return data as ImportJob;
@@ -131,13 +137,6 @@ async function ensureCollection(supabase: SupabaseClient, userId: string, source
   return again.id as string;
 }
 
-function friendlyDiscogsError(err: DiscogsError, username: string): string {
-  if (err.status === 404) return `We couldn't find the Discogs user "${username}". Check the spelling.`;
-  if (err.status === 403 || err.status === 401)
-    return `The collection of "${username}" isn't public. In Discogs, go to Settings → Privacy, make your collection public, and try again.`;
-  return err.message;
-}
-
 async function updateJob(supabase: SupabaseClient, id: string, patch: Partial<ImportJob>, expectedPage?: number) {
   let query = supabase
     .from("import_jobs")
@@ -157,7 +156,7 @@ export async function stepImport(supabase: SupabaseClient, userId: string, jobId
   const job = found as ImportJob;
   if (job.status === "done" || job.status === "error") return { job };
   if (!storedJobSchema.safeParse(job).success) {
-    const failed = await updateJob(supabase, job.id, { status: "error", last_error: "This import isn't valid. Start it again.", finished_at: new Date().toISOString() });
+    const failed = await updateJob(supabase, job.id, { status: "error", last_error: "invalid" satisfies ImportErrorCode, finished_at: new Date().toISOString() });
     return { job: failed ?? job };
   }
 
@@ -173,7 +172,7 @@ export async function stepImport(supabase: SupabaseClient, userId: string, jobId
       const failed = permanent || attempts >= MAX_ATTEMPTS;
       const updated = await updateJob(supabase, job.id, {
         attempts,
-        last_error: friendlyDiscogsError(err, job.discogs_username),
+        last_error: discogsErrorCode(err.status),
         status: failed ? "error" : "running",
         ...(failed ? { finished_at: new Date().toISOString() } : {}),
       });
@@ -195,7 +194,14 @@ export async function stepImport(supabase: SupabaseClient, userId: string, jobId
     const { error: upsertError } = await supabase
       .from("records")
       .upsert(rows, { onConflict: "user_id,discogs_instance_id" });
-    if (upsertError) throw new ImportError(upsertError.message, 500);
+    if (upsertError) {
+      // Check violation: the account's record quota. Retrying can't help, so the job stops here.
+      if (upsertError.code === "23514") {
+        const failed = await updateJob(supabase, job.id, { status: "error", last_error: "too_big" satisfies ImportErrorCode, finished_at: new Date().toISOString() });
+        return { job: failed ?? job };
+      }
+      throw new ImportError(upsertError.message, 500);
+    }
   }
 
   const isLast = page >= totalPages || rows.length === 0;
