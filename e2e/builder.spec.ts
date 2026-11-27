@@ -221,3 +221,38 @@ test("on a phone the drawing sits under the fields that change it, and the stick
   const last = page.getByRole("button", { name: "row 1, column 20: available" });
   expect((await last.boundingBox())!.width).toBeGreaterThanOrEqual(35);
 });
+
+test("unsaved shelf edits survive leaving the app, by the back button or a full load, until they're discarded", async ({ page }) => {
+  await seed(page);
+  // Leaving with edits asks first (beforeunload); here the person leaves anyway.
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.goto("/");
+  await page.getByRole("link", { name: "Try the demo collection" }).click();
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Shelves & order" }).click();
+  await page.getByRole("article", { name: "Living room" }).getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Den");
+  await expect(page.getByText("Unsaved changes: generate the map to save them.")).toBeVisible();
+
+  // Back to the landing page (a client-side navigation nothing can stop), and into the app again.
+  await page.goBack();
+  await page.getByRole("link", { name: "Try the demo collection" }).click();
+  await expect(page.getByRole("article", { name: "Den" }).or(page.getByRole("button", { name: /^Shelves & order ?\(unsaved changes\)$/ })).first()).toBeVisible({ timeout: 60_000 });
+
+  // A full load of the app (a bookmark, a reload) starts it over: the edits are still there, kept for this tab.
+  await page.goto("/app");
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: /^Shelves & order ?\(unsaved changes\)$/ }).click();
+  await expect(page.getByRole("article", { name: "Den" })).toBeVisible();
+  await expect(page.getByText("Unsaved changes: generate the map to save them.")).toBeVisible();
+
+  // Discarded, they're gone for good.
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(page.locator("[data-map]")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Shelves & order", exact: true }).click();
+  await expect(page.getByRole("article", { name: "Living room" })).toBeVisible();
+  await expect(page.getByText("Unsaved changes", { exact: false })).toHaveCount(0);
+});

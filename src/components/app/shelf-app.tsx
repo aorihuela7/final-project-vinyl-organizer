@@ -10,6 +10,7 @@ import { SignUpButton } from "@clerk/nextjs";
 import { isZeroStart } from "@/lib/config";
 import { replaceConfirmText } from "@/lib/import/confirm";
 import { clearPendingImport } from "@/lib/local/pending";
+import { clearSetupDraft, loadSetupDraft, saveSetupDraft } from "@/lib/local/setup-draft";
 import { hintDone, markHintDone, subscribeHints } from "@/lib/local/hints";
 import { suggestSpreading } from "@/lib/shelf/spread-hint";
 import type { ShelfMedia, Slot } from "@/lib/layout";
@@ -94,9 +95,12 @@ export function ShelfApp() {
   // …and the record waiting for it, which opens again in "Add a new record" once the map is generated.
   const [pendingAdd, setPendingAdd] = useState<RecordInput | null>(null);
 
+  const { userId } = useAuth();
+
   // ------------------------------------------------------------ Shelves & order's unsaved edits
-  // They live here, not in SetupView, so switching to the map and back keeps them.
-  const [setupDraft, setSetupDraft] = useState<SetupDraft | null>(null);
+  // They live here, not in SetupView, so switching to the map and back keeps them. Undefined until something is
+  // edited or dropped in this visit: until then the edits kept for this tab, if any, are the ones (see keptDraft).
+  const [setupDraft, setSetupDraft] = useState<SetupDraft | null | undefined>(undefined);
   const records = app.data?.records;
   const savedConfig = app.data?.config ?? null;
   const hasConfig = !!savedConfig;
@@ -111,15 +115,27 @@ export function ShelfApp() {
     app.data?.collection?.discogs_username ?? null,
     savedConfig ? savedConfig.furniture.map((f) => f.key).sort() : null,
   ]);
-  const edits = setupDraft?.base === draftBase ? setupDraft : null;
+  // Leaving the app (the browser's back button, the brand link) is a client-side navigation nothing can stop or warn
+  // about. Next keeps a page it just left alive, but not once other pages were visited, nor after a full load (a
+  // reload, a bookmark): so the edits are also kept for the tab, per account, and come back when the app opens again
+  // on the same collection and saved shelves.
+  const draftOwner = app.mode === "remote" ? (userId ? `remote:${userId}` : null) : app.mode === "local" ? "local" : null;
+  const draftReady = !!app.data && !!setupInitial;
+  const keptDraft = useMemo(
+    () => (setupDraft === undefined && draftOwner && draftReady ? loadSetupDraft(draftOwner, draftBase) : null),
+    [setupDraft, draftOwner, draftReady, draftBase],
+  );
+  const currentDraft = setupDraft === undefined ? keptDraft : setupDraft;
+  const edits = currentDraft?.base === draftBase ? currentDraft : null;
   const dirty = useMemo(() => !!edits && !!setupInitial && !sameShelfConfig(edits.config, setupInitial), [edits, setupInitial]);
   const editSetup = useCallback(
     (change: (draft: SetupDraft) => SetupDraft) =>
       setSetupDraft((prev) => {
         if (!setupInitial) return prev;
-        return change(prev?.base === draftBase ? prev : { base: draftBase, config: structuredClone(setupInitial), removed: [] });
+        const from = prev === undefined ? keptDraft : prev;
+        return change(from?.base === draftBase ? from : { base: draftBase, config: structuredClone(setupInitial), removed: [] });
       }),
-    [draftBase, setupInitial],
+    [draftBase, setupInitial, keptDraft],
   );
   // Leaving the page (reload, closing the tab) with unsaved edits asks first.
   useEffect(() => {
@@ -131,6 +147,17 @@ export function ShelfApp() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+  // What's kept for the tab follows the edits: written while they differ from what's saved, removed once they're
+  // saved, discarded, undone by hand, or made for shelves that changed since. Someone else's (before signing up or
+  // out) goes too, as it does in memory.
+  const keptOwner = useRef<string | null>(null);
+  useEffect(() => {
+    if (!draftOwner || !draftReady) return;
+    if (keptOwner.current && keptOwner.current !== draftOwner) clearSetupDraft(keptOwner.current);
+    keptOwner.current = draftOwner;
+    if (edits && dirty) saveSetupDraft(draftOwner, edits);
+    else clearSetupDraft(draftOwner);
+  }, [draftOwner, draftReady, edits, dirty]);
 
   const byId = useMemo(() => new Map((app.data?.records ?? []).map((r) => [r.id, r])), [app.data?.records]);
   // The records on the map in shelf order (the map's order of format groups): "Try:" offers the artists with the most of them.
@@ -148,7 +175,6 @@ export function ShelfApp() {
   };
 
   // ------------------------------------------------------------ guided tour
-  const { userId } = useAuth();
   // Started from scratch: once records pile into a compartment, a one-time hint says Generate map spreads them.
   const spreadHint = `spread:${userId ?? "local"}`;
   const spreadHintDone = useSyncExternalStore(subscribeHints, () => hintDone(spreadHint), () => true);
