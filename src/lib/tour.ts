@@ -71,3 +71,42 @@ export function tourSelection(step: TourStepId | null, sampleId: string | null):
   const shown = step === "record" || step === "rail" || step === "compartment";
   return { found: shown ? sampleId : null, open: step === "record" ? sampleId : null };
 }
+
+/** A box on screen, in px: the element a step points at (with its padding), or the viewport. */
+export type ScreenBox = { top: number; left: number; width: number; height: number };
+
+/** Where the tour's popover goes: px from the viewport's top (or bottom) and left; centered when a step points at nothing. */
+export type PopoverPlace = { top: number; left: number; width: number } | { bottom: number; left: number; width: number } | "center";
+
+/** About how tall the popover is (its band, two or three lines of text, its buttons), and the gaps around it. */
+const POPOVER_HEIGHT = 220;
+const GAP = 12;
+const EDGE = 16;
+
+/**
+ * Where the popover goes for a step: below the element when there's room,
+ * otherwise above it. An element too tall for either (the record card next to
+ * the map) gets the popover beside it, on the side with more room, so it
+ * covers nothing of the card; only without room beside either (a phone)
+ * does it sit low over the element, as before.
+ */
+export function popoverPlace(target: ScreenBox | null, viewport: { width: number; height: number }): PopoverPlace {
+  if (!target) return "center";
+  const { width: vw, height: vh } = viewport;
+  const width = Math.min(340, vw - EDGE * 2);
+  const roomBelow = vh - (target.top + target.height) > POPOVER_HEIGHT + 10;
+  const roomAbove = target.top >= POPOVER_HEIGHT + 10;
+  if (!roomBelow && !roomAbove) {
+    const leftRoom = target.left - GAP - EDGE;
+    const rightRoom = vw - (target.left + target.width) - GAP - EDGE;
+    if (Math.max(leftRoom, rightRoom) >= width) {
+      const top = Math.max(EDGE, Math.min(target.top, vh - POPOVER_HEIGHT - EDGE));
+      const left = leftRoom >= rightRoom ? target.left - GAP - width : target.left + target.width + GAP;
+      return { top, left, width };
+    }
+  }
+  const left = Math.min(Math.max(EDGE, target.left + target.width / 2 - width / 2), vw - width - EDGE);
+  return roomBelow || !roomAbove
+    ? { top: Math.min(target.top + target.height + GAP, vh - POPOVER_HEIGHT), left, width }
+    : { bottom: vh - target.top + GAP, left, width };
+}

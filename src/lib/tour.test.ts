@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildIndex, initialLayout, traverse, type LayoutRecord, type ShelfMedia, type SortSettings } from "@/lib/layout";
 import { numbered, rec, shelf } from "@/lib/layout/test-helpers";
 import type { MediaView } from "@/lib/shelf/model";
-import { helpBeforeMap, helpHref, tourSample, tourSelection, tourStepIds } from "./tour";
+import { helpBeforeMap, helpHref, popoverPlace, tourSample, tourSelection, tourStepIds } from "./tour";
 
 const settings: SortSettings = { levels: ["artist"], ignoreArticles: false };
 
@@ -104,5 +104,39 @@ describe("tourSelection", () => {
   it("shows nothing before the first step and on an empty map", () => {
     expect(tourSelection(null, "s")).toEqual({ found: null, open: null });
     expect(tourSelection("record", null)).toEqual({ found: null, open: null });
+  });
+});
+
+describe("popoverPlace", () => {
+  const desktop = { width: 1280, height: 900 };
+  const phone = { width: 390, height: 844 };
+
+  it("goes below an element with room under it, centered on it", () => {
+    expect(popoverPlace({ top: 100, left: 40, width: 600, height: 60 }, desktop)).toEqual({ top: 172, left: 170, width: 340 });
+  });
+
+  it("goes above an element near the bottom of the screen", () => {
+    expect(popoverPlace({ top: 700, left: 40, width: 200, height: 60 }, desktop)).toEqual({ bottom: 212, left: 16, width: 340 });
+  });
+
+  it("stands beside the tall record card next to the map, covering none of it", () => {
+    // The side column: sticky at the top, nearly as tall as the screen, on the right.
+    const card = { top: 8, left: 772, width: 476, height: 884 };
+    const place = popoverPlace(card, desktop);
+    expect(place).toEqual({ top: 16, left: 420, width: 340 });
+    if (place === "center" || !("top" in place)) throw new Error("expected a place from the top");
+    expect(place.left + place.width).toBeLessThanOrEqual(card.left);
+  });
+
+  it("takes the side with more room, on the right of a tall element on the left", () => {
+    expect(popoverPlace({ top: 40, left: 16, width: 500, height: 840 }, desktop)).toEqual({ top: 40, left: 528, width: 340 });
+  });
+
+  it("keeps the old place over a tall element when there's no room beside it (the record sheet on a phone)", () => {
+    expect(popoverPlace({ top: 76, left: -8, width: 406, height: 776 }, phone)).toEqual({ top: 624, left: 25, width: 340 });
+  });
+
+  it("is centered when a step points at nothing", () => {
+    expect(popoverPlace(null, desktop)).toBe("center");
   });
 });

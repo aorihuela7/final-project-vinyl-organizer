@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadPreferences, savePreferences, type TourStatus } from "@/lib/store/preferences";
 import { mediaInShelfOrder, type MediaView, type ShelfConfig } from "@/lib/shelf/model";
-import { tourSample, tourStepIds, type TourSample, type TourStepId } from "@/lib/tour";
+import { popoverPlace, tourSample, tourStepIds, type TourSample, type TourStepId } from "@/lib/tour";
 import { railKind } from "@/lib/visual/rail";
 import { scrollBehavior } from "@/lib/motion";
 import { useI18n } from "@/i18n/client";
@@ -312,18 +312,12 @@ export function TourOverlay({ steps, onEnd, onStep }: { steps: TourStep[]; onEnd
     return () => window.removeEventListener("keydown", onKey, true);
   }, [go, onEnd]);
 
-  // Place the popover below the element when there's room, otherwise above; centered when there's no element.
+  // Below the element when there's room, otherwise above, beside a tall one (the record card); centered when there's no element.
   const vw = typeof window === "undefined" ? 1024 : window.innerWidth;
   const vh = typeof window === "undefined" ? 768 : window.innerHeight;
-  const width = Math.min(340, vw - 32);
-  let style: React.CSSProperties;
-  if (rect) {
-    const below = vh - (rect.top + rect.height) > 230 || rect.top < 230;
-    const left = Math.min(Math.max(16, rect.left + rect.width / 2 - width / 2), vw - width - 16);
-    style = below ? { top: Math.min(rect.top + rect.height + 12, vh - 220), left, width } : { bottom: vh - rect.top + 12, left, width };
-  } else {
-    style = { top: "50%", left: "50%", width, transform: "translate(-50%, -50%)" };
-  }
+  const place = popoverPlace(rect, { width: vw, height: vh });
+  const style: React.CSSProperties =
+    place === "center" ? { top: "50%", left: "50%", width: Math.min(340, vw - 32), transform: "translate(-50%, -50%)" } : place;
 
   return (
     <div className="fixed inset-0 z-[60]">
