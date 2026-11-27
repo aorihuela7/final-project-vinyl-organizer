@@ -87,6 +87,7 @@ export const CompartmentDrawing = memo(function CompartmentDrawing({
           {/* A marker pointing down at the record's top; kept inside the compartment when the record nearly touches its ceiling. */}
           <svg
             aria-hidden="true"
+            data-locator
             viewBox="0 0 12 10"
             className="pointer-events-none absolute z-[1] h-[10px] w-[12px] -translate-x-1/2 -translate-y-full overflow-visible"
             style={{ left: pct(at.topX), top: `max(10px, ${pct(at.topY)})` }}

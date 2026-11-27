@@ -112,7 +112,7 @@ export function Compartment(props: CompartmentProps) {
  */
 export function CdCube({ top, bottom }: { top: CompartmentProps; bottom: CompartmentProps }) {
   return (
-    <div className="@container grid min-w-0 content-start gap-1.5">
+    <div className="@container grid min-w-0 content-start gap-1.5" data-cube>
       <div className="grid">
         <div className="grid" data-slot={top.dataSlot}>
           <Interior {...top} />
