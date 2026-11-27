@@ -166,11 +166,30 @@ test("a full shelf grows from \"Add a new record\", and the record opens again o
   // One cube of 1 record, 2 records plus 20%: three cubes, and the name follows.
   await expect(page.getByLabel("Name")).toHaveValue("Cube shelf 3×1");
   await page.getByRole("button", { name: "Generate map" }).click();
-  const confirm2 = page.getByRole("dialog").getByRole("button", { name: /Generate|Recompute|Update/ });
-  if (await confirm2.first().isVisible().catch(() => false)) await confirm2.first().click();
+  const recompute = page.getByRole("dialog").getByRole("button", { name: "Recompute" });
+  // A save that fails (a phone losing signal) keeps the sheet and every edit, and says so.
+  await page.route("**/rest/v1/rpc/save_setup", (route) => route.abort());
+  await recompute.click();
+  await expect(page.getByText("Couldn't save your shelves. Your changes are still here: try again.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("TypeError", { exact: false })).toHaveCount(0);
+  await page.unroute("**/rest/v1/rpc/save_setup");
+  await expect(recompute).toBeEnabled();
+  await recompute.click();
   const reopened = page.getByRole("dialog", { name: "Add a new record" });
   await expect(reopened.getByText("Blue Train").first()).toBeVisible({ timeout: 60_000 });
   await expect(reopened.getByRole("button", { name: "Add record" })).toBeEnabled({ timeout: 30_000 });
   await reopened.getByRole("button", { name: "Add record" }).click();
-  await expect(page.getByText("2 records, sorted", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("2 records, sorted by artist", { exact: false })).toBeVisible({ timeout: 30_000 });
+
+  // A recompute can be undone, and the account keeps the map as it was.
+  await page.getByRole("button", { name: "Shelves & order" }).click();
+  await page.getByLabel("First by").selectOption("title");
+  await page.getByRole("button", { name: "Generate map" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Recompute" }).click();
+  await expect(page.getByText(/^Map updated/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("2 records, sorted by title", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("Undone: the map is back to how it was.")).toBeVisible({ timeout: 60_000 });
+  await page.reload();
+  await expect(page.getByText("2 records, sorted by artist", { exact: false })).toBeVisible({ timeout: 60_000 });
 });
