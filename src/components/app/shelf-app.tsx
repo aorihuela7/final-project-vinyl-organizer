@@ -41,7 +41,7 @@ import { focusMapTab, focusRecordCard, focusSearch, jumpToSlot, slotButton } fro
 import { useI18n } from "@/i18n/client";
 import { renderMsg } from "@/i18n/core";
 import { scrollBehavior } from "@/lib/motion";
-import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, btnText, card } from "../ui";
+import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, btnText, card, hitArea } from "../ui";
 import { collectionSummary } from "./summary";
 
 /** Drops ?tour=1 from the address once the tour it asked for has started (like ?start=demo). */
@@ -524,7 +524,7 @@ export function ShelfApp() {
                 data-view-tab={id}
                 aria-pressed={tab === id}
                 onClick={() => (id === "map" ? leaveSetup() : setTab(id))}
-                className={`inline-flex items-center gap-1.5 rounded-pill px-4 py-1.5 font-semibold ${tab === id ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
+                className={`inline-flex items-center gap-1.5 rounded-pill px-4 py-1.5 font-semibold ${hitArea} ${tab === id ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
               >
                 {label}
                 {/* Edits waiting in Shelves & order, seen from the map. */}

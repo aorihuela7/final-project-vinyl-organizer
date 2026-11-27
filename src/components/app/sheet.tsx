@@ -103,7 +103,8 @@ export function Sheet({
             <h2 id={titleId} className="min-w-0 font-display text-xl text-ink">
               {title}
             </h2>
-            <button type="button" onClick={onClose} className="-mr-1 shrink-0 rounded-pill px-3 py-1 text-sm font-semibold text-ink hover:bg-ink/5">
+            {/* 44 px tall for a finger, reaching into the header's padding so the header keeps its height. */}
+            <button type="button" onClick={onClose} className="-my-2 -mr-1 min-h-11 shrink-0 rounded-pill px-3 py-1 text-sm font-semibold text-ink hover:bg-ink/5">
               {t("common.close")}
             </button>
           </div>

@@ -12,6 +12,15 @@ import type { ReactNode } from "react";
  * words uses btnSecondarySmWrap.
  */
 
+/**
+ * On phones a small control's tap area is at least 44 × 44 px, however small
+ * it looks: an invisible layer, centered on it, that reaches past its edges
+ * (the look and the layout don't change). For buttons, links, and other
+ * elements that can hold a ::after.
+ */
+export const hitArea =
+  "relative max-sm:after:absolute max-sm:after:top-1/2 max-sm:after:left-1/2 max-sm:after:h-11 max-sm:after:w-full max-sm:after:min-w-11 max-sm:after:-translate-x-1/2 max-sm:after:-translate-y-1/2";
+
 /** Primary: an ink pill with paper text. */
 export const btnPrimary =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill bg-ink px-5 py-2.5 text-[15px] font-semibold text-paper hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50";
@@ -20,21 +29,18 @@ export const btnPrimary =
 export const btnSecondary =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill border border-ink bg-transparent px-5 py-2.5 text-[15px] text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-50";
 
-/** Small variants for dense places (sheets, lists). */
-export const btnPrimarySm =
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-pill bg-ink px-4 py-1.5 text-sm font-semibold text-paper hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50";
-const secondarySm =
-  "inline-flex items-center justify-center gap-1.5 rounded-pill border border-ink bg-transparent px-4 py-1.5 text-sm text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-50";
+/** Small variants for dense places (sheets, lists): about 32 px tall, with a 44 px tap area on phones (hitArea). */
+export const btnPrimarySm = `inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-pill bg-ink px-4 py-1.5 text-sm font-semibold text-paper hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 ${hitArea}`;
+const secondarySm = `inline-flex items-center justify-center gap-1.5 rounded-pill border border-ink bg-transparent px-4 py-1.5 text-sm text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-50 ${hitArea}`;
 export const btnSecondarySm = `${secondarySm} whitespace-nowrap`;
 /** The same pill for a label in the user's own words (a place's name, up to 60 characters): it wraps instead of widening its card. */
 export const btnSecondarySmWrap = `${secondarySm} max-w-full [overflow-wrap:anywhere]`;
 
 /** Destructive actions (replace a collection): an outlined danger pill, never the ink primary. */
-export const btnDangerSm =
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border border-danger bg-transparent px-4 py-1.5 text-sm font-semibold text-danger hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50";
+export const btnDangerSm = `inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border border-danger bg-transparent px-4 py-1.5 text-sm font-semibold text-danger hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50 ${hitArea}`;
 
-/** A quiet text button. */
-export const btnText = "rounded-pill px-2 py-1 text-sm font-semibold text-ink underline-offset-2 hover:underline disabled:opacity-50";
+/** A quiet text button (Undo, ✕): small on screen, a 44 px tap area on phones. */
+export const btnText = `rounded-pill px-2 py-1 text-sm font-semibold text-ink underline-offset-2 hover:underline disabled:opacity-50 ${hitArea}`;
 
 /** Inputs and selects: paper pills with a 1 px line. */
 export const input =

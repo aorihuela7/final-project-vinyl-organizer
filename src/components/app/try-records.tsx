@@ -3,11 +3,11 @@
 import { useId } from "react";
 import type { TryArtist } from "@/lib/try-records";
 import { useI18n } from "@/i18n/client";
+import { hitArea } from "../ui";
 import { DiscogsAttribution } from "./discogs-attribution";
 
-/** Quieter than the page's actions: a thin line, small text. */
-const chip =
-  "inline-flex items-center rounded-pill border border-input-line bg-transparent px-3 py-1.5 text-[13px] leading-tight text-ink hover:border-ink hover:bg-ink/5";
+/** Quieter than the page's actions: a thin line, small text (a 44 px tap area on phones). */
+const chip = `inline-flex items-center rounded-pill border border-input-line bg-transparent px-3 py-1.5 text-[13px] leading-tight text-ink hover:border-ink hover:bg-ink/5 ${hitArea}`;
 
 /**
  * "Try:" before anything is chosen: the artists with the most records here

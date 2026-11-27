@@ -8,7 +8,7 @@ import { popoverPlace, tourSample, tourStepIds, type TourSample, type TourStepId
 import { railKind } from "@/lib/visual/rail";
 import { scrollBehavior } from "@/lib/motion";
 import { useI18n } from "@/i18n/client";
-import { Banner, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm } from "../ui";
+import { Banner, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, hitArea } from "../ui";
 import { Sheet } from "./sheet";
 
 const LOCAL_KEY = "ro:tour";
@@ -355,7 +355,7 @@ export function TourOverlay({ steps, onEnd, onStep }: { steps: TourStep[]; onEnd
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-4">
           {!last ? (
-            <button type="button" onClick={() => onEnd(false)} className="text-sm font-semibold text-ink underline underline-offset-2">
+            <button type="button" onClick={() => onEnd(false)} className={`text-sm font-semibold text-ink underline underline-offset-2 ${hitArea}`}>
               {t("tour.skip")}
             </button>
           ) : (

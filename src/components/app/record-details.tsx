@@ -155,7 +155,7 @@ export function RecordCard({
           </p>
         </div>
         {onClose && (
-          <button type="button" onClick={onClose} className="shrink-0 rounded-pill border border-on-walnut/60 px-3 py-1 text-sm font-semibold text-on-walnut hover:bg-on-walnut/10">
+          <button type="button" onClick={onClose} className="min-h-11 shrink-0 rounded-pill border border-on-walnut/60 px-3 py-1 text-sm font-semibold text-on-walnut hover:bg-on-walnut/10">
             {t("common.close")}
           </button>
         )}

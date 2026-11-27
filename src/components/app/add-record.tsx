@@ -12,7 +12,7 @@ import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { useI18n } from "@/i18n/client";
 import { msg, renderMsg, type Msg } from "@/i18n/core";
 import { ApiError, apiError, errorReason, retryDelay } from "@/lib/errors";
-import { Banner, btnPrimary, btnSecondary, btnSecondarySm, btnText, input } from "../ui";
+import { Banner, btnPrimary, btnSecondary, btnSecondarySm, btnText, hitArea, input } from "../ui";
 import { CompartmentDrawing } from "./compartment-drawing";
 import { Cover } from "./cover";
 import { DiscogsAttribution } from "./discogs-attribution";
@@ -388,7 +388,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                     setReleaseError(null);
                     setAddFailed(false);
                   }}
-                  className="ml-3 text-xs font-semibold text-ink underline underline-offset-2"
+                  className={`ml-3 text-xs font-semibold text-ink underline underline-offset-2 ${hitArea}`}
                 >
                   {t("add.change")}
                 </button>

@@ -10,9 +10,10 @@ import { hasLocalDemo } from "@/lib/local/demo";
 import { START_TOUR_EVENT, helpHref } from "@/lib/tour";
 import { useI18n } from "@/i18n/client";
 import { LanguageSelect, LocaleSync } from "./language-select";
+import { hitArea } from "./ui";
 
-/** Help, Sign in, and My shelf: quiet text buttons, a little narrower on phones. */
-const headerLink = "rounded-pill px-1.5 py-1.5 font-semibold whitespace-nowrap text-ink hover:underline sm:px-2";
+/** Help, Sign in, and My shelf: quiet text buttons, a little narrower on phones, with a 44 px tap area there. */
+const headerLink = `rounded-pill px-1.5 py-1.5 font-semibold whitespace-nowrap text-ink hover:underline sm:px-2 ${hitArea}`;
 
 function Bar({ children }: { children?: ReactNode }) {
   return (
@@ -81,7 +82,7 @@ export function SiteHeader() {
               </button>
             </SignInButton>
             <SignUpButton mode="modal">
-              <button type="button" className="rounded-pill bg-ink px-4 py-1.5 font-semibold whitespace-nowrap text-paper hover:bg-accent-hover">
+              <button type="button" className={`rounded-pill bg-ink px-4 py-1.5 font-semibold whitespace-nowrap text-paper hover:bg-accent-hover ${hitArea}`}>
                 {t("header.signUp")}
               </button>
             </SignUpButton>

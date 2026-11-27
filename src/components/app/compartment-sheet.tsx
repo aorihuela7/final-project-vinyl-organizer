@@ -90,7 +90,7 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
                 </span>
               </p>
             </div>
-            <button type="button" onClick={onClose} className="shrink-0 rounded-pill border border-on-walnut/60 px-3 py-1 text-sm font-semibold text-on-walnut hover:bg-on-walnut/10">
+            <button type="button" onClick={onClose} className="min-h-11 shrink-0 rounded-pill border border-on-walnut/60 px-3 py-1 text-sm font-semibold text-on-walnut hover:bg-on-walnut/10">
               {t("common.close")}
             </button>
           </div>
@@ -162,7 +162,7 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
                         aria-current={selected ? "true" : undefined}
                         // A click from the keyboard has no pointer behind it (detail 0).
                         onClick={(e) => onPickRecord(r.id, e.detail === 0)}
-                        className={`flex w-full items-center gap-2 border-b border-rule py-1.5 pr-1 pl-1.5 text-left text-sm text-ink ${
+                        className={`flex min-h-11 w-full items-center gap-2 border-b border-rule py-2.5 pr-1 pl-1.5 text-left text-sm text-ink ${
                           selected ? "bg-mustard-soft shadow-[inset_3px_0_0_var(--color-mustard)]" : "hover:bg-ink/5"
                         }`}
                       >
