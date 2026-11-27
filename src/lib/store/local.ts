@@ -16,7 +16,9 @@ import {
   type TempLocation,
 } from "@/lib/shelf/model";
 
-const KEY = "ro:local-v1";
+/** Where the browser demo is kept (other tabs listen for changes to it). */
+export const LOCAL_KEY = "ro:local-v1";
+const KEY = LOCAL_KEY;
 
 export type LocalSnapshot = {
   version: 2;

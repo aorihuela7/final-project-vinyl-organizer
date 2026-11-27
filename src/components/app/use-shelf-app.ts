@@ -5,28 +5,20 @@
  * browser (the demo); signed in, it lives in Supabase. Both use the same
  * layout algorithm and the same shapes, so the screens don't care which.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth, useClerk } from "@clerk/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO, ZERO_START, isZeroStart } from "@/lib/config";
 import { FRESHNESS_CHECK_MS, isStale } from "@/lib/freshness";
 import { CLERK_WAIT_MS, knownSignedOut } from "@/lib/auth-hint";
+import { NO_NOTICES, noticeSlots, type NoticeAction, type NoticeSlots } from "@/lib/notice-queue";
+import { newSince, placeNewRecords } from "@/lib/shelf/place-new";
 import { msg, type Msg } from "@/i18n/core";
 import { ApiError, apiError, errorReason, importFailure, retryDelay } from "@/lib/errors";
 import { useI18n } from "@/i18n/client";
 import type { RecordInput } from "@/lib/discogs/map";
-import {
-  collapseMoves,
-  insertRecord,
-  restrictToSection,
-  sectionsOf,
-  SHELF_MEDIA,
-  sortRecords,
-  type Move,
-  type Placement,
-  type ShelfMedia,
-} from "@/lib/layout";
-import { clearLocal, loadLocal, loadLocalWithMigration, saveLocal, type LocalSnapshot } from "@/lib/store/local";
+import { insertRecord, restrictToSection, sectionsOf, SHELF_MEDIA, type Move, type Placement, type ShelfMedia } from "@/lib/layout";
+import { LOCAL_KEY, clearLocal, loadLocal, loadLocalWithMigration, saveLocal, type LocalSnapshot } from "@/lib/store/local";
 import { clearPendingImport, dropPendingImportBefore, peekPendingImport, setPendingImport, takePendingImport } from "@/lib/local/pending";
 import {
   addRecordRemote,
@@ -240,6 +232,18 @@ function errorMsg(err: unknown, fallback: Msg, offline?: Msg): Msg {
 /** How many times the demo is fetched again on its own while the server is busy. */
 const DEMO_RETRIES = 5;
 
+/** The browser demo as saved, as the screens get it. */
+function fromSnapshot(snapshot: LocalSnapshot, cubeShelfName: string): AppData {
+  return {
+    records: withoutOtherFormats(snapshot.records),
+    config: withoutBrandNames(snapshot.config, cubeShelfName),
+    placement: new Map(snapshot.placement),
+    collection: null,
+    fetchedAt: snapshot.fetchedAt,
+    locations: snapshot.locations ?? [],
+  };
+}
+
 function demoRecords(payload: { records: RecordInput[] }): StoredRecord[] {
   return withoutOtherFormats(payload.records.map((r) => ({ ...r, id: `d${r.discogs_instance_id}`, origin: "import" as const })));
 }
@@ -257,46 +261,20 @@ function needsRelayout(records: StoredRecord[], config: ShelfConfig, placement: 
   return unplaced > 50 && unplaced > placed && capacity - placed >= unplaced / 2;
 }
 
-/** Places records that have no compartment yet (new ones after a re-sync), skipping any that would push others off the shelf. */
-function placeNewRecords(records: StoredRecord[], config: ShelfConfig, placement: Placement) {
-  const views = buildViews(records, config, placement);
-  const settings = toSortSettings(config.settings);
-  let current = placement;
-  const moves: Move[] = [];
-  let placed = 0;
-  let skipped = 0;
-  for (const view of views) {
-    if (view.unplaced.length === 0) continue;
-    let group = records.filter((r) => groupOf(r) === view.media && current.has(r.id)).map(toLayoutRecord);
-    for (const r of sortRecords(view.unplaced.map(toLayoutRecord), settings)) {
-      const result = insertRecord({ ...restrictToSection(view.index.slots, group, r), placement: current, settings }, r, "minimum");
-      if (result.overflow.length > 0 || !result.target) {
-        skipped++;
-        continue;
-      }
-      current = result.placement;
-      group = [...group, r];
-      moves.push(...result.moves);
-      placed++;
-    }
-  }
-  return { placement: current, moves: collapseMoves(moves), placed, skipped };
-}
-
 /**
  * Takes off the map any record whose compartment belongs to another format
  * group (a re-sync can turn an "LP" into a 7″ single once every format is
  * read). It goes back in through insertion in its own group, if that group has shelves.
  */
-async function removeMisplaced(client: SupabaseClient, data: AppData): Promise<AppData> {
-  if (!data.config) return data;
+async function removeMisplaced(client: SupabaseClient, data: AppData): Promise<{ data: AppData; removed: string[] }> {
+  if (!data.config) return { data, removed: [] };
   const misplaced = misplacedRecords(data.records, data.config, data.placement);
-  if (misplaced.length === 0) return data;
+  if (misplaced.length === 0) return { data, removed: [] };
   const placement: Placement = new Map(data.placement);
   const moves: Move[] = misplaced.map((id) => ({ recordId: id, from: data.placement.get(id) ?? null, to: null }));
   for (const id of misplaced) placement.delete(id);
   await applyPlacementsRemote(client, placement, moves, { kind: "format_split", moves, movedCount: moves.length });
-  return { ...data, placement };
+  return { data: { ...data, placement }, removed: misplaced };
 }
 
 export function useShelfApp(startParam: string | null) {
@@ -331,7 +309,10 @@ export function useShelfApp(startParam: string | null) {
   const [connection, setConnection] = useState<"ok" | "retrying">("ok");
   // An import whose connection dropped for good: "Try again", or coming back online, picks it up.
   const lostJob = useRef<{ client: SupabaseClient; job: JobRow; options: FollowOptions } | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  // One notice on screen; a background sync's result waits behind one with Undo or moves.
+  // setNotice(n) shows n now; setNotice({ background: n }) waits if needed; setNotice({ dismiss: true }) shows the next.
+  const [notices, setNotice] = useReducer(noticeSlots as (s: NoticeSlots<Notice>, a: NoticeAction<Notice>) => NoticeSlots<Notice>, NO_NOTICES);
+  const notice = notices.current;
   const [busy, setBusy] = useState(false);
   const started = useRef<string | null>(null);
   const alive = useRef(true);
@@ -537,9 +518,14 @@ export function useShelfApp(startParam: string | null) {
     return current;
   }, []);
 
-  /** After an import: save a local demo into the account, build the demo shelves, or place new records. */
+  /**
+   * After an import: save a local demo into the account, build the demo
+   * shelves, or place new records. After a background sync (`sync`), only the
+   * records it brought count as new, and its notices wait behind one with Undo or moves.
+   */
   const afterImport = useCallback(
-    async (client: SupabaseClient) => {
+    async (client: SupabaseClient, sync?: { before: ReadonlySet<string> }) => {
+      const notify = (n: Notice) => setNotice(sync ? { background: n } : n);
       let { state, next } = await reloadRemote(client);
       let local = loadLocal();
       if (local && state.collection && state.collection.source !== "demo") {
@@ -589,10 +575,14 @@ export function useShelfApp(startParam: string | null) {
         };
         await saveSetupRemote(client, config, byPosition, { kind: "relayout", moves: [], movedCount: byPosition.size });
         ({ state, next } = await reloadRemote(client));
-        setNotice({ tone: "info", msg: msg("notices.relaidOut") });
+        notify({ tone: "info", msg: msg("notices.relaidOut") });
       } else if (state.config) {
-        next = await removeMisplaced(client, next);
-        const placed = placeNewRecords(next.records, state.config, next.placement);
+        const fixed = await removeMisplaced(client, next);
+        next = fixed.data;
+        // After a sync, only what it brought is new (and records taken off a shelf of the wrong
+        // format): a record already off the shelf for lack of room isn't announced again.
+        const candidates = sync ? new Set([...newSince(next.records, sync.before), ...fixed.removed]) : undefined;
+        const placed = placeNewRecords(next.records, state.config, next.placement, candidates);
         let saved = placed.moves.length > 0;
         if (saved) {
           try {
@@ -600,18 +590,18 @@ export function useShelfApp(startParam: string | null) {
           } catch (err) {
             saved = false;
             console.error(err);
-            setNotice({ tone: "warning", msg: msg("notices.placeFailed") });
+            notify({ tone: "warning", msg: msg("notices.placeFailed") });
           }
         }
         if (saved) {
           next = { ...next, placement: placed.placement };
-          setNotice({
+          notify({
             tone: "info",
             msg: msg("notices.newPlaced", { count: placed.placed, moves: msg("notices.moves", { count: placed.moves.length }) }),
             moves: placed.moves,
           });
         } else if (placed.skipped > 0) {
-          setNotice({ tone: "warning", msg: msg("notices.newSkipped", { count: placed.skipped }) });
+          notify({ tone: "warning", msg: msg("notices.newSkipped", { count: placed.skipped }) });
         }
       }
       if (!alive.current) return;
@@ -651,28 +641,29 @@ export function useShelfApp(startParam: string | null) {
             // Nothing is lost: the job is saved and goes on once back online (or on the next visit).
             console.error(err.reason);
             lostJob.current = { client, job: err.job as JobRow, options };
-            if (background) setNotice({ tone: "warning", msg: msg("notices.syncPaused") });
+            if (background) setNotice({ background: { tone: "warning", msg: msg("notices.syncPaused") } });
             else setStatus((s) => (s.kind === "importing" ? { ...s, job: err.job as JobRow, lost: true } : s));
             return;
           }
-          if (background) setNotice(syncFailedNotice(username, errorMsg(err, msg("notices.discogsDown"))));
+          if (background) setNotice({ background: syncFailedNotice(username, errorMsg(err, msg("notices.discogsDown"))) });
           else if (replacing) failReplacement(username, errorMsg(err, msg("notices.importFailed")));
           else setStatus({ kind: "onboarding", error: errorMsg(err, importError(job, null)), username: job.source === "discogs" ? retryUsername(job.discogs_username) : undefined });
           return;
         }
         if (!alive.current || (finished.status !== "done" && finished.status !== "error")) return;
         if (finished.status === "error") {
-          if (background) setNotice(syncFailedNotice(username, jobFailure(username, finished.last_error)));
+          if (background) setNotice({ background: syncFailedNotice(username, jobFailure(username, finished.last_error)) });
           else if (replacing) failReplacement(username, importError(job, finished.last_error));
           else setStatus({ kind: "onboarding", error: importError(job, finished.last_error), username: job.source === "discogs" ? retryUsername(job.discogs_username) : undefined });
           return;
         }
         try {
-          await afterImport(client);
+          // A sync: what's on screen now tells which records it brought.
+          await afterImport(client, background ? { before: new Set((latestData.current?.records ?? []).map((r) => r.id)) } : undefined);
         } catch (err) {
           if (!alive.current) return;
           // The import finished on the server; only loading the result here failed.
-          if (background) setNotice(syncFailedNotice(username, errorMsg(err, msg("notices.loadFailed"))));
+          if (background) setNotice({ background: syncFailedNotice(username, errorMsg(err, msg("notices.loadFailed"))) });
           else setStatus({ kind: "error", message: errorMsg(err, msg("notices.loadFailed")) });
           return;
         }
@@ -701,7 +692,7 @@ export function useShelfApp(startParam: string | null) {
       } catch (err) {
         // It didn't even start: nothing changed.
         if (!alive.current) return;
-        if (background) setNotice(syncFailedNotice(username, errorMsg(err, msg("notices.discogsDown"))));
+        if (background) setNotice({ background: syncFailedNotice(username, errorMsg(err, msg("notices.discogsDown"))) });
         else if (replacing) failReplacement(username, errorMsg(err, msg("notices.importFailed")));
         else
           setStatus({
@@ -728,6 +719,22 @@ export function useShelfApp(startParam: string | null) {
     window.addEventListener("online", resumeImport);
     return () => window.removeEventListener("online", resumeImport);
   }, [resumeImport]);
+
+  // ------------------------------------------------------------ the demo open in two tabs
+  // A change saved in another tab (a record taken out, added, a new map) shows
+  // here too, so the next change made here doesn't overwrite it.
+  useEffect(() => {
+    if (mode !== "local") return;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== LOCAL_KEY || !event.newValue) return;
+      const snapshot = loadLocal();
+      if (!snapshot) return;
+      // Only a demo already on screen follows along (onboarding stays as it is).
+      setData((current) => (current ? fromSnapshot(snapshot, tRef.current("builder.cubeShelf")) : current));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [mode]);
 
   // ------------------------------------------------------------ freshness in an open tab
   // The six-hour rule holds while the tab stays open: when it comes back into
@@ -791,14 +798,7 @@ export function useShelfApp(startParam: string | null) {
         const loaded = loadLocalWithMigration(demoNames().singles);
         const snapshot = loaded?.snapshot ?? null;
         if (snapshot) {
-          setData({
-            records: withoutOtherFormats(snapshot.records),
-            config: withoutBrandNames(snapshot.config, tRef.current("builder.cubeShelf")),
-            placement: new Map(snapshot.placement),
-            collection: null,
-            fetchedAt: snapshot.fetchedAt,
-            locations: snapshot.locations ?? [],
-          });
+          setData(fromSnapshot(snapshot, tRef.current("builder.cubeShelf")));
           setStatus({ kind: "ready" });
           if (isStale(snapshot.fetchedAt)) await refreshLocalDemo(snapshot);
         } else if (startRequest === "demo") {
@@ -885,7 +885,7 @@ export function useShelfApp(startParam: string | null) {
         setStatus({ kind: "ready" });
         if (state.config && misplacedRecords(next.records, state.config, next.placement).length > 0) {
           const fixed = await removeMisplaced(client, next);
-          if (alive.current) setData(fixed);
+          if (alive.current) setData(fixed.data);
         }
         if (!state.config && state.collection.source === "demo") {
           // A demo import that finished without its shelves (e.g. the tab closed at the end): build them now.
@@ -1290,7 +1290,7 @@ export function useShelfApp(startParam: string | null) {
     notice,
     busy,
     pendingImport: typeof window === "undefined" ? null : (retryUsername(peekPendingImport()?.username) ?? null),
-    dismissNotice: () => setNotice(null),
+    dismissNotice: () => setNotice({ dismiss: true }),
     startDemo,
     importDiscogs,
     startFromZero: () => importDiscogs(ZERO_START.username),

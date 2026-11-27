@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_SETTINGS, computeInitial, newFurniture, type ShelfConfig, type StoredRecord } from "./model";
+import { newSince, placeNewRecords } from "./place-new";
+
+const lp = (id: string, artist: string) => ({ id, media: "vinyl", format_group: "lp", artist, title: "T", genre: "Rock" }) as unknown as StoredRecord;
+
+/** One LP shelf of two compartments, `capacity` records each, no free space. */
+function shelf(capacity: number): ShelfConfig {
+  const f = newFurniture("kallax_4x4", 0, "lp");
+  return {
+    furniture: [
+      {
+        ...f,
+        rows: 1,
+        cols: 2,
+        defaultCapacity: capacity,
+        compartments: [0, 1].map((col) => ({ row: 0, col, status: "available" as const, capacity: null })),
+      },
+    ],
+    settings: { ...DEFAULT_SETTINGS, slackPct: 0 },
+  };
+}
+
+const placedSix = ["Abba", "Beck", "Cream", "Doors", "Eagles", "Free"].map((artist, i) => lp(`r${i}`, artist));
+
+describe("placing what a sync brought", () => {
+  it("doesn't announce again a record that was already off the shelf for lack of room", () => {
+    const config = shelf(3);
+    const { byPosition } = computeInitial(placedSix, config);
+    // "Gene" has been off the shelf since it was added (no room); "Hendrix" is new from Discogs.
+    const records = [...placedSix, lp("left", "Gene"), lp("new", "Hendrix")];
+    expect(placeNewRecords(records, config, byPosition, new Set(["new"]))).toMatchObject({ placed: 0, skipped: 1 });
+    // Without knowing what's new, the old leftover counted as a new record too.
+    expect(placeNewRecords(records, config, byPosition)).toMatchObject({ placed: 0, skipped: 2 });
+  });
+
+  it("places only the new records when there's room, leaving the rest as they were", () => {
+    const config = shelf(4);
+    const { byPosition } = computeInitial(placedSix, config);
+    const records = [...placedSix, lp("left", "Gene"), lp("new", "Hendrix")];
+    const result = placeNewRecords(records, config, byPosition, new Set(["new"]));
+    expect(result).toMatchObject({ placed: 1, skipped: 0 });
+    expect(result.placement.has("new")).toBe(true);
+    expect(result.placement.has("left")).toBe(false);
+  });
+
+  it("tells the new records apart from the ones already there", () => {
+    const records = [...placedSix, lp("new", "Hendrix")];
+    expect([...newSince(records, new Set(placedSix.map((r) => r.id)))]).toEqual(["new"]);
+  });
+});
