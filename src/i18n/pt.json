@@ -697,6 +697,7 @@
   "temp": {
     "takenOut": "Você tirou o disco: {location}. O lugar dele na estante fica reservado.",
     "putBack": "De volta à estante. O lugar dele está destacado no mapa.",
+    "backHere": "De volta à estante: {place}.",
     "failed": "Não foi possível salvar. Tente de novo.",
     "outBanner": "Fora da estante: {location}.",
     "outHint": "O lugar dele fica reservado. Quando ele voltar, coloque em {place}, entre os discos de cada lado.",
@@ -716,6 +717,7 @@
       "one": "{count} disco retirado",
       "other": "{count} discos retirados"
     },
+    "allBack": "Todos os discos voltaram para a estante",
     "show": "Ver",
     "searchOut": "{location}. O lugar dele: {place}",
     "elsewhere": "Outro lugar"

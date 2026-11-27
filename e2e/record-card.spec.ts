@@ -45,9 +45,17 @@ function stored(artist: string, title: string, i: number) {
   };
 }
 
+/** A title long enough to need four lines under a neighbor's cover on a phone. */
+const LONG_TITLE = "Fito Páez 4: Standing On The Shoulder Of Giants, The Deluxe Edition";
+
 /** Saves the collection and Bench, 8 records in each compartment (sort order: artist, then title), then opens the map. */
 async function seed(page: Page, { locale = "en" }: { locale?: string } = {}) {
-  const list = ARTISTS.flatMap(([artist, count]) => Array.from({ length: count }, (_, n) => [artist, `${artist} ${n + 1}`] as const));
+  const list = ARTISTS.flatMap(([artist, count]) =>
+    Array.from({ length: count }, (_, n): [string, string] => {
+      const title = `${artist} ${n + 1}`;
+      return [artist, title === "Fito Páez 4" ? LONG_TITLE : title];
+    }),
+  );
   const records = list.map(([artist, title], i) => stored(artist, title, i));
   const snapshot = {
     version: 2,
@@ -136,4 +144,68 @@ test("a suggested place reads in the user's language, and the card says where th
   await expect(page.getByText("2 records taken out")).toBeVisible();
   await expect(page.getByRole("region", { name: "Gig bag" })).toHaveCount(1);
   await expect(page.getByRole("region", { name: "Gig bag" }).getByRole("listitem")).toHaveCount(2);
+});
+
+test("the actions come before the tracklist, and taking out and putting back answer where they were pressed", async ({ page }) => {
+  await seed(page);
+  await tracklists(page, 18);
+  await open(page);
+  await pick(page, "Search for an artist or a title in your collection", "fito páez 2");
+  const card = recordCard(page);
+  await expect(card.getByText("Song 18")).toBeVisible();
+  // Above the tracklist: the Discogs link and the actions, right after the records on each side.
+  const takeOut = card.getByRole("button", { name: "Take it out…" });
+  const tracklist = card.getByRole("heading", { name: "Tracklist" });
+  expect((await takeOut.boundingBox())!.y).toBeLessThan((await tracklist.boundingBox())!.y);
+  expect((await card.getByRole("link", { name: "Data provided by Discogs" }).boundingBox())!.y).toBeLessThan((await tracklist.boundingBox())!.y);
+
+  // Neighbor captions: at most two lines of title, and the positions line up across the five columns.
+  const long = card.getByText(LONG_TITLE);
+  const lineHeight = await long.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+  expect((await long.boundingBox())!.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
+  const thisOne = (await card.getByText("This one", { exact: true }).boundingBox())!.y;
+  expect(Math.abs((await card.getByText("Two to the right", { exact: true }).boundingBox())!.y - thisOne)).toBeLessThan(1);
+  expect(Math.abs((await card.getByText("Just to the left", { exact: true }).boundingBox())!.y - thisOne)).toBeLessThan(1);
+
+  // The places open right under the actions, with focus on the first one.
+  await press(takeOut);
+  await expect(card.getByRole("button", { name: "Next to the turntable" })).toBeFocused();
+  await expect(card.getByRole("button", { name: "Next to the turntable" })).toBeInViewport();
+  // After a choice, the card says so where the choice was made.
+  await press(card.getByRole("button", { name: "Gig bag" }));
+  const out = card.locator("[data-out-banner]");
+  await expect(out).toHaveText("Out of the shelf: Gig bag.Its spot stays reserved. When it comes back, put it in Bench, column 2, between the records on each side.");
+  await expect(out).toBeFocused();
+  await expect(out).toBeInViewport();
+  // Put back from the card: said in the card too (on phones the sheet stays open), not only in the notice at the top.
+  await press(card.getByRole("button", { name: "Put it back" }));
+  const back = card.getByText("Back on the shelf: Bench, column 2.");
+  await expect(back).toBeFocused();
+  await expect(back).toBeInViewport();
+  await expect(page.getByText("Back on the shelf. Its spot is highlighted on the map.")).toBeAttached();
+  await expect(card.getByRole("button", { name: "Take it out…" })).toBeVisible();
+});
+
+test("putting a record back from the list of records taken out answers in its row", async ({ page }) => {
+  await seed(page);
+  await tracklists(page);
+  await open(page);
+  for (const query of ["abba", "zoe"]) {
+    await pick(page, "Search for an artist or a title in your collection", query);
+    await press(recordCard(page).getByRole("button", { name: "Take it out…" }));
+    await press(recordCard(page).getByRole("button", { name: query === "abba" ? "Gig bag" : "On display" }));
+    await expect(recordCard(page).getByText(/^Out of the shelf: /)).toBeVisible();
+    await closeSheet(page);
+  }
+  const panel = page.locator("details");
+  await expect(panel.getByText("2 records taken out")).toBeVisible();
+  await press(panel.getByRole("region", { name: "Gig bag" }).getByRole("button", { name: "Put it back" }));
+  // The row stays, saying where the record goes, and the page doesn't jump away from it.
+  const row = panel.getByText("Back on the shelf: Bench, column 1.");
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport();
+  await expect(page.getByText("1 record taken out")).toBeVisible();
+  await press(panel.getByRole("region", { name: "On display" }).getByRole("button", { name: "Put it back" }));
+  await expect(page.getByText("Every record is back on the shelf")).toBeVisible();
+  await expect(panel.getByText("Back on the shelf: Bench, column 2.")).toBeFocused();
 });

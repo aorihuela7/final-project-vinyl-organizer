@@ -74,9 +74,10 @@ export function ShelfApp() {
     setFlashSlot(slotId);
     setTimeout(() => setFlashSlot((s) => (s === slotId ? null : s)), 1600);
   }, []);
-  const showFound = useCallback((id: string | null) => {
+  /** Marks the record on the map and, unless `scroll` is false, brings its compartment into view. */
+  const showFound = useCallback((id: string | null, scroll = true) => {
     setFound(id);
-    if (!id) return;
+    if (!id || !scroll) return;
     // Two frames later, once the outline is on the new compartment.
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -572,7 +573,17 @@ export function ShelfApp() {
                 records={data.records}
                 locations={data.locations ?? []}
                 busy={app.busy}
-                onPutBack={(id) => void app.putBack(id).then((ok) => ok && showFound(id))}
+                placeOf={(id) => {
+                  const loc = findLocation(views, id);
+                  return loc ? slotTitle(loc.slot, config.furniture.find((f) => f.key === loc.slot.shelfKey), t) : null;
+                }}
+                // Its row says it's back, where it was pressed: the map marks its spot without scrolling away from it.
+                onPutBack={(id) =>
+                  app.putBack(id).then((ok) => {
+                    if (ok) showFound(id, false);
+                    return ok;
+                  })
+                }
                 onShow={(id) => {
                   setOpenRecord(id);
                   showFound(id);
@@ -629,8 +640,14 @@ export function ShelfApp() {
                         onShowOnMap={() => showFound(recordInSheet.id)}
                         locations={data.locations ?? []}
                         busy={app.busy}
-                        onTakeOut={(name) => void app.takeOut(recordInSheet.id, name)}
-                        onPutBack={() => void app.putBack(recordInSheet.id).then((ok) => ok && showFound(recordInSheet.id))}
+                        onTakeOut={(name) => app.takeOut(recordInSheet.id, name).then(Boolean)}
+                        // The card says it's back, where it was pressed: the map marks its spot without scrolling the card away.
+                        onPutBack={() =>
+                          app.putBack(recordInSheet.id).then((ok) => {
+                            if (ok) showFound(recordInSheet.id, false);
+                            return ok;
+                          })
+                        }
                         onRemove={() => void removeOpen(recordInSheet.id)}
                         fromScratch={fromScratch}
                       />
@@ -685,15 +702,14 @@ export function ShelfApp() {
             }}
             locations={data.locations ?? []}
             busy={app.busy}
-            onTakeOut={(name) => void app.takeOut(recordInSheet.id, name)}
+            onTakeOut={(name) => app.takeOut(recordInSheet.id, name).then(Boolean)}
             onRemove={() => void removeOpen(recordInSheet.id)}
             fromScratch={fromScratch}
+            // The sheet stays open, saying it's back where it was pressed; the map behind it marks its spot.
             onPutBack={() =>
-              void app.putBack(recordInSheet.id).then((ok) => {
-                if (!ok) return;
-                setOpenRecord(null);
-                setTab("map");
-                showFound(recordInSheet.id);
+              app.putBack(recordInSheet.id).then((ok) => {
+                if (ok) showFound(recordInSheet.id, false);
+                return ok;
               })
             }
           />

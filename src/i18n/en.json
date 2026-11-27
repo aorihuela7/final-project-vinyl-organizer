@@ -697,6 +697,7 @@
   "temp": {
     "takenOut": "Taken out: {location}. Its spot on the shelf stays reserved.",
     "putBack": "Back on the shelf. Its spot is highlighted on the map.",
+    "backHere": "Back on the shelf: {place}.",
     "failed": "Couldn't save that. Try again.",
     "outBanner": "Out of the shelf: {location}.",
     "outHint": "Its spot stays reserved. When it comes back, put it in {place}, between the records on each side.",
@@ -716,6 +717,7 @@
       "one": "{count} record taken out",
       "other": "{count} records taken out"
     },
+    "allBack": "Every record is back on the shelf",
     "show": "Show",
     "searchOut": "{location}. Its spot: {place}",
     "elsewhere": "Somewhere else"

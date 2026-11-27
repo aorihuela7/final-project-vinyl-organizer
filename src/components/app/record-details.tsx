@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { artistIdentity, displayArtist, locate, type Location } from "@/lib/layout";
 import { percent } from "@/lib/design";
 import { formatLine, offMapText, slotTitle } from "@/lib/shelf/describe";
@@ -35,11 +35,11 @@ type CardProps = {
   /** In a sheet: a close button in the walnut band, which is also the sheet's handle area. */
   onClose?: () => void;
   headingId?: string;
-  /** Temporary locations: where the record is if it's out, and the places to take it to. */
+  /** Temporary locations: where the record is if it's out, and the places to take it to. Both resolve to whether it worked. */
   locations?: TempLocation[];
   busy?: boolean;
-  onTakeOut?: (name: string) => void;
-  onPutBack?: () => void;
+  onTakeOut?: (name: string) => Promise<boolean>;
+  onPutBack?: () => Promise<boolean>;
   /** Records added by hand can be removed (not in the guest view). */
   onRemove?: () => void;
   /** A collection started from scratch: no Discogs collection to mention. */
@@ -48,8 +48,11 @@ type CardProps = {
 
 /**
  * The record card: where it is (the walnut band), the record, its compartment
- * with it highlighted, the two records on each side, its tracklist, and the
- * Discogs link.
+ * with it highlighted, the two records on each side, the Discogs link with
+ * the actions, and its tracklist. The actions come before the tracklist, so
+ * they're in view without scrolling past it, and what they lead to (choosing
+ * a place, the record being out, back on the shelf, removing it) opens right
+ * under them, where the user is looking.
  */
 export function RecordCard({
   record,
@@ -72,8 +75,42 @@ export function RecordCard({
   const { t, locale } = tr;
   const [choosing, setChoosing] = useState(false);
   const [removing, setRemoving] = useState(false);
+  // Put back from this card: said here, where it happened, as well as in the notice at the top of the page.
+  const [back, setBack] = useState(false);
   const outside = record.temp_location_id ? (locations.find((l) => l.id === record.temp_location_id) ?? null) : null;
   const furniture = location ? config.furniture.find((f) => f.key === location.slot.shelfKey) : undefined;
+  const place = location ? slotTitle(location.slot, furniture, t) : null;
+
+  // After an action, focus follows what it opened under the actions (never when the card just opens).
+  const status = useRef<HTMLDivElement>(null);
+  const focusNext = useRef<"chooser" | "out" | "back" | "remove" | null>(null);
+  useEffect(() => {
+    const next = focusNext.current;
+    const area = status.current;
+    if (!next || !area) return;
+    const target =
+      next === "chooser"
+        ? area.querySelector<HTMLElement>("[data-take-out] button")
+        : next === "remove"
+          ? area.querySelector<HTMLElement>("[data-remove-cancel]")
+          : area.querySelector<HTMLElement>(next === "out" ? "[data-out-banner]" : "[data-back-here]");
+    if (!target) return;
+    focusNext.current = null;
+    target.focus({ preventScroll: true });
+    // The whole block in view (the chooser's options and its field, not only its first button).
+    (target.closest<HTMLElement>("[data-status-block]") ?? target).scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+  const takeOut = async (name: string) => {
+    if (!onTakeOut || !(await onTakeOut(name))) return;
+    setChoosing(false);
+    setBack(false);
+    focusNext.current = "out";
+  };
+  const putBack = async () => {
+    if (!onPutBack || !(await onPutBack())) return;
+    setBack(true);
+    focusNext.current = "back";
+  };
   const group = groupOf(record);
   // Off the map: the same reasons as the map's banners (no shelf for its format, outside the sections, no room).
   const reason = location ? null : offMapReasons(views)(record);
@@ -102,7 +139,7 @@ export function RecordCard({
             data-card-heading
             className="font-display text-xl leading-tight focus-visible:underline focus-visible:decoration-mustard focus-visible:decoration-2 focus-visible:underline-offset-4 focus-visible:shadow-none! focus-visible:outline-none!"
           >
-            {location ? slotTitle(location.slot, furniture, t) : t("record.offMap")}
+            {place ?? t("record.offMap")}
           </h2>
           <p className="text-sm opacity-85">
             {location
@@ -116,8 +153,6 @@ export function RecordCard({
           </button>
         )}
       </header>
-
-      {outside && <OutBanner location={outside} place={location ? slotTitle(location.slot, furniture, t) : null} busy={busy} onPutBack={onPutBack} />}
 
       <div className="mx-[18px] grid grid-cols-[104px_1fr] items-center gap-3.5">
         <Cover src={record.cover_url ?? record.thumb_url} artist={record.artist} title={record.title} size="detail" />
@@ -157,41 +192,19 @@ export function RecordCard({
         </>
       )}
 
-      {record.discogs_release_id ? <Tracklist releaseId={record.discogs_release_id} /> : null}
-
-      {choosing && onTakeOut && (
-        <div className="mx-[18px]">
-          <TakeOutChooser
-            locations={locations}
-            busy={busy}
-            onChoose={(name) => {
-              onTakeOut(name);
-              setChoosing(false);
-            }}
-            onCancel={() => setChoosing(false)}
-          />
-        </div>
-      )}
-
-      {removing && onRemove && (
-        <Banner tone="warning" role="alert" className="mx-[18px]">
-          <p>{t(fromScratch ? "record.removeConfirmScratch" : "record.removeConfirm", { title: record.title })}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={onRemove} className={btnPrimarySm}>
-              {t("record.removeYes")}
-            </button>
-            <button type="button" onClick={() => setRemoving(false)} className={btnSecondarySm}>
-              {t("common.cancel")}
-            </button>
-          </div>
-        </Banner>
-      )}
-
       <div className="mx-[18px] flex flex-wrap items-center justify-between gap-2.5 text-[13px]">
         <DiscogsAttribution href={releaseUrl(record.discogs_release_id)} className="text-[13px] text-ink" />
         <span className="flex flex-wrap gap-2">
           {location && !outside && onTakeOut && !choosing && (
-            <button type="button" onClick={() => setChoosing(true)} className={btnSecondarySm}>
+            <button
+              type="button"
+              onClick={() => {
+                setChoosing(true);
+                setRemoving(false);
+                focusNext.current = "chooser";
+              }}
+              className={btnSecondarySm}
+            >
               {t("temp.takeOut")}
             </button>
           )}
@@ -201,12 +214,59 @@ export function RecordCard({
             </button>
           )}
           {record.origin === "added" && onRemove && !removing && (
-            <button type="button" onClick={() => setRemoving(true)} className={btnSecondarySm}>
+            <button
+              type="button"
+              onClick={() => {
+                setRemoving(true);
+                setChoosing(false);
+                focusNext.current = "remove";
+              }}
+              className={btnSecondarySm}
+            >
               {t("record.remove")}
             </button>
           )}
         </span>
       </div>
+
+      {/* What the actions lead to, right under them. */}
+      <div ref={status} className="grid gap-3.5 empty:hidden">
+        {choosing && onTakeOut ? (
+          <div className="mx-[18px]" data-take-out data-status-block>
+            <TakeOutChooser locations={locations} busy={busy} onChoose={(name) => void takeOut(name)} onCancel={() => setChoosing(false)} />
+          </div>
+        ) : outside ? (
+          <div data-status-block>
+            <OutBanner location={outside} place={place} busy={busy} onPutBack={onPutBack ? () => void putBack() : undefined} />
+          </div>
+        ) : back && place ? (
+          <div data-status-block>
+            <Banner className="mx-[18px]">
+              <p tabIndex={-1} data-back-here className="rounded-[3px] font-semibold">
+                {t("temp.backHere", { place })}
+              </p>
+            </Banner>
+          </div>
+        ) : null}
+
+        {removing && onRemove && (
+          <div data-status-block>
+            <Banner tone="warning" role="alert" className="mx-[18px]">
+              <p>{t(fromScratch ? "record.removeConfirmScratch" : "record.removeConfirm", { title: record.title })}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" disabled={busy} onClick={onRemove} className={btnPrimarySm}>
+                  {t("record.removeYes")}
+                </button>
+                <button type="button" onClick={() => setRemoving(false)} data-remove-cancel className={btnSecondarySm}>
+                  {t("common.cancel")}
+                </button>
+              </div>
+            </Banner>
+          </div>
+        )}
+      </div>
+
+      {record.discogs_release_id ? <Tracklist releaseId={record.discogs_release_id} /> : null}
     </article>
   );
 }
@@ -238,33 +298,35 @@ function Neighbors({
     right[1] ? { id: right[1].record.id, slotId: right[1].slot.id, caption: t("record.twoRight") } : null,
   ];
 
+  // Each column is four rows shared by all five (a subgrid): the cover, at most two lines of title, the artist
+  // when it's someone else, and where it is. So titles, artists, and positions line up across the columns.
+  const rows = "row-span-4 grid grid-rows-subgrid";
   return (
     <div className="mx-[18px]">
       <h3 className="sr-only">{t("record.neighbors")}</h3>
-      <ol className="grid grid-cols-5 items-start gap-2">
+      <ol className="grid grid-cols-5 grid-rows-[repeat(4,auto)] gap-x-2 text-[11px] leading-tight">
         {columns.map((c, i) => {
-          if (!c) return <li key={i} aria-hidden />;
-          const r = c.id === record.id ? record : byId.get(c.id);
-          if (!r) return <li key={i} aria-hidden />;
+          const r = !c ? undefined : c.id === record.id ? record : byId.get(c.id);
+          if (!c || !r) return <li key={i} aria-hidden className={rows} />;
           const other = c.slotId !== location.slot.id;
           const slot = other ? [...location.before, ...location.after].find((nb) => nb.record.id === c.id)?.slot : undefined;
           const elsewhere = slot ? slotTitle(slot, config.furniture.find((f) => f.key === slot.shelfKey), t) : null;
           const body = (
             <>
               <Cover src={r.thumb_url ?? r.cover_url} artist={r.artist} title={r.title} size="fill" className={c.me ? "outline-3 outline-mustard" : ""} />
-              <span className="mt-1 block text-[11px] leading-tight">
-                <span className="line-clamp-2 block">{r.title}</span>
-                {/* The shelf is scanned by artist: a neighbor by someone else says who (titles like "Greatest Hits" don't). */}
-                {!c.me && artistIdentity(r.artist) !== artistIdentity(record.artist) && <span className="block truncate">{displayArtist(r.artist)}</span>}
+              <span className="mt-1 line-clamp-2">{r.title}</span>
+              {/* The shelf is scanned by artist: a neighbor by someone else says who (titles like "Greatest Hits" don't). */}
+              <span className="truncate">{!c.me && artistIdentity(r.artist) !== artistIdentity(record.artist) ? displayArtist(r.artist) : null}</span>
+              <span>
                 <span className="block">{c.caption}</span>
                 {elsewhere && <span className="block">{t("record.inPlace", { place: elsewhere })}</span>}
               </span>
             </>
           );
           return (
-            <li key={i} className={c.me ? "font-semibold text-ink" : "text-muted"} aria-current={c.me ? "true" : undefined}>
+            <li key={i} className={`${rows} ${c.me ? "font-semibold text-ink" : "text-muted"}`} aria-current={c.me ? "true" : undefined}>
               {onPick && !c.me ? (
-                <button type="button" onClick={() => onPick(c.id)} className="block w-full text-left">
+                <button type="button" onClick={() => onPick(c.id)} className={`${rows} w-full text-left`}>
                   {body}
                 </button>
               ) : (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { displayArtist } from "@/lib/layout";
 import { PLACE_SUGGESTIONS, localizePlaceName, placeSuggestionOf } from "@/lib/shelf/localize";
 import type { StoredRecord, TempLocation } from "@/lib/shelf/model";
@@ -78,7 +78,8 @@ export function OutBanner({ location, place, busy, onPutBack }: { location: Temp
   const { t, locale } = useI18n();
   return (
     <Banner className="mx-[18px] flex flex-wrap items-center justify-between gap-2">
-      <span className="min-w-[12rem] flex-1">
+      {/* Gets focus right after "Take it out", so the message is read and seen where the choice was made. */}
+      <span tabIndex={-1} data-out-banner className="min-w-[12rem] flex-1 rounded-[3px]">
         <strong className="block">{t("temp.outBanner", { location: localizePlaceName(location.name, locale) })}</strong>
         {/* Named, not "the compartment above": at the shelf, with the record in hand, "above" reads as one row up. */}
         {place && <span className="text-muted">{t("temp.outHint", { place })}</span>}
@@ -92,48 +93,88 @@ export function OutBanner({ location, place, busy, onPutBack }: { location: Temp
   );
 }
 
-/** Every record that's out, by place, with "Put it back". */
+/**
+ * Every record that's out, by place, with "Put it back". A record put back
+ * from here keeps its row, now saying where it goes, until the map is left:
+ * the notice at the top of the page says it too, but out of view.
+ */
 export function OutOfShelfPanel({
   records,
   locations,
   busy,
+  placeOf,
   onPutBack,
   onShow,
 }: {
   records: StoredRecord[];
   locations: TempLocation[];
   busy: boolean;
-  onPutBack: (id: string) => void;
+  /** Where a record goes back (its compartment), or null when it's off the map. */
+  placeOf: (id: string) => string | null;
+  /** Resolves to whether it worked. */
+  onPutBack: (id: string) => Promise<boolean>;
   onShow: (id: string) => void;
 }) {
   const { t, locale } = useI18n();
+  // Put back from here: each record with the place it was in, so its row stays in that group.
+  const [returned, setReturned] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const list = useRef<HTMLDivElement>(null);
+  // Focus goes to the row's "Back on the shelf" once it's drawn (the button pressed is gone).
+  const focusBack = useRef<string | null>(null);
+  useEffect(() => {
+    const id = focusBack.current;
+    const note = id ? list.current?.querySelector<HTMLElement>(`[data-back-note="${CSS.escape(id)}"]`) : null;
+    if (!note) return;
+    focusBack.current = null;
+    note.focus({ preventScroll: true });
+  });
+
   const out = records.filter((r) => r.temp_location_id);
-  if (out.length === 0) return null;
+  const backFrom = (r: StoredRecord) => (r.temp_location_id ? null : (returned.get(r.id) ?? null));
+  const shown = records.filter((r) => r.temp_location_id || backFrom(r));
+  if (shown.length === 0) return null;
   const byPlace = locations
-    .map((l) => ({ location: l, name: localizePlaceName(l.name, locale), items: out.filter((r) => r.temp_location_id === l.id) }))
+    .map((l) => ({ location: l, name: localizePlaceName(l.name, locale), items: shown.filter((r) => (r.temp_location_id ?? backFrom(r)) === l.id) }))
     .filter((g) => g.items.length > 0);
+  const putBack = async (r: StoredRecord) => {
+    const from = r.temp_location_id;
+    if (!from || !(await onPutBack(r.id))) return;
+    // Off the map there's no place to name: the row just goes.
+    if (!placeOf(r.id)) return;
+    setReturned((m) => new Map(m).set(r.id, from));
+    focusBack.current = r.id;
+  };
   return (
     <details className={`${card} p-3`} open={out.length <= 3}>
-      <summary className="cursor-pointer font-display text-lg text-ink">{t("temp.panelTitle", { count: out.length })}</summary>
-      <div className="mt-2 grid gap-3">
+      <summary className="cursor-pointer font-display text-lg text-ink">{out.length > 0 ? t("temp.panelTitle", { count: out.length }) : t("temp.allBack")}</summary>
+      <div ref={list} className="mt-2 grid gap-3">
         {byPlace.map(({ location, name, items }) => (
           <section key={location.id} aria-label={name}>
             <h3 className="mb-1 border-b-2 border-brass pb-0.5 text-[13px] font-semibold text-muted">{name}</h3>
             <ul className="grid gap-1">
-              {items.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="min-w-0 flex-1 truncate">
-                    <span className="font-semibold text-ink">{displayArtist(r.artist)}</span>
-                    <span className="text-muted">, {r.title}</span>
-                  </span>
-                  <button type="button" onClick={() => onShow(r.id)} className={btnText}>
-                    {t("temp.show")}
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => onPutBack(r.id)} className={btnSecondarySm}>
-                    {t("temp.putBackButton")}
-                  </button>
-                </li>
-              ))}
+              {items.map((r) => {
+                const place = backFrom(r) ? placeOf(r.id) : null;
+                return (
+                  <li key={r.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+                    <span className="min-w-0 flex-1 truncate">
+                      <span className="font-semibold text-ink">{displayArtist(r.artist)}</span>
+                      <span className="text-muted">, {r.title}</span>
+                    </span>
+                    <button type="button" onClick={() => onShow(r.id)} className={btnText}>
+                      {t("temp.show")}
+                    </button>
+                    {place ? (
+                      <p tabIndex={-1} data-back-note={r.id} className="basis-full rounded-[3px] font-semibold text-ink">
+                        {t("temp.backHere", { place })}
+                      </p>
+                    ) : (
+                      <button type="button" disabled={busy} onClick={() => void putBack(r)} className={btnSecondarySm}>
+                        {t("temp.putBackButton")}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))}

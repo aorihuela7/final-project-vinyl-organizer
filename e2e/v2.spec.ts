@@ -178,7 +178,9 @@ test("a record taken out to a temporary location shows where it is, and goes bac
   await page.reload();
   await expect(page.getByText("1 record taken out")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Put it back" }).first().click();
-  await expect(page.getByText(/Back on the shelf/)).toBeVisible();
+  // Said at the top of the page and in the record's row, where it was pressed.
+  await expect(page.getByText("Back on the shelf. Its spot is highlighted on the map.")).toBeVisible();
+  await expect(page.getByText(/^Back on the shelf: /)).toBeVisible();
   await expect(page.getByText("1 record taken out")).toHaveCount(0);
 });
 
