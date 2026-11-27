@@ -147,7 +147,7 @@ test("search lists every match in shelf order, says when it shows only some, and
   await expect(list.getByRole("option")).toHaveCount(50);
 });
 
-test("a pick made with the keyboard takes focus to the record card, and Escape goes back to the search", async ({ page }, testInfo) => {
+test("a pick made with the keyboard takes focus to the record card; Escape goes back to the search, and closing on a phone to the compartment", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await seed(page);
   const search = searchField(page);
@@ -162,11 +162,14 @@ test("a pick made with the keyboard takes focus to the record card, and Escape g
     await expect(page.getByRole("status").filter({ hasText: "Disco 07: Bench, row 1, column 2, record 5 of 7" })).toHaveCount(1);
     await expect(page.locator("aside[aria-live]")).toHaveCount(0);
     await page.keyboard.press("Escape");
+    await expect(search).toBeFocused();
   } else {
-    // On a phone the card is a sheet: closing it gives focus back to the search.
+    // On a phone the card is a sheet: closing it leaves focus on the record's compartment, outlined and in view,
+    // rather than on the search, where it would open the keyboard over the shelf.
     await page.getByRole("dialog").getByRole("button", { name: "Close" }).first().click();
+    await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^row 1, column 2: .* Open the compartment$/);
+    await expect(page.locator('[data-map] [data-found="true"]')).toBeInViewport();
   }
-  await expect(search).toBeFocused();
 });
 
 test("the rail names every button, is one tab stop, and its marker previews with the arrow keys", async ({ page }, testInfo) => {
