@@ -481,7 +481,8 @@ export function SetupView({
       )}
 
       {preview && (
-        <Sheet title={preview.hasMap ? t("builder.recomputeTitle") : t("builder.generateTitle")} onClose={closePreview}>
+        // While it saves, it stays open (Escape, the backdrop, Close, and Back wait): the answer, saved or not, is said here.
+        <Sheet title={preview.hasMap ? t("builder.recomputeTitle") : t("builder.generateTitle")} onClose={closePreview} locked={app.busy}>
           <div className="flex flex-col gap-3 text-sm text-ink">
             {preview.hasMap ? (
               <p>{preview.changed === 0 ? t("builder.willChangeNone") : t("builder.willChange", { count: preview.changed })}</p>
@@ -523,7 +524,7 @@ export function SetupView({
               >
                 {app.busy ? t("common.saving") : preview.hasMap ? t("builder.recompute") : t("builder.generateShort")}
               </button>
-              <button type="button" onClick={closePreview} className={btnSecondary}>
+              <button type="button" disabled={app.busy} onClick={closePreview} className={btnSecondary}>
                 {t("common.back")}
               </button>
             </div>

@@ -9,6 +9,8 @@ import { useI18n } from "@/i18n/client";
  * `bare` drops the header so the content brings its own (the record card's walnut band).
  * `labelledBy` names the dialog: one id, or several (a bare sheet named by its
  * content's title and its place); without it the header's title names it.
+ * `locked` keeps it open while something in it finishes (a save): Escape and
+ * the backdrop do nothing, and Close is disabled.
  */
 export function Sheet({
   title,
@@ -17,6 +19,7 @@ export function Sheet({
   labelledBy,
   wide = false,
   bare = false,
+  locked = false,
   focusAfter,
 }: {
   title: ReactNode;
@@ -26,6 +29,7 @@ export function Sheet({
   /** Wider on larger screens (the compartment view). */
   wide?: boolean;
   bare?: boolean;
+  locked?: boolean;
   /** Where focus goes once it closes, instead of back to what had focus when it opened (null: there, as usual). */
   focusAfter?: () => HTMLElement | null;
 }) {
@@ -37,7 +41,9 @@ export function Sheet({
   // The last element focused inside, for when React runs the effect below twice in development.
   const lastInside = useRef<HTMLElement | null>(null);
   // The parent re-renders often (a sync redraws the app on every page): the latest onClose is used, and the effect below runs once.
-  const close = useEffectEvent(() => onClose());
+  const close = useEffectEvent(() => {
+    if (!locked) onClose();
+  });
   // Read when it closes: the latest one.
   const after = useRef(focusAfter);
   useLayoutEffect(() => {
@@ -88,7 +94,7 @@ export function Sheet({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
-      <button type="button" aria-label={t("common.close")} className="absolute inset-0 bg-ink/45" onClick={onClose} tabIndex={-1} />
+      <button type="button" aria-label={t("common.close")} className="absolute inset-0 bg-ink/45" onClick={locked ? undefined : onClose} tabIndex={-1} />
       <div
         ref={panel}
         role="dialog"
@@ -104,7 +110,12 @@ export function Sheet({
               {title}
             </h2>
             {/* 44 px tall for a finger, reaching into the header's padding so the header keeps its height. */}
-            <button type="button" onClick={onClose} className="-my-2 -mr-1 min-h-11 shrink-0 rounded-pill px-3 py-1 text-sm font-semibold text-ink hover:bg-ink/5">
+            <button
+              type="button"
+              disabled={locked}
+              onClick={onClose}
+              className="-my-2 -mr-1 min-h-11 shrink-0 rounded-pill px-3 py-1 text-sm font-semibold text-ink hover:bg-ink/5 disabled:opacity-50"
+            >
               {t("common.close")}
             </button>
           </div>

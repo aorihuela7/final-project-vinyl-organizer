@@ -96,6 +96,11 @@ export function ShelfApp() {
   const [prepared, setPrepared] = useState<PreparedShelf | null>(null);
   // …and the record waiting for it, which opens again in "Add a new record" once the map is generated.
   const [pendingAdd, setPendingAdd] = useState<RecordInput | null>(null);
+  // Read when a save finishes: the record still waiting then (leaving Shelves & order drops it), not the one when Generate was pressed.
+  const pendingAddRef = useRef<RecordInput | null>(null);
+  useEffect(() => {
+    pendingAddRef.current = pendingAdd;
+  }, [pendingAdd]);
 
   const { userId } = useAuth();
 
@@ -564,7 +569,7 @@ export function ShelfApp() {
                   // Records added one by one were just spread over the shelves: the hint about it has done its job.
                   if (fromScratch && data.records.length > 0) markHintDone(spreadHint);
                   // The record that was waiting for room opens again, ready to add; otherwise focus goes to the map.
-                  if (pendingAdd) setAdding(true);
+                  if (pendingAddRef.current) setAdding(true);
                   else focusMapTab();
                 }}
                 onCancel={() => {
