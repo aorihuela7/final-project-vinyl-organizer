@@ -93,7 +93,7 @@ export function StartChoices({ title, notice, demo, onScratch, onImport, ready =
         <label htmlFor={fieldId} className="text-sm font-semibold text-ink">
           {t("importForm.label")}
         </label>
-        <div className="flex gap-2">
+        <div className="flex items-start gap-2">
           <UsernameField
             id={fieldId}
             value={username}

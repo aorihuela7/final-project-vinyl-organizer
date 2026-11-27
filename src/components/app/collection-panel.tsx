@@ -60,13 +60,14 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
           <label htmlFor="replace-username" className="block text-sm text-ink">
             {isDemo ? t("collection.importOwn") : t("collection.importOther")}
           </label>
-          <div className="mt-1 flex gap-2">
+          <div className="mt-1 flex items-start gap-2">
             <UsernameField
               id="replace-username"
               value={username}
               onChange={setUsername}
               placeholder={t("collection.placeholder")}
               invalid={!!error}
+              describedBy={error ? "replace-username-error" : undefined}
               className="flex-1"
             />
             <button type="submit" disabled={!!app.syncJob || app.busy} className={btnPrimary}>
@@ -75,7 +76,7 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
           </div>
           {app.syncJob && <p className="mt-1 text-xs text-muted">{t("collection.waitSync")}</p>}
           {error && (
-            <p role="alert" className="mt-1 text-sm font-semibold text-danger">
+            <p id="replace-username-error" role="alert" className="mt-1 text-sm font-semibold text-danger">
               {error}
             </p>
           )}
