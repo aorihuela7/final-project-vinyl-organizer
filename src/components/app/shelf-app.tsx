@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useSupabase } from "@/lib/supabase/browser";
 import { TourOffer, TourOverlay, TourWaiting, useTourState, useTourSteps } from "./tour";
@@ -10,6 +10,8 @@ import { SignUpButton } from "@clerk/nextjs";
 import { isZeroStart } from "@/lib/config";
 import { replaceConfirmText } from "@/lib/import/confirm";
 import { clearPendingImport } from "@/lib/local/pending";
+import { hintDone, markHintDone, subscribeHints } from "@/lib/local/hints";
+import { suggestSpreading } from "@/lib/shelf/spread-hint";
 import type { ShelfMedia, Slot } from "@/lib/layout";
 import { groupOf, offMapCounts, prepareShelves, sameShelfConfig, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
 import { slotTitle } from "@/lib/shelf/describe";
@@ -135,6 +137,9 @@ export function ShelfApp() {
 
   // ------------------------------------------------------------ guided tour
   const { userId } = useAuth();
+  // Started from scratch: once records pile into a compartment, a one-time hint says Generate map spreads them.
+  const spreadHint = `spread:${userId ?? "local"}`;
+  const spreadHintDone = useSyncExternalStore(subscribeHints, () => hintDone(spreadHint), () => true);
   const supabase = useSupabase();
   // The tour runs on any map, even an empty one (started from scratch): it waits for the map, not for records.
   const mapShown = !!app.data?.config;
@@ -306,9 +311,22 @@ export function ShelfApp() {
     return t("app.anotherCompartment");
   };
   const sheetLocation = shownOpen ? findLocation(views, shownOpen) : null;
+  const sortSettings = toSortSettings(config?.settings ?? { sortLevels: ["artist"], ignoreArticles: false, slackPct: 10 });
   // Started from scratch: no Discogs collection to mention.
   const fromScratch = data.collection?.source === "discogs" && isZeroStart(data.collection.discogs_username);
-  const sortSettings = toSortSettings(config?.settings ?? { sortLevels: ["artist"], ignoreArticles: false, slackPct: 10 });
+  const showSpreadHint = fromScratch && !!config && !spreadHintDone && suggestSpreading(data.records.length, views, sortSettings);
+  /** The hint's button: Shelves & order, at the button that lays the map out again with the free space. */
+  const goSpread = () => {
+    markHintDone(spreadHint);
+    setTab("setup");
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const button = document.querySelector<HTMLElement>("[data-generate-map]");
+        button?.scrollIntoView({ block: "center", behavior: "smooth" });
+        button?.focus({ preventScroll: true });
+      }),
+    );
+  };
 
   /**
    * Opens Shelves & order with room for a format: a shelf added ("add") or its
@@ -457,6 +475,8 @@ export function ShelfApp() {
                   setSetupDraft(null);
                   setPrepared(null);
                   setTab("map");
+                  // Records added one by one were just spread over the shelves: the hint about it has done its job.
+                  if (fromScratch && data.records.length > 0) markHintDone(spreadHint);
                   // The record that was waiting for room opens again, ready to add.
                   if (pendingAdd) setAdding(true);
                 }}
@@ -493,6 +513,19 @@ export function ShelfApp() {
                   <button type="button" onClick={() => setAdding(true)} className={btnPrimarySm}>
                     {t("search.addNew")}
                   </button>
+                </Banner>
+              )}
+              {showSpreadHint && (
+                <Banner className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                  <span>{t("app.spreadHint")}</span>
+                  <span className="flex items-center gap-1">
+                    <button type="button" onClick={goSpread} className={btnPrimarySm}>
+                      {t("app.spreadHintGo")}
+                    </button>
+                    <button type="button" onClick={() => markHintDone(spreadHint)} aria-label={t("common.dismiss")} className={btnText}>
+                      ✕
+                    </button>
+                  </span>
                 </Banner>
               )}
               {withoutShelf.map((o) => (

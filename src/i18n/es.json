@@ -108,6 +108,8 @@
     "toolsText": "Esto se guarda solo; no necesita “Generar el mapa”.",
     "buildTextEmpty": "Por ahora tu colección está vacía. Elige tus muebles y tu orden, y después agrega tus discos uno por uno: la app te dice dónde va cada uno.",
     "emptyShelf": "Tu repisa está vacía. Agrega tu primer disco y la app te dice dónde va.",
+    "spreadHint": "¿Estás agregando discos que ya tienes? Cuando termines, Generar el mapa en Repisas y orden los reparte en tus repisas con el espacio libre que elegiste.",
+    "spreadHintGo": "Ir a Repisas y orden",
     "undo": "Deshacer",
     "updatingPage": "Actualizando desde Discogs: página {page} de {pages}",
     "updatingRetrying": "Actualizando desde Discogs: se perdió la conexión, reintentando…",

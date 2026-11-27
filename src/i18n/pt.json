@@ -108,6 +108,8 @@
     "toolsText": "Isto se salva sozinho; não precisa de “Gerar o mapa”.",
     "buildTextEmpty": "Por enquanto sua coleção está vazia. Escolha seus móveis e sua ordem, e depois adicione seus discos um por um: o app diz onde vai cada um.",
     "emptyShelf": "Sua estante está vazia. Adicione seu primeiro disco e o app diz onde ele vai.",
+    "spreadHint": "Adicionando discos que você já tem? Quando terminar, Gerar o mapa em Estantes e ordem distribui os discos nas suas estantes com o espaço livre que você escolheu.",
+    "spreadHintGo": "Ir para Estantes e ordem",
     "undo": "Desfazer",
     "updatingPage": "Atualizando do Discogs: página {page} de {pages}",
     "updatingRetrying": "Atualizando do Discogs: a conexão caiu, tentando de novo…",

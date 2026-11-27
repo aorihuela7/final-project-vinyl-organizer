@@ -243,3 +243,79 @@ test("a full shelf grows from \"Add a new record\", and the record opens again o
   await page.reload();
   await expect(page.getByText("2 records, sorted by artist", { exact: false })).toBeVisible({ timeout: 60_000 });
 });
+
+test("records added one by one: once a compartment is full, the map suggests spreading them, once", async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const email = `e2e-spread-${testInfo.project.name}-${Date.now().toString(36)}+clerk_test@example.com`;
+  await ensureTestUser(email);
+  await page.goto("/");
+  await clerk.signIn({ page, emailAddress: email });
+  // Playwright answers for Discogs: this test is about the map, not the search.
+  const release = (id: number, artist: string, title: string) => ({
+    discogs_release_id: id,
+    discogs_instance_id: null,
+    artist,
+    title,
+    year: 1959,
+    label: "Blue Note",
+    genre: "Jazz",
+    styles: [],
+    format_name: "Vinyl",
+    format_qty: 1,
+    format_descriptions: ["LP", "Album"],
+    media: "vinyl",
+    size_inches: 12,
+    format_group: "lp",
+    cover_url: null,
+    thumb_url: null,
+    discogs_url: `https://www.discogs.com/release/${id}`,
+    date_added: null,
+  });
+  const releases = [release(920_001, "John Coltrane", "Blue Train"), release(920_002, "Miles Davis", "Kind Of Blue")];
+  await page.route("**/api/discogs/search**", (route) => route.fulfill({ json: { results: releases.map((r) => ({ ...r, country: "US", catno: null })) } }));
+  await page.route(/\/api\/discogs\/release\?id=/, (route) => {
+    const id = Number(new URL(route.request().url()).searchParams.get("id"));
+    return route.fulfill({ json: { record: releases.find((r) => r.discogs_release_id === id) } });
+  });
+  await page.route(/\/api\/discogs\/release\/\d+/, (route) => route.fulfill({ json: { tracklist: [] } }));
+
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Start from scratch" }).click();
+  await expect(page.getByRole("heading", { name: "Build your shelf" })).toBeVisible({ timeout: 60_000 });
+  await page.getByLabel("Records per compartment").fill("2");
+  await page.getByRole("button", { name: "Generate map" }).click();
+  const confirm = page.getByRole("dialog").getByRole("button", { name: "Generate" });
+  // Enter, not a click: on phones the dev server's badge sits over the sheet's first button.
+  if (await confirm.isVisible().catch(() => false)) await confirm.press("Enter");
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  const hint = page.getByText("Adding records you already have? When you're done, Generate map in Shelves & order spreads them", { exact: false });
+  await expect(hint).toHaveCount(0);
+
+  // Two records, one after the other, fill the first compartment.
+  await page.getByRole("button", { name: "+ Add a new record" }).first().click();
+  const add = page.getByRole("dialog", { name: "Add a new record" });
+  for (const title of ["Blue Train", "Kind Of Blue"]) {
+    await add.getByRole("searchbox").fill("jazz");
+    await add.getByRole("button", { name: new RegExp(title) }).click();
+    const addRecord = add.getByRole("button", { name: "Add record" });
+    await expect(addRecord).toBeEnabled({ timeout: 30_000 });
+    // Enter on the buttons at the bottom of the sheet: on phones the dev server's badge sits over them.
+    await addRecord.press("Enter");
+    await expect(add.getByText(`Added “${title}”`, { exact: false })).toBeVisible({ timeout: 30_000 });
+  }
+  await add.getByRole("button", { name: "Done" }).press("Enter");
+  await expect(hint).toBeVisible();
+  await hint.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `test-results/spread-hint-${testInfo.project.name}.png` });
+
+  // Its button goes to Shelves & order, right to the button that lays the map out again.
+  await page.getByRole("button", { name: "Go to Shelves & order" }).click();
+  await expect(page.locator("[data-generate-map]")).toBeFocused();
+  // Once is enough: back on the map, and after a reload, it doesn't come back.
+  await page.getByRole("button", { name: "Map", exact: true }).click();
+  await expect(page.locator("[data-map]")).toBeVisible();
+  await expect(hint).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await expect(hint).toHaveCount(0);
+});

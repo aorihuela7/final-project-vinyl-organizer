@@ -391,7 +391,7 @@ export function SetupView({
       {hasMap && !editing ? (
         // Nothing to save: generating again only lays the map out from scratch, so the button stays quiet.
         <div className="flex justify-end">
-          <button type="button" disabled={!canGenerate || app.busy} onClick={openPreview} className={btnSecondary}>
+          <button type="button" data-generate-map disabled={!canGenerate || app.busy} onClick={openPreview} className={btnSecondary}>
             {t("builder.generate")}
           </button>
         </div>
@@ -427,7 +427,7 @@ export function SetupView({
               {/* Why the button is greyed out. */}
               {!named && <p className="text-sm font-semibold text-warning">{t("builder.namesNeeded")}</p>}
               <div className="flex gap-2">
-                <button type="button" disabled={!canGenerate || app.busy} onClick={openPreview} className={`${btnPrimary} flex-1`}>
+                <button type="button" data-generate-map disabled={!canGenerate || app.busy} onClick={openPreview} className={`${btnPrimary} flex-1`}>
                   {t("builder.generate")}
                 </button>
                 {hasMap && (
