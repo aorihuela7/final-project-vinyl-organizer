@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/client";
 
 /**
@@ -27,21 +27,34 @@ export function Sheet({
   const { t } = useI18n();
   const panel = useRef<HTMLDivElement>(null);
   const titleId = labelledBy ?? "sheet-title";
+  // What had focus when the sheet opened (read while it first renders, before anything inside can take focus): it gets focus back on close.
+  const [opener] = useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
+  // The last element focused inside, for when React runs the effect below twice in development.
+  const lastInside = useRef<HTMLElement | null>(null);
+  // The parent re-renders often (a sync redraws the app on every page): the latest onClose is used, and the effect below runs once.
+  const close = useEffectEvent(() => onClose());
 
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    panel.current?.focus();
+    const el = panel.current;
+    if (!el) return;
+    // A field with autoFocus already has focus and keeps it; otherwise the panel takes it.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && el.contains(active)) lastInside.current = active;
+    else (lastInside.current && el.contains(lastInside.current) ? lastInside.current : el).focus({ preventScroll: true });
+    const onFocusIn = (e: FocusEvent) => {
+      if (e.target instanceof HTMLElement && el.contains(e.target)) lastInside.current = e.target;
+    };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      if (e.key !== "Tab" || !panel.current) return;
+      if (e.key === "Escape") close();
+      if (e.key !== "Tab") return;
       // Keep focus inside the dialog.
       const focusable = Array.from(
-        panel.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea, [tabindex]:not([tabindex="-1"])'),
+        el.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea, [tabindex]:not([tabindex="-1"])'),
       );
       if (focusable.length === 0) return;
       const first = focusable[0]!;
       const last = focusable[focusable.length - 1]!;
-      if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) {
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === el)) {
         e.preventDefault();
         last.focus();
       } else if (!e.shiftKey && document.activeElement === last) {
@@ -50,14 +63,17 @@ export function Sheet({
       }
     };
     document.addEventListener("keydown", onKey);
+    el.addEventListener("focusin", onFocusIn);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
+      el.removeEventListener("focusin", onFocusIn);
       document.body.style.overflow = overflow;
-      previous?.focus?.();
+      // Back where the user was, without scrolling the page to it (the opener may be far up the map).
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
-  }, [onClose]);
+  }, [opener]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
