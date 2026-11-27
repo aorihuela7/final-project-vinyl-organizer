@@ -64,6 +64,9 @@ function Step({
   );
 }
 
+/** One Discogs search: the text it was for, where it stands, and what it found. */
+type Search = { q: string; status: "loading" | "done" | "error"; results: SearchResult[]; error: Msg | null };
+
 /** The record just added, while the dialog stays open for the next one: where it went, and what Undo puts back. */
 type Added = { record: StoredRecord; target: string | null; moves: Move[]; summary: InsertSummary | null; undone: boolean };
 
@@ -73,9 +76,6 @@ type Added = { record: StoredRecord; target: string | null; moves: Move[]; summa
  * stays open after adding, with a line saying where the record went (Undo,
  * Show it) above an empty search, so entering many records takes few steps.
  */
-/** One Discogs search: the text it was for, where it stands, and what it found. */
-type Search = { q: string; status: "loading" | "done" | "error"; results: SearchResult[]; error: Msg | null };
-
 export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf, onGrowShelf, initial = null }: Props) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
@@ -97,6 +97,8 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
   const [addedIds, setAddedIds] = useState<string[]>([]);
   const [showMoves, setShowMoves] = useState(false);
   const addedLineRef = useRef<HTMLDivElement>(null);
+  // Adding failed: said here too, since the notice with the reason is behind the dialog.
+  const [addFailed, setAddFailed] = useState(false);
 
   // Debounced search through our server route (the Discogs token never reaches the browser).
   // Only new text (or "Try again") searches: back from a chosen record ("Pick another"), the same list is still there.
@@ -143,6 +145,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
   async function choose(result: SearchResult) {
     setLoadingRelease(result.discogs_release_id);
     setReleaseError(null);
+    setAddFailed(false);
     try {
       const res = await fetch(`/api/discogs/release?id=${result.discogs_release_id}`);
       if (!res.ok) throw await apiError(res);
@@ -169,8 +172,9 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
 
   async function add() {
     if (!chosen) return;
+    setAddFailed(false);
     const result = await app.addRecord(chosen);
-    if (!result) return;
+    if (!result) return setAddFailed(true);
     const insert = result.preview;
     setAdded({ record: result.stored, target: insert?.target ?? null, moves: insert?.moves ?? [], summary: insert ? summarizeInsert(insert, result.stored.id) : null, undone: false });
     setAddedIds((ids) => [...ids, result.stored.id]);
@@ -382,6 +386,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                     setChosen(null);
                     setPicked(null);
                     setReleaseError(null);
+                    setAddFailed(false);
                   }}
                   className="ml-3 text-xs font-semibold text-ink underline underline-offset-2"
                 >
@@ -469,6 +474,11 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
               {addedIds.length > 0 ? t("common.done") : t("common.cancel")}
             </button>
           </div>
+          {addFailed && (
+            <p role="alert" className="text-sm font-semibold text-danger">
+              {t("notices.addFailed")}
+            </p>
+          )}
           {!scratch && <p className="text-xs text-muted">{t("add.discogsUnchanged")}</p>}
         </Step>
       </div>
