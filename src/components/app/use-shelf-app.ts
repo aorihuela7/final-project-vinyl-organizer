@@ -654,10 +654,13 @@ export function useShelfApp(startParam: string | null) {
             unchanged();
             const fixed = await removeMisplaced(client, next);
             next = fixed.data;
-            // After a sync, only what it brought is new (and records taken off a shelf of the wrong
-            // format): a record already off the shelf for lack of room isn't announced again.
-            const candidates = sync ? new Set([...newSince(next.records, sync.before), ...fixed.removed]) : undefined;
-            const placed = placeNewRecords(next.records, state.config, next.placement, candidates);
+            // Every record off the map that fits goes in: new ones, records taken off a shelf of the wrong format,
+            // and any an earlier sync never got to place (its tab closed first, or saving failed). After a sync, only
+            // what it brought (and records taken off a shelf of the wrong format) is announced when it doesn't fit: a
+            // record already off the shelf for lack of room isn't announced again.
+            const announced = sync ? new Set([...newSince(next.records, sync.before), ...fixed.removed]) : null;
+            const placed = placeNewRecords(next.records, state.config, next.placement);
+            const skipped = announced ? placed.skippedIds.filter((id) => announced.has(id)).length : placed.skipped;
             let saved = placed.moves.length > 0;
             if (saved) {
               unchanged();
@@ -676,8 +679,8 @@ export function useShelfApp(startParam: string | null) {
                 msg: msg("notices.newPlaced", { count: placed.placed, moves: msg("notices.moves", { count: placed.moves.length }) }),
                 moves: placed.moves,
               });
-            } else if (placed.skipped > 0) {
-              notify({ tone: "warning", msg: msg("notices.newSkipped", { count: placed.skipped }) });
+            } else if (skipped > 0) {
+              notify({ tone: "warning", msg: msg("notices.newSkipped", { count: skipped }) });
             }
           }
           if (!isCurrent(gen)) return;

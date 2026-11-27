@@ -1,8 +1,10 @@
 /**
  * Placing records that have no compartment yet, after a sync, through the
- * minimum-move insertion (no full relayout). Only records that are really new
- * are tried: a record that was already off the shelf because it doesn't fit
- * stays where it is, and isn't announced again (the map's banner says so).
+ * minimum-move insertion (no full relayout). Every record off the map that
+ * fits goes in; one that would push others off the shelf stays where it is.
+ * After a sync only what it brought is announced when it doesn't fit: a record
+ * already off the shelf for lack of room isn't announced again (the map's
+ * banner says so).
  */
 import { collapseMoves, insertRecord, restrictToSection, sortRecords, type Move, type Placement } from "@/lib/layout";
 import { buildViews, groupOf, offMapReasons, toLayoutRecord, toSortSettings, type ShelfConfig, type StoredRecord } from "./model";
@@ -12,8 +14,10 @@ export type PlacedNew = {
   moves: Move[];
   /** Records that got a compartment. */
   placed: number;
-  /** New records that didn't fit where they belong (they'd push others off the shelf). */
+  /** Records that didn't fit where they belong (they'd push others off the shelf). */
   skipped: number;
+  /** Which records those are, so a sync announces only its own. */
+  skippedIds: string[];
 };
 
 /**
@@ -28,7 +32,7 @@ export function placeNewRecords(records: StoredRecord[], config: ShelfConfig, pl
   let current = placement;
   const moves: Move[] = [];
   let placed = 0;
-  let skipped = 0;
+  const skippedIds: string[] = [];
   for (const view of views) {
     const unplaced = candidates ? view.unplaced.filter((r) => candidates.has(r.id)) : view.unplaced;
     if (unplaced.length === 0) continue;
@@ -36,7 +40,7 @@ export function placeNewRecords(records: StoredRecord[], config: ShelfConfig, pl
     for (const r of sortRecords(unplaced.map(toLayoutRecord), settings)) {
       const result = insertRecord({ ...restrictToSection(view.index.slots, group, r), placement: current, settings }, r, "minimum");
       if (result.overflow.length > 0 || !result.target) {
-        skipped++;
+        skippedIds.push(r.id);
         continue;
       }
       current = result.placement;
@@ -45,7 +49,7 @@ export function placeNewRecords(records: StoredRecord[], config: ShelfConfig, pl
       placed++;
     }
   }
-  return { placement: current, moves: collapseMoves(moves), placed, skipped };
+  return { placement: current, moves: collapseMoves(moves), placed, skipped: skippedIds.length, skippedIds };
 }
 
 /** The records a sync brought: in the collection now, not in it before. */

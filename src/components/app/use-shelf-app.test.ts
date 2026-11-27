@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installBrowser, json } from "@/test/browser-env";
 import { renderHook } from "@/test/hook-runtime";
 import type { RemoteState, CollectionRow, JobRow } from "@/lib/store/remote";
-import { demoConfig, newFurniture, type StoredRecord } from "@/lib/shelf/model";
+import { computeInitial, demoConfig, newFurniture, type StoredRecord } from "@/lib/shelf/model";
 import { setPendingImport } from "@/lib/local/pending";
 
 /**
@@ -213,6 +213,30 @@ describe("a background sync in an open tab", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(browser.bodies("/api/import/start")).toEqual([{ source: "discogs", username: "alice-records", sync: true }]);
     expect(app.result().data?.collection?.discogs_username).toBe("alice-records");
+    app.unmount();
+  });
+});
+
+describe("records a sync places", () => {
+  it("include any already off the map though there's room, after a boot with data over six hours old", async () => {
+    // r5 never got its compartment: the tab that synced it closed before placing it.
+    const own = ownCollection();
+    const placement = computeInitial(own.records, own.config!).byPosition;
+    placement.delete("r5");
+    env.account.state = { ...own, placement, collection: { ...own.collection!, last_synced_at: at(-7 * HOUR) } };
+    const done = job({ source: "discogs", discogs_username: "alice-records", status: "done", next_page: 2, total_pages: 1 });
+    browser.answer((path) => {
+      if (path === "/api/import/start") return json({ job: { ...done, status: "queued" } });
+      if (path !== "/api/import/step") return undefined;
+      env.account.state = { ...(env.account.state as RemoteState), collection: { ...own.collection!, last_synced_at: at(0) } };
+      return json({ job: done });
+    });
+    const app = open();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(browser.bodies("/api/import/start")).toHaveLength(1);
+    expect(remote.applyPlacementsRemote).toHaveBeenCalledTimes(1);
+    expect(app.result().data?.placement.has("r5")).toBe(true);
+    expect(app.result().notice?.msg).toMatchObject({ key: "notices.newPlaced", vars: { count: 1 } });
     app.unmount();
   });
 });

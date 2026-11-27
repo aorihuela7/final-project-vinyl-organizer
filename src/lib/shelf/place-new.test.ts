@@ -24,17 +24,25 @@ function shelf(capacity: number): ShelfConfig {
 const placedSix = ["Abba", "Beck", "Cream", "Doors", "Eagles", "Free"].map((artist, i) => lp(`r${i}`, artist));
 
 describe("placing what a sync brought", () => {
-  it("doesn't announce again a record that was already off the shelf for lack of room", () => {
+  it("says which records didn't fit, so a sync announces only the ones it brought", () => {
     const config = shelf(3);
     const { byPosition } = computeInitial(placedSix, config);
     // "Gene" has been off the shelf since it was added (no room); "Hendrix" is new from Discogs.
     const records = [...placedSix, lp("left", "Gene"), lp("new", "Hendrix")];
-    expect(placeNewRecords(records, config, byPosition, new Set(["new"]))).toMatchObject({ placed: 0, skipped: 1 });
-    // Without knowing what's new, the old leftover counted as a new record too.
-    expect(placeNewRecords(records, config, byPosition)).toMatchObject({ placed: 0, skipped: 2 });
+    expect(placeNewRecords(records, config, byPosition)).toMatchObject({ placed: 0, skipped: 2, skippedIds: ["left", "new"] });
+    expect(placeNewRecords(records, config, byPosition, new Set(["new"]))).toMatchObject({ placed: 0, skipped: 1, skippedIds: ["new"] });
   });
 
-  it("places only the new records when there's room, leaving the rest as they were", () => {
+  it("places every record off the map that fits, not only the new ones", () => {
+    // "Gene" is off the map though there's room (the sync that brought it never got to place it); "Hendrix" is new.
+    const config = shelf(4);
+    const { byPosition } = computeInitial(placedSix, config);
+    const result = placeNewRecords([...placedSix, lp("left", "Gene"), lp("new", "Hendrix")], config, byPosition);
+    expect(result).toMatchObject({ placed: 2, skipped: 0, skippedIds: [] });
+    expect(result.placement.has("left") && result.placement.has("new")).toBe(true);
+  });
+
+  it("with candidates, places only those (an Undo puts back what a sync placed meanwhile, nothing else)", () => {
     const config = shelf(4);
     const { byPosition } = computeInitial(placedSix, config);
     const records = [...placedSix, lp("left", "Gene"), lp("new", "Hendrix")];
