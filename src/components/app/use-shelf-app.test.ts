@@ -111,6 +111,18 @@ function job(over: Partial<JobRow> = {}): JobRow {
 const signedOut = () => ({ isLoaded: true, isSignedIn: false, userId: null });
 const signedIn = (userId: string) => ({ isLoaded: true, isSignedIn: true, userId });
 
+/** The demo route's answer: `n` LPs. */
+function demoPayload(n = 5) {
+  return {
+    fetchedAt: at(0),
+    records: Array.from({ length: n }, (_, i) => {
+      const { id: _id, origin: _origin, synced_at: _synced, ...input } = record(5000 + i);
+      void [_id, _origin, _synced];
+      return input;
+    }),
+  };
+}
+
 /** Lets every pending promise, render, and effect run (no time passes). */
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
@@ -327,6 +339,25 @@ describe("the busy demo", () => {
     await settle();
     expect(app.result().status).toMatchObject({ kind: "confirmReplace", target: { source: "demo" }, count: 20, current: "discogs" });
     expect(browser.bodies("/api/import/start")).toEqual([]);
+    app.unmount();
+  });
+});
+
+describe("?start=demo", () => {
+  it("is answered once: signing in after the browser demo opened shows the account, without asking about the demo", async () => {
+    env.auth = signedOut();
+    browser.answer((path) => (path === "/api/demo" ? json(demoPayload()) : undefined));
+    const app = open("demo");
+    await settle();
+    expect(app.result().status.kind).toBe("ready");
+    expect(app.result().mode).toBe("local");
+
+    env.auth = signedIn("user_a");
+    env.account.state = ownCollection();
+    app.rerender(null);
+    await settle();
+    expect(app.result().status.kind).toBe("ready");
+    expect(app.result().data?.collection?.discogs_username).toBe("alice-records");
     app.unmount();
   });
 });

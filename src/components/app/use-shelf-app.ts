@@ -304,9 +304,10 @@ async function removeMisplaced(client: SupabaseClient, data: AppData): Promise<{
 
 export function useShelfApp(startParam: string | null) {
   const { isLoaded, isSignedIn, userId } = useAuth();
-  // ?start=demo asks for the demo once: read when the app opens and dropped from
-  // the address right away, so a reload (pull to refresh, "Try again") never asks again.
-  const [startRequest] = useState(() => (startParam === "demo" ? ("demo" as const) : null));
+  // ?start=demo asks for the demo once: read when the app opens and dropped from the address right away, so a
+  // reload (pull to refresh, "Try again") never asks again, and answered by the first boot that reads it (the
+  // browser demo, or the question in an account), so signing in afterwards doesn't ask about the demo again.
+  const startRequest = useRef(startParam === "demo" ? ("demo" as const) : null);
   useEffect(() => {
     dropStartParam();
   }, []);
@@ -970,6 +971,9 @@ export function useShelfApp(startParam: string | null) {
     setConnection("ok");
 
     if (mode === "local") {
+      // ?start=demo is answered here, once.
+      const wantsDemo = startRequest.current === "demo";
+      startRequest.current = null;
       void (async () => {
         const loaded = loadLocalWithMigration(demoNames().singles);
         const snapshot = loaded?.snapshot ?? null;
@@ -977,7 +981,7 @@ export function useShelfApp(startParam: string | null) {
           setData(fromSnapshot(snapshot, tRef.current("builder.cubeShelf")));
           setStatus({ kind: "ready" });
           if (isStale(snapshot.fetchedAt)) await refreshLocalDemo(snapshot);
-        } else if (startRequest === "demo") {
+        } else if (wantsDemo) {
           await startLocalDemo();
         } else {
           setStatus({ kind: "onboarding" });
@@ -994,9 +998,12 @@ export function useShelfApp(startParam: string | null) {
       try {
         const { state, next } = await reloadRemote(client);
         if (!isCurrent(gen)) return;
+        // ?start=demo is answered here, once, unless the browser demo already did.
+        const requested = startRequest.current;
+        startRequest.current = null;
         const pending = peekPendingImport();
         // Another collection was asked for while they have one (or a demo in this browser): ask first.
-        const pendingTarget: ReplaceTarget | null = pending ? { source: "discogs", username: pending.username } : startRequest === "demo" ? { source: "demo" } : null;
+        const pendingTarget: ReplaceTarget | null = pending ? { source: "discogs", username: pending.username } : requested === "demo" ? { source: "demo" } : null;
         const local = !state.collection ? loadLocal() : null;
         const hasShelf = state.records.length > 0 || !!state.config;
         const differs = pendingTarget !== null && replacesCollection(state.collection, asCollection(pendingTarget));
@@ -1050,7 +1057,7 @@ export function useShelfApp(startParam: string | null) {
           return;
         }
         if (!state.collection) {
-          if (loadLocal() || startRequest === "demo") {
+          if (loadLocal() || requested === "demo") {
             await startRemoteImport(client, { source: "demo" }, false);
           } else {
             setStatus({ kind: "onboarding" });
@@ -1078,7 +1085,7 @@ export function useShelfApp(startParam: string | null) {
         if (isCurrent(gen)) setStatus({ kind: "error", message: errorMsg(err, msg("notices.loadFailed")) });
       }
     })();
-  }, [mode, userId, supabase, startRequest, isCurrent, startLocalDemo, refreshLocalDemo, reloadRemote, startRemoteImport, followJob, afterImport, demoNames]);
+  }, [mode, userId, supabase, isCurrent, startLocalDemo, refreshLocalDemo, reloadRemote, startRemoteImport, followJob, afterImport, demoNames]);
 
   // ------------------------------------------------------------ actions
   /** The user confirmed: the other collection replaces theirs. */
