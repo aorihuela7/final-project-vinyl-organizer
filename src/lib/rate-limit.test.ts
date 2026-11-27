@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientKey, ipKey, rateLimit } from "./rate-limit";
+import { cacheWarmth, cachedRouteLimit, clientKey, ipKey, rateLimit } from "./rate-limit";
 
 describe("rateLimit", () => {
   it("allows up to the limit in the window, then refuses", () => {
@@ -31,5 +31,46 @@ describe("rateLimit", () => {
     expect(ipKey("[2001:db8::1]")).toBe("2001:db8:0:0::/64");
     expect(ipKey("::ffff:203.0.113.7")).toBe("203.0.113.7");
     expect(ipKey("203.0.113.7")).toBe("203.0.113.7");
+  });
+});
+
+describe("routes answered from the server cache", () => {
+  it("know a value is cached once a miss has fetched it, until it's due again", () => {
+    const warmth = cacheWarmth(60_000);
+    expect(warmth.isWarm("demo", 1_000)).toBe(false);
+    warmth.mark("demo", 1_000);
+    expect(warmth.isWarm("demo", 30_000)).toBe(true);
+    expect(warmth.isWarm("demo", 61_000)).toBe(false);
+    expect(warmth.isWarm("other", 30_000)).toBe(false);
+  });
+
+  it("forget the oldest marks past the cap", () => {
+    const warmth = cacheWarmth(60_000, 2);
+    warmth.mark("a", 1);
+    warmth.mark("b", 2);
+    warmth.mark("a", 3);
+    warmth.mark("c", 4);
+    expect([warmth.isWarm("a", 5), warmth.isWarm("b", 5), warmth.isWarm("c", 5)]).toEqual([true, false, true]);
+  });
+
+  it("let a whole room on one IP start the demo while it's cached", () => {
+    const key = `room-${Math.random()}`;
+    for (let i = 0; i < 100; i++) expect(cachedRouteLimit(key, true, { all: 120, misses: 20 }).ok).toBe(true);
+  });
+
+  it("keep the strict limit for requests that may reach Discogs", () => {
+    const key = `cold-${Math.random()}`;
+    for (let i = 0; i < 20; i++) expect(cachedRouteLimit(key, false, { all: 120, misses: 20 }).ok).toBe(true);
+    const refused = cachedRouteLimit(key, false, { all: 120, misses: 20 });
+    expect(refused.ok).toBe(false);
+    expect(refused.retryAfterMs).toBeGreaterThan(0);
+    // Cached answers still go through.
+    expect(cachedRouteLimit(key, true, { all: 120, misses: 20 }).ok).toBe(true);
+  });
+
+  it("still cap cached answers per visitor", () => {
+    const key = `flood-${Math.random()}`;
+    for (let i = 0; i < 5; i++) cachedRouteLimit(key, true, { all: 5, misses: 2 });
+    expect(cachedRouteLimit(key, true, { all: 5, misses: 2 }).ok).toBe(false);
   });
 });

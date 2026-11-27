@@ -3,7 +3,11 @@ import { cacheLife } from "next/cache";
 import { DEMO } from "@/lib/config";
 import { getCollectionPage } from "@/lib/discogs/client";
 import { mapCollectionItem, type RecordInput } from "@/lib/discogs/map";
-import { clientKey, rateLimit } from "@/lib/rate-limit";
+import { cacheWarmth, cachedRouteLimit, clientKey } from "@/lib/rate-limit";
+
+/** The demo is fetched from Discogs at most once an hour per server instance. */
+const REVALIDATE_S = 3600;
+const warmth = cacheWarmth(REVALIDATE_S * 1000);
 
 /**
  * The demo collection for visitors without an account: the newest 1,000
@@ -13,7 +17,7 @@ import { clientKey, rateLimit } from "@/lib/rate-limit";
  */
 async function getDemoRecords(): Promise<{ records: RecordInput[]; fetchedAt: string }> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 3600, expire: 7200 });
+  cacheLife({ stale: 300, revalidate: REVALIDATE_S, expire: 7200 });
 
   const records: RecordInput[] = [];
   for (let page = 1; page <= DEMO.maxPages; page++) {
@@ -21,12 +25,15 @@ async function getDemoRecords(): Promise<{ records: RecordInput[]; fetchedAt: st
     records.push(...data.releases.map(mapCollectionItem));
     if (page >= data.pagination.pages) break;
   }
+  // Only a cache miss gets here: until the next revalidation, requests are answered from the cache.
+  warmth.mark("demo");
   return { records, fetchedAt: new Date().toISOString() };
 }
 
 export async function GET(request: Request) {
   await connection();
-  const limit = rateLimit(`demo:${clientKey(null, request)}`, 20, 60_000);
+  // Cached answers are cheap, so a room sharing one IP can all start the demo; fetching it from Discogs again is limited.
+  const limit = cachedRouteLimit(`demo:${clientKey(null, request)}`, warmth.isWarm("demo"), { all: 120, misses: 20 });
   if (!limit.ok) return Response.json({ code: "too_many", retryAfterMs: limit.retryAfterMs }, { status: 429 });
   try {
     return Response.json(await getDemoRecords());

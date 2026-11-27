@@ -21,6 +21,41 @@ export function rateLimit(key: string, limit: number, windowMs: number): { ok: b
 }
 
 /**
+ * When this server instance last fetched each cached value from Discogs. A
+ * "use cache" function's body runs only on a cache miss, so it marks its key
+ * there; a key marked less than `freshMs` ago is answered from the cache,
+ * which (in memory, per instance, like this map) holds it at least that long.
+ */
+export function cacheWarmth(freshMs: number, max = 5000) {
+  const marks = new Map<string, number>();
+  return {
+    mark(key: string, now = Date.now()) {
+      marks.delete(key);
+      marks.set(key, now);
+      // Oldest first: past the cap, forget the one marked longest ago.
+      if (marks.size > max) marks.delete(marks.keys().next().value!);
+    },
+    isWarm(key: string, now = Date.now()) {
+      const at = marks.get(key);
+      return at !== undefined && now - at < freshMs;
+    },
+  };
+}
+
+/**
+ * Limits for a route answered from the server cache (the demo, tracklists,
+ * sample counts). Every request counts toward `all`, a generous limit: a cache
+ * hit never reaches Discogs, and at a fair a whole room shares one IP. Only a
+ * request that may reach Discogs (its value isn't warm) also counts toward the
+ * strict `misses`, which protects the app's single Discogs token.
+ */
+export function cachedRouteLimit(key: string, warm: boolean, limits: { all: number; misses: number }, windowMs = 60_000): { ok: boolean; retryAfterMs: number } {
+  const all = rateLimit(`${key}:all`, limits.all, windowMs);
+  if (!all.ok || warm) return all;
+  return rateLimit(`${key}:miss`, limits.misses, windowMs);
+}
+
+/**
  * The key a client is limited by. IPv6 addresses count by their /64 network:
  * one connection usually gets a whole /64, so counting single addresses would
  * let one visitor rotate through billions of them.

@@ -2,9 +2,13 @@ import { connection } from "next/server";
 import { cacheLife } from "next/cache";
 import { SAMPLE_COLLECTIONS, type SampleCollection } from "@/lib/config";
 import { DiscogsError, getCollectionCount } from "@/lib/discogs/client";
-import { clientKey, rateLimit } from "@/lib/rate-limit";
+import { cacheWarmth, cachedRouteLimit, clientKey } from "@/lib/rate-limit";
 
 export type SampleCount = { username: SampleCollection; count: number };
+
+/** The counts are fetched from Discogs at most once an hour per server instance. */
+const REVALIDATE_S = 3600;
+const warmth = cacheWarmth(REVALIDATE_S * 1000);
 
 /**
  * How many records each sample collection has, for the list under the username
@@ -14,7 +18,7 @@ export type SampleCount = { username: SampleCollection; count: number };
  */
 async function getSampleCounts(): Promise<SampleCount[]> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 3600, expire: 7200 });
+  cacheLife({ stale: 300, revalidate: REVALIDATE_S, expire: 7200 });
 
   const counts = await Promise.all(
     SAMPLE_COLLECTIONS.map(async (username): Promise<SampleCount | null> => {
@@ -27,12 +31,14 @@ async function getSampleCounts(): Promise<SampleCount[]> {
       }
     }),
   );
+  // Only a cache miss gets here: until the next revalidation, requests are answered from the cache.
+  warmth.mark("samples");
   return counts.filter((c): c is SampleCount => c !== null);
 }
 
 export async function GET(request: Request) {
   await connection();
-  const limit = rateLimit(`samples:${clientKey(null, request)}`, 20, 60_000);
+  const limit = cachedRouteLimit(`samples:${clientKey(null, request)}`, warmth.isWarm("samples"), { all: 120, misses: 20 });
   if (!limit.ok) return Response.json({ code: "too_many", retryAfterMs: limit.retryAfterMs }, { status: 429 });
   try {
     return Response.json({ samples: await getSampleCounts() });
