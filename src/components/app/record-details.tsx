@@ -26,6 +26,16 @@ export function findLocation(views: MediaView[], recordId: string): Location | n
   return null;
 }
 
+/** Where focus goes after each action in the card (see focusNext). */
+const FOCUS_TARGETS = {
+  chooser: "[data-take-out] button",
+  out: "[data-out-banner]",
+  back: "[data-back-here]",
+  remove: "[data-remove-cancel]",
+  takeOutButton: "[data-take-out-button]",
+  removeButton: "[data-remove-button]",
+} as const;
+
 type CardProps = {
   record: StoredRecord;
   location: Location | null;
@@ -83,19 +93,13 @@ export function RecordCard({
   const furniture = location ? config.furniture.find((f) => f.key === location.slot.shelfKey) : undefined;
   const place = location ? slotTitle(location.slot, furniture, t) : null;
 
-  // After an action, focus follows what it opened under the actions (never when the card just opens).
-  const status = useRef<HTMLDivElement>(null);
-  const focusNext = useRef<"chooser" | "out" | "back" | "remove" | null>(null);
+  // After an action, focus follows what it opened under the actions, and goes back to its button when that's
+  // cancelled (never when the card just opens): the button pressed is gone by then.
+  const root = useRef<HTMLElement>(null);
+  const focusNext = useRef<keyof typeof FOCUS_TARGETS | null>(null);
   useEffect(() => {
     const next = focusNext.current;
-    const area = status.current;
-    if (!next || !area) return;
-    const target =
-      next === "chooser"
-        ? area.querySelector<HTMLElement>("[data-take-out] button")
-        : next === "remove"
-          ? area.querySelector<HTMLElement>("[data-remove-cancel]")
-          : area.querySelector<HTMLElement>(next === "out" ? "[data-out-banner]" : "[data-back-here]");
+    const target = next ? root.current?.querySelector<HTMLElement>(FOCUS_TARGETS[next]) : null;
     if (!target) return;
     focusNext.current = null;
     target.focus({ preventScroll: true });
@@ -130,7 +134,7 @@ export function RecordCard({
   const detailAspect = view?.media === "cd" ? CD_ROW_ASPECT : 1.6;
 
   return (
-    <article className={`${card} grid gap-3.5 overflow-hidden pb-[18px]`} aria-labelledby={headingId} data-record-card>
+    <article ref={root} className={`${card} grid gap-3.5 overflow-hidden pb-[18px]`} aria-labelledby={headingId} data-record-card>
       <header className="surface-walnut flex items-start justify-between gap-3 px-[18px] py-3">
         <div className="min-w-0">
           {onClose && <span aria-hidden className="mx-auto mb-2 block h-1 w-10 rounded-pill bg-on-walnut/40 sm:hidden" />}
@@ -205,6 +209,7 @@ export function RecordCard({
                 setRemoving(false);
                 focusNext.current = "chooser";
               }}
+              data-take-out-button
               className={btnSecondarySm}
             >
               {t("temp.takeOut")}
@@ -223,6 +228,7 @@ export function RecordCard({
                 setChoosing(false);
                 focusNext.current = "remove";
               }}
+              data-remove-button
               className={btnSecondarySm}
             >
               {t("record.remove")}
@@ -232,10 +238,18 @@ export function RecordCard({
       </div>
 
       {/* What the actions lead to, right under them. */}
-      <div ref={status} className="grid gap-3.5 empty:hidden">
+      <div className="grid gap-3.5 empty:hidden">
         {choosing && onTakeOut ? (
           <div className="mx-[18px]" data-take-out data-status-block>
-            <TakeOutChooser locations={locations} busy={busy} onChoose={(name) => void takeOut(name)} onCancel={() => setChoosing(false)} />
+            <TakeOutChooser
+              locations={locations}
+              busy={busy}
+              onChoose={(name) => void takeOut(name)}
+              onCancel={() => {
+                setChoosing(false);
+                focusNext.current = "takeOutButton";
+              }}
+            />
           </div>
         ) : outside ? (
           <div data-status-block>
@@ -259,7 +273,15 @@ export function RecordCard({
                 <button type="button" disabled={busy} onClick={onRemove} className={btnPrimarySm}>
                   {t("record.removeYes")}
                 </button>
-                <button type="button" onClick={() => setRemoving(false)} data-remove-cancel className={btnSecondarySm}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRemoving(false);
+                    focusNext.current = "removeButton";
+                  }}
+                  data-remove-cancel
+                  className={btnSecondarySm}
+                >
                   {t("common.cancel")}
                 </button>
               </div>

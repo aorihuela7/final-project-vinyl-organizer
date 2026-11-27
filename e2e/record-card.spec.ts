@@ -172,7 +172,11 @@ test("the actions come before the tracklist, and taking out and putting back ans
   expect(Math.abs((await card.getByText("Two to the right", { exact: true }).boundingBox())!.y - thisOne)).toBeLessThan(1);
   expect(Math.abs((await card.getByText("Just to the left", { exact: true }).boundingBox())!.y - thisOne)).toBeLessThan(1);
 
-  // The places open right under the actions, with focus on the first one.
+  // The places open right under the actions, with focus on the first one; Cancel gives focus back to the button.
+  await press(takeOut);
+  await expect(card.getByRole("button", { name: "Next to the turntable" })).toBeFocused();
+  await press(card.getByRole("button", { name: "Cancel" }));
+  await expect(takeOut).toBeFocused();
   await press(takeOut);
   await expect(card.getByRole("button", { name: "Next to the turntable" })).toBeFocused();
   await expect(card.getByRole("button", { name: "Next to the turntable" })).toBeInViewport();
