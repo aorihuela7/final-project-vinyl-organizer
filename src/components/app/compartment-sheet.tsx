@@ -142,17 +142,27 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
               <h3 id="compartment-list" className="mb-1 text-[13px] font-semibold text-muted">
                 {t("compartment.list")}
               </h3>
-              <ol className="grid gap-x-4 sm:grid-cols-2">
+              {/* One column of at most the sheet's width on phones (minmax(0, 1fr)), so long names end in an ellipsis instead of pushing the sheet sideways. */}
+              <ol className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
                 {records.map((r, i) => {
                   const stored = byId.get(r.id);
+                  // The record the user last looked at: mustard, as in the drawing above. Hovering another row only tints it.
+                  const selected = r.id === highlightId;
                   return (
                     <li key={r.id}>
                       <button
                         type="button"
+                        aria-current={selected ? "true" : undefined}
                         onClick={() => onPickRecord(r.id)}
-                        className={`flex w-full items-center gap-2 border-b border-rule py-1.5 text-left text-sm text-ink hover:bg-mustard-soft ${r.id === highlightId ? "bg-mustard-soft" : ""}`}
+                        className={`flex w-full items-center gap-2 border-b border-rule py-1.5 pr-1 pl-1.5 text-left text-sm text-ink ${
+                          selected ? "bg-mustard-soft shadow-[inset_3px_0_0_var(--color-mustard)]" : "hover:bg-ink/5"
+                        }`}
                       >
-                        <span aria-hidden className="h-5 w-1.5 shrink-0 rounded-[1px]" style={{ background: recordColor(r.id) }} />
+                        <span
+                          aria-hidden
+                          className={`h-5 w-1.5 shrink-0 rounded-[1px] ${selected ? "outline-1 outline-ink" : ""}`}
+                          style={{ background: selected ? "var(--color-mustard)" : recordColor(r.id) }}
+                        />
                         <span className="w-6 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
                         <span className="min-w-0 truncate">
                           <span className="font-semibold">{displayArtist(r.artist)}</span>

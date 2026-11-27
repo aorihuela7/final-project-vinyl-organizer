@@ -81,7 +81,8 @@ export function Sheet({
             </button>
           </div>
         )}
-        <div className={`overflow-y-auto overscroll-contain ${bare ? "" : "px-4 py-4"}`}>{children}</div>
+        {/* Never sideways: content wider than the sheet is a bug, and this keeps it from panning the whole sheet. */}
+        <div className={`overflow-x-hidden overflow-y-auto overscroll-contain ${bare ? "" : "px-4 py-4"}`}>{children}</div>
       </div>
     </div>
   );
