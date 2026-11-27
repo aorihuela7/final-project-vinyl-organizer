@@ -420,7 +420,7 @@ export function useShelfApp(startParam: string | null) {
     const wanted = () => isCurrent(gen) && modeRef.current === "local";
     setStatus({ kind: "loading", message: msg("app.loadingDemo") });
     const giveUpAt = Date.now() + DEMO_RETRY_FOR_MS;
-    for (;;) {
+    for (let tries = 0; ; tries++) {
       try {
         const payload = await api<{ records: RecordInput[]; fetchedAt: string }>("/api/demo");
         const records = demoRecords(payload);
@@ -443,8 +443,10 @@ export function useShelfApp(startParam: string | null) {
         return;
       } catch (err) {
         if (!wanted()) return;
-        // Busy (many people at once, or Discogs having a moment): say so and try again on its own.
-        const wait = retryDelay(err, 5000, 2000, 20_000);
+        // Busy (many people at once, or Discogs having a moment): say so and try again on its own, waiting longer
+        // each time (5, 10, then 20 seconds), or as long as the server says when that's longer.
+        const backoff = Math.min(20_000, 5000 * 2 ** tries);
+        const wait = Math.max(backoff, retryDelay(err, backoff, 2000, 20_000));
         if (err instanceof ApiError && (err.status === 429 || err.status >= 500) && Date.now() + wait < giveUpAt) {
           setStatus({ kind: "loading", message: msg("errors.demoBusy") });
           await sleep(wait);

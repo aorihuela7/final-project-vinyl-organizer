@@ -564,6 +564,19 @@ describe("the busy demo", () => {
     app.unmount();
   });
 
+  it("waits longer each time it tries again: 5, 10, then 20 seconds, for two minutes", async () => {
+    env.auth = signedOut();
+    // The server asks for one second; the demo still backs off.
+    browser.answer((path) => (path === "/api/demo" ? json({ code: "discogs_down", retryAfterMs: 1000 }, 502) : undefined));
+    const app = open("demo");
+    await settle();
+    await vi.advanceTimersByTimeAsync(130_000);
+    // At 0, 5, 15, 35, 55, 75, 95 and 115 seconds; then it says it couldn't.
+    expect(browser.bodies("/api/demo")).toHaveLength(8);
+    expect(app.result().status).toMatchObject({ kind: "error", retry: "demo" });
+    app.unmount();
+  });
+
   it("asks before replacing an account's collection with the demo", async () => {
     env.account.state = ownCollection();
     const app = open();

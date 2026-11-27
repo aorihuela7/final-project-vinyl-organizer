@@ -82,3 +82,29 @@ export function clientKey(userId: string | null, request: Request): string {
   const ip = forwarded || request.headers.get("x-real-ip");
   return `ip:${ip ? ipKey(ip) : "unknown"}`;
 }
+
+/**
+ * Holds back refills of a cached value after they fail (the demo while Discogs
+ * is busy or down): after each failure in a row the next refill waits twice
+ * as long, 5, 10, 20 seconds and so on, up to 2 minutes, whoever asks; one
+ * that works starts over. Meanwhile requests are answered at once with the
+ * time left, without reaching Discogs. Per server instance, like the cache.
+ */
+export function fillBreaker(firstMs = 5000, maxMs = 120_000) {
+  let failures = 0;
+  let until = 0;
+  return {
+    /** How long until the next refill may run (0: now). */
+    waitMs(now = Date.now()) {
+      return Math.max(0, until - now);
+    },
+    failed(now = Date.now()) {
+      failures++;
+      until = now + Math.min(maxMs, firstMs * 2 ** (failures - 1));
+    },
+    succeeded() {
+      failures = 0;
+      until = 0;
+    },
+  };
+}

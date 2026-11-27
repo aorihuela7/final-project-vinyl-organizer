@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cacheWarmth, cachedRouteLimit, clientKey, ipKey, rateLimit } from "./rate-limit";
+import { cacheWarmth, cachedRouteLimit, clientKey, fillBreaker, ipKey, rateLimit } from "./rate-limit";
 
 describe("rateLimit", () => {
   it("allows up to the limit in the window, then refuses", () => {
@@ -72,5 +72,25 @@ describe("routes answered from the server cache", () => {
     const key = `flood-${Math.random()}`;
     for (let i = 0; i < 5; i++) cachedRouteLimit(key, true, { all: 5, misses: 2 });
     expect(cachedRouteLimit(key, true, { all: 5, misses: 2 }).ok).toBe(false);
+  });
+});
+
+describe("fillBreaker", () => {
+  it("waits 5, 10, 20 seconds and so on after failed refills, up to 2 minutes, and starts over once one works", () => {
+    const breaker = fillBreaker();
+    expect(breaker.waitMs(0)).toBe(0);
+    const waits = [];
+    let now = 0;
+    for (let i = 0; i < 7; i++) {
+      breaker.failed(now);
+      waits.push(breaker.waitMs(now));
+      now += breaker.waitMs(now);
+    }
+    expect(waits).toEqual([5000, 10_000, 20_000, 40_000, 80_000, 120_000, 120_000]);
+    expect(breaker.waitMs(now - 1000)).toBe(1000);
+    breaker.succeeded();
+    expect(breaker.waitMs(now)).toBe(0);
+    breaker.failed(now);
+    expect(breaker.waitMs(now)).toBe(5000);
   });
 });
