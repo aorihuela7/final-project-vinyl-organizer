@@ -841,5 +841,40 @@
     "tooManySearchesRetrying": "Too many searches in a row. Trying again in a few seconds…",
     "demoBusy": "A lot of people are trying the demo right now. Trying again in a few seconds…",
     "tooBig": "This collection is too big for Record Organizer: an account can hold up to 25,000 records."
+  },
+  "clerk": {
+    "signUpTitle": "Create your account",
+    "signUpSubtitle": "Save your shelf and open it on any device.",
+    "haveAccount": "Already have an account?",
+    "signInLink": "Sign in",
+    "signInTitle": "Sign in to {app}",
+    "signInSubtitle": "Welcome back! Please sign in to continue",
+    "noAccount": "Don’t have an account?",
+    "signUpLink": "Sign up",
+    "passwordTitle": "Enter your password",
+    "passwordSubtitle": "Enter the password associated with your account",
+    "otherMethod": "Use another method",
+    "continueWith": "Continue with {provider}",
+    "or": "or",
+    "emailLabel": "Email address",
+    "emailPlaceholder": "Enter your email address",
+    "passwordLabel": "Password",
+    "passwordPlaceholder": "Enter your password",
+    "newPasswordPlaceholder": "Create a password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "forgotPassword": "Forgot password?",
+    "continue": "Continue",
+    "manageAccount": "Manage account",
+    "signOut": "Sign out",
+    "openMenu": "Open user menu",
+    "closeMenu": "Close user menu",
+    "errors": {
+      "notFound": "Couldn't find your account.",
+      "wrongPassword": "Password is incorrect. Try again, or use another method.",
+      "emailTaken": "That email address is taken. Please try another.",
+      "emailInvalid": "Email address must be a valid email address.",
+      "breachedPassword": "This password has been found as part of a breach and can not be used, please try another password instead."
+    }
   }
 }

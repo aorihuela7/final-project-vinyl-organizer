@@ -841,5 +841,40 @@
     "tooManySearchesRetrying": "Muitas buscas seguidas. Tentando de novo em alguns segundos…",
     "demoBusy": "Muita gente está experimentando a demonstração agora. Tentando de novo em alguns segundos…",
     "tooBig": "Esta coleção é grande demais para o Record Organizer: uma conta pode ter até 25.000 discos."
+  },
+  "clerk": {
+    "signUpTitle": "Crie sua conta",
+    "signUpSubtitle": "Salve sua estante e abra de qualquer dispositivo.",
+    "haveAccount": "Já tem uma conta?",
+    "signInLink": "Entrar",
+    "signInTitle": "Entrar no {app}",
+    "signInSubtitle": "Olá de novo! Entre para continuar.",
+    "noAccount": "Não tem uma conta?",
+    "signUpLink": "Crie uma",
+    "passwordTitle": "Digite sua senha",
+    "passwordSubtitle": "Digite a senha da sua conta.",
+    "otherMethod": "Usar outro método",
+    "continueWith": "Continuar com {provider}",
+    "or": "ou",
+    "emailLabel": "E-mail",
+    "emailPlaceholder": "Digite seu e-mail",
+    "passwordLabel": "Senha",
+    "passwordPlaceholder": "Digite sua senha",
+    "newPasswordPlaceholder": "Crie uma senha",
+    "showPassword": "Mostrar a senha",
+    "hidePassword": "Ocultar a senha",
+    "forgotPassword": "Esqueceu a senha?",
+    "continue": "Continuar",
+    "manageAccount": "Gerenciar conta",
+    "signOut": "Sair",
+    "openMenu": "Abrir o menu da sua conta",
+    "closeMenu": "Fechar o menu da sua conta",
+    "errors": {
+      "notFound": "Não encontramos sua conta.",
+      "wrongPassword": "A senha está incorreta. Tente de novo ou use outro método.",
+      "emailTaken": "Esse e-mail já tem uma conta. Tente outro.",
+      "emailInvalid": "Digite um e-mail válido.",
+      "breachedPassword": "Esta senha apareceu em um vazamento de dados e não pode ser usada. Tente outra."
+    }
   }
 }

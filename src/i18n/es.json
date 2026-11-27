@@ -841,5 +841,40 @@
     "tooManySearchesRetrying": "Demasiadas búsquedas seguidas. Volvemos a intentarlo en unos segundos…",
     "demoBusy": "Mucha gente está probando la demostración en este momento. Volvemos a intentarlo en unos segundos…",
     "tooBig": "Esta colección es demasiado grande para Record Organizer: una cuenta puede tener hasta 25.000 discos."
+  },
+  "clerk": {
+    "signUpTitle": "Crea tu cuenta",
+    "signUpSubtitle": "Guarda tu repisa y ábrela desde cualquier dispositivo.",
+    "haveAccount": "¿Ya tienes una cuenta?",
+    "signInLink": "Inicia sesión",
+    "signInTitle": "Inicia sesión en {app}",
+    "signInSubtitle": "¡Hola de nuevo! Inicia sesión para continuar.",
+    "noAccount": "¿No tienes una cuenta?",
+    "signUpLink": "Crea una",
+    "passwordTitle": "Escribe tu contraseña",
+    "passwordSubtitle": "Escribe la contraseña de tu cuenta.",
+    "otherMethod": "Usar otro método",
+    "continueWith": "Continuar con {provider}",
+    "or": "o",
+    "emailLabel": "Correo electrónico",
+    "emailPlaceholder": "Escribe tu correo electrónico",
+    "passwordLabel": "Contraseña",
+    "passwordPlaceholder": "Escribe tu contraseña",
+    "newPasswordPlaceholder": "Crea una contraseña",
+    "showPassword": "Mostrar la contraseña",
+    "hidePassword": "Ocultar la contraseña",
+    "forgotPassword": "¿Olvidaste tu contraseña?",
+    "continue": "Continuar",
+    "manageAccount": "Administrar cuenta",
+    "signOut": "Cerrar sesión",
+    "openMenu": "Abrir el menú de tu cuenta",
+    "closeMenu": "Cerrar el menú de tu cuenta",
+    "errors": {
+      "notFound": "No encontramos tu cuenta.",
+      "wrongPassword": "La contraseña no es correcta. Inténtalo de nuevo o usa otro método.",
+      "emailTaken": "Ese correo electrónico ya tiene una cuenta. Prueba con otro.",
+      "emailInvalid": "Escribe un correo electrónico válido.",
+      "breachedPassword": "Esta contraseña apareció en una filtración de datos y no se puede usar. Prueba con otra."
+    }
   }
 }
