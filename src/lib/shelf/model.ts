@@ -198,8 +198,8 @@ export function renameForSize(name: string, oldSize: string, newSize: string): s
 }
 
 /** Resizes a shelf and keeps its name in step with the new size. */
-export function resizeAndRename(f: FurnitureConfig, rows: number, cols: number): FurnitureConfig {
-  const next = resizeFurniture(f, rows, cols);
+export function resizeAndRename(f: FurnitureConfig, rows: number, cols: number, remembered?: ReadonlyMap<string, CompartmentConfig>): FurnitureConfig {
+  const next = resizeFurniture(f, rows, cols, remembered);
   return { ...next, name: renameForSize(f.name, sizeLabel(f), sizeLabel(next)) };
 }
 
@@ -316,14 +316,20 @@ export function changeMedia(f: FurnitureConfig, media: ShelfMedia): FurnitureCon
   return { ...f, media, defaultCapacity: capacity, rows, compartments };
 }
 
-/** Changes the grid size, keeping the settings of compartments that still exist. */
-export function resizeFurniture(f: FurnitureConfig, rows: number, cols: number): FurnitureConfig {
+/**
+ * Changes the grid size, keeping the settings of compartments that still
+ * exist. A position that comes back takes its settings from `remembered`
+ * (keyed "row:col"), if given: the builder keeps what a smaller size dropped,
+ * so shrinking a shelf and growing it again brings back its blocked cubes and
+ * capacities.
+ */
+export function resizeFurniture(f: FurnitureConfig, rows: number, cols: number, remembered?: ReadonlyMap<string, CompartmentConfig>): FurnitureConfig {
   const old = new Map(f.compartments.map((c) => [`${c.row}:${c.col}`, c]));
   const compartments: CompartmentConfig[] = [];
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
-      const prev = old.get(`${row}:${col}`);
-      compartments.push(prev ? { ...prev } : { row, col, status: "available", capacity: null });
+      const prev = old.get(`${row}:${col}`) ?? remembered?.get(`${row}:${col}`);
+      compartments.push(prev ? { ...prev, row, col } : { row, col, status: "available", capacity: null });
     }
   }
   return { ...f, rows, cols, compartments };

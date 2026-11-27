@@ -9,6 +9,8 @@ import {
   newFurniture,
   placementByPosition,
   relayoutMoves,
+  resizeAndRename,
+  type CompartmentConfig,
   withoutRemovedOptions,
   type FurnitureConfig,
   type ShelfConfig,
@@ -189,5 +191,28 @@ describe("relayoutMoves: which records really change compartment", () => {
     // 14 open cubes × 5 records: 70 LPs stay on the shelf, 230 don't fit any more.
     expect(off).toHaveLength(230);
     expect(moves.every((m) => m.recordId.startsWith("lp"))).toBe(true);
+  });
+});
+
+describe("resizing a shelf", () => {
+  it("keeps blocked cubes and own capacities that still fit, and brings back the ones a smaller size dropped", () => {
+    const living = demoConfig().furniture.find((f) => f.media === "lp")!;
+    living.compartments = living.compartments.map((c) => (c.row === 3 && c.col === 0 ? { ...c, capacity: 60 } : c));
+    // Down to one row: the turntable cubes (row 2) and the capacity in row 4 are dropped…
+    const small = resizeAndRename(living, 1, 4);
+    expect(small.name).toBe(living.name);
+    expect(blockedCells(small)).toEqual([]);
+    const dropped = new Map<string, CompartmentConfig>(living.compartments.filter((c) => c.row >= 1).map((c) => [`${c.row}:${c.col}`, c]));
+    // …and growing back with what was dropped restores them.
+    const back = resizeAndRename(small, 4, 4, dropped);
+    expect(blockedCells(back)).toEqual(["1:1", "1:2"]);
+    expect(back.compartments.find((c) => c.row === 3 && c.col === 0)?.capacity).toBe(60);
+    // Without it, the new compartments are open, with the shelf's capacity.
+    expect(blockedCells(resizeAndRename(small, 4, 4))).toEqual([]);
+  });
+
+  it("renames a shelf whose name carries its size", () => {
+    const tower = newFurniture("tower_1x5", 0, "lp");
+    expect(resizeAndRename(tower, 5, 3).name).toBe("Tower 3×5");
   });
 });

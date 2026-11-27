@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SORT_LEVELS, type ShelfMedia, type SortLevel } from "@/lib/layout";
 import {
   changeMedia,
@@ -15,6 +15,7 @@ import {
   suggestedShelves,
   uniqueShelfName,
   templateSizeLabel,
+  type CompartmentConfig,
   type FurnitureConfig,
   type ShelfConfig,
   type StoredRecord,
@@ -34,6 +35,71 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 const field = "flex flex-col gap-1 text-sm text-muted";
 const control = "rounded-[18px] border border-input-line bg-white px-3.5 py-2 text-[15px] text-ink disabled:opacity-50";
+
+/**
+ * A number you can clear and type over, as on a phone: what you type stays as
+ * text while you type, and the value is checked (rounded, kept between min
+ * and max) only when you leave the field or press Enter, so "5" never becomes
+ * "15" and a shelf is never resized to an in-between value. Left empty, it
+ * goes back to its value, or to null with `allowEmpty` (a compartment's own
+ * capacity, where empty means the shelf's).
+ */
+function NumberField({
+  value,
+  min,
+  max,
+  onCommit,
+  allowEmpty = false,
+  className = control,
+  placeholder,
+  autoFocus,
+}: {
+  value: number | null;
+  min: number;
+  max: number;
+  onCommit: (value: number | null) => void;
+  allowEmpty?: boolean;
+  className?: string;
+  placeholder?: string;
+  autoFocus?: boolean;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const commit = () => {
+    if (text === null) return;
+    setText(null);
+    const typed = text.trim();
+    if (typed === "") {
+      if (allowEmpty && value !== null) onCommit(null);
+      return;
+    }
+    const next = clamp(Number(typed), min, max);
+    if (next !== value) onCommit(next);
+  };
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      placeholder={placeholder}
+      autoFocus={autoFocus}
+      value={text ?? (value === null ? "" : String(value))}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        commit();
+      }}
+      className={className}
+    />
+  );
+}
+
+/** A shelf's automatic name: its template's, with its size ("Cube shelf 3×2", "Tower 1×5", "Record box"). */
+function automaticName(t: Translator["t"], f: FurnitureConfig): string {
+  return renameForSize(shelfName(t, f.template), templateSizeLabel(f.template), sizeLabel(f));
+}
 
 type Counts = Record<ShelfMedia | "other", number>;
 
@@ -168,7 +234,8 @@ export function SetupView({
     });
 
   const setSlack = (value: number) => setDraft((d) => ({ ...d, settings: { ...d.settings, slackPct: clamp(value, 0, 50) } }));
-  const canGenerate = draft.furniture.length > 0 && draft.furniture.every((f) => f.name.trim());
+  const named = draft.furniture.every((f) => f.name.trim());
+  const canGenerate = draft.furniture.length > 0 && named;
 
   return (
     <div className="flex flex-col gap-6">
@@ -222,15 +289,19 @@ export function SetupView({
         onThickness={(v) => setDraft((d) => ({ ...d, settings: { ...d.settings, thicknessByFormat: v } }))}
       />
 
-      <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-input-line/60 bg-wall/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <button type="button" disabled={!canGenerate || app.busy} onClick={() => setPreview(app.previewMap(draft))} className={`${btnPrimary} flex-1`}>
-          {t("builder.generate")}
-        </button>
-        {app.data?.config && (
-          <button type="button" onClick={onDone} className={btnSecondary}>
-            {t("common.cancel")}
+      <div className="sticky bottom-0 -mx-4 flex flex-col gap-1.5 border-t border-input-line/60 bg-wall/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+        {/* Why the button is greyed out. */}
+        {!named && <p className="text-sm font-semibold text-warning">{t("builder.namesNeeded")}</p>}
+        <div className="flex gap-2">
+          <button type="button" disabled={!canGenerate || app.busy} onClick={() => setPreview(app.previewMap(draft))} className={`${btnPrimary} flex-1`}>
+            {t("builder.generate")}
           </button>
-        )}
+          {app.data?.config && (
+            <button type="button" onClick={onDone} className={btnSecondary}>
+              {t("common.cancel")}
+            </button>
+          )}
+        </div>
       </div>
 
       {preview && (
@@ -286,7 +357,7 @@ function ShelfCard({
   const { t } = useI18n();
   const holds = shelfHolds(f);
   return (
-    <article className={`${card} flex flex-wrap items-center gap-3 p-3`} aria-label={f.name}>
+    <article className={`${card} flex flex-wrap items-center gap-3 p-3`} aria-label={f.name.trim() || t("builder.nameMissing")}>
       <MiniFurniture
         rows={f.rows}
         cols={f.cols}
@@ -294,7 +365,11 @@ function ShelfCard({
         box={isBoxTemplate(f.template)}
       />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-display text-lg text-ink">{f.name}</p>
+        {f.name.trim() ? (
+          <p className="truncate font-display text-lg text-ink">{f.name}</p>
+        ) : (
+          <p className="text-sm font-semibold text-warning">{t("builder.nameMissing")}</p>
+        )}
         <p className="truncate text-sm text-muted">
           {t("builder.cardLine", { media: t(`media.${f.media}`), template: t(`templates.${f.template}`), rows: f.rows, cols: f.cols })}
         </p>
@@ -363,11 +438,21 @@ function ShelfBuilder({
   // A name that changes with the size stays unique among the shelves.
   const otherNames = all.filter((o) => o.key !== f.key).map((o) => o.name);
   const unique = (before: FurnitureConfig, next: FurnitureConfig) => (next.name === before.name ? next : { ...next, name: uniqueShelfName(next.name, otherNames) });
-  const setMedia = (media: ShelfMedia) =>
+  // What a smaller size dropped (blocked cubes, own capacities), so growing the shelf again brings it back.
+  const dropped = useRef(new Map<string, CompartmentConfig>());
+  const resize = (rows: number, cols: number) => {
+    for (const c of f.compartments) if (c.row >= rows || c.col >= cols) dropped.current.set(`${c.row}:${c.col}`, c);
+    const remembered = new Map(dropped.current);
+    onChange((x) => unique(x, resizeAndRename(x, rows, cols, remembered)));
+  };
+  const setMedia = (media: ShelfMedia) => {
+    // Rows of CDs and rows of cubes don't match: what was dropped no longer applies.
+    dropped.current.clear();
     onChange((x) => {
       const next = changeMedia(x, media);
       return unique(x, { ...next, name: renameForSize(x.name, sizeLabel(x), sizeLabel(next)) });
     });
+  };
 
   const arithmetic =
     holds.overrides > 0
@@ -388,7 +473,21 @@ function ShelfBuilder({
         <div className="grid grid-cols-2 gap-3">
           <label className={`${field} col-span-2`}>
             {t("builder.name")}
-            <input value={f.name} maxLength={60} onChange={(e) => onChange((x) => ({ ...x, name: e.target.value }))} className={control} />
+            <input
+              value={f.name}
+              maxLength={60}
+              aria-invalid={!f.name.trim()}
+              aria-describedby={f.name.trim() ? undefined : `${id}-name-missing`}
+              onChange={(e) => onChange((x) => ({ ...x, name: e.target.value }))}
+              // Left empty, it gets its automatic name back ("Cube shelf 4×4"): a shelf always has a name.
+              onBlur={() => !f.name.trim() && onChange((x) => (x.name.trim() ? x : { ...x, name: uniqueShelfName(automaticName(t, x), otherNames) }))}
+              className={control}
+            />
+            {!f.name.trim() && (
+              <span id={`${id}-name-missing`} className="text-xs font-semibold text-warning">
+                {t("builder.nameMissing")}
+              </span>
+            )}
           </label>
           <label className={field}>
             {t("builder.template")}
@@ -396,6 +495,7 @@ function ShelfBuilder({
               value={f.template}
               onChange={(e) => {
                 const id = e.target.value as TemplateId;
+                dropped.current.clear();
                 onChange((x) => unique(x, withTemplate(t, x, id)));
               }}
               className={control}
@@ -419,45 +519,21 @@ function ShelfBuilder({
           </label>
           <label className={field}>
             {t("builder.rows")}
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={maxRows(f.template, f.media)}
-              value={f.rows}
-              onChange={(e) => onChange((x) => unique(x, resizeAndRename(x, clamp(Number(e.target.value), 1, maxRows(x.template, x.media)), x.cols)))}
-              className={control}
-            />
+            <NumberField value={f.rows} min={1} max={maxRows(f.template, f.media)} onCommit={(rows) => rows !== null && resize(rows, f.cols)} />
           </label>
           <label className={field}>
             {t("builder.cols")}
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={MAX_COLS}
-              value={f.cols}
-              onChange={(e) => onChange((x) => unique(x, resizeAndRename(x, x.rows, clamp(Number(e.target.value), 1, MAX_COLS))))}
-              className={control}
-            />
+            <NumberField value={f.cols} min={1} max={MAX_COLS} onCommit={(cols) => cols !== null && resize(f.rows, cols)} />
           </label>
           {rowsPerCube(f.template, f.media) === 2 && <p className="col-span-2 -mt-1 text-xs text-muted">{t("builder.cdRows")}</p>}
           <label className={field}>
             {t("builder.perCompartment")}
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={1000}
-              value={f.defaultCapacity}
-              onChange={(e) => onChange((x) => ({ ...x, defaultCapacity: clamp(Number(e.target.value), 1, 1000) }))}
-              className={control}
-            />
+            <NumberField value={f.defaultCapacity} min={1} max={1000} onCommit={(capacity) => capacity !== null && onChange((x) => ({ ...x, defaultCapacity: capacity }))} />
           </label>
           <label className={field}>
             {t("builder.freeSpace")}
             <span className="flex items-center gap-2">
-              <input type="number" inputMode="numeric" min={0} max={50} value={slackPct} onChange={(e) => onSlack(Number(e.target.value))} className={`${control} w-full`} />
+              <NumberField value={slackPct} min={0} max={50} onCommit={(slack) => slack !== null && onSlack(slack)} className={`${control} w-full`} />
               <span aria-hidden>%</span>
             </span>
           </label>
@@ -539,21 +615,20 @@ function ShelfBuilder({
           <div className={`${card} flex flex-wrap items-end gap-2 p-3 text-sm`}>
             <label className={field}>
               {t("builder.capacityOf", { place: slotPlace(editing, f, t) })}
-              <input
-                type="number"
-                inputMode="numeric"
+              <NumberField
+                key={`${editing.row}:${editing.col}`}
+                value={editingCell.capacity ?? null}
                 min={1}
                 max={1000}
+                allowEmpty
                 autoFocus
                 placeholder={String(f.defaultCapacity)}
-                value={editingCell.capacity ?? ""}
-                onChange={(e) => {
-                  const value = e.target.value === "" ? null : clamp(Number(e.target.value), 1, 1000);
+                onCommit={(value) =>
                   onChange((x) => ({
                     ...x,
                     compartments: x.compartments.map((c) => (c.row === editing.row && c.col === editing.col ? { ...c, capacity: value } : c)),
-                  }));
-                }}
+                  }))
+                }
                 className={`${control} w-28`}
               />
             </label>
