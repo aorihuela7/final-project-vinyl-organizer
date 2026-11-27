@@ -133,8 +133,16 @@ export function OutOfShelfPanel({
   const backFrom = (r: StoredRecord) => (r.temp_location_id ? null : (returned.get(r.id) ?? null));
   const shown = records.filter((r) => r.temp_location_id || backFrom(r));
   if (shown.length === 0) return null;
-  const byPlace = locations
-    .map((l) => ({ location: l, name: localizePlaceName(l.name, locale), items: shown.filter((r) => (r.temp_location_id ?? backFrom(r)) === l.id) }))
+  // By place, as named in the current language: a place picked in two languages (before names followed the language) is one group.
+  const groups = new Map<string, { key: string; name: string; ids: Set<string> }>();
+  for (const l of locations) {
+    const name = localizePlaceName(l.name, locale);
+    const group = groups.get(name.toLocaleLowerCase()) ?? { key: l.id, name, ids: new Set<string>() };
+    group.ids.add(l.id);
+    groups.set(name.toLocaleLowerCase(), group);
+  }
+  const byPlace = [...groups.values()]
+    .map(({ key, name, ids }) => ({ key, name, items: shown.filter((r) => ids.has(r.temp_location_id ?? backFrom(r) ?? "")) }))
     .filter((g) => g.items.length > 0);
   const putBack = async (r: StoredRecord) => {
     const from = r.temp_location_id;
@@ -148,8 +156,8 @@ export function OutOfShelfPanel({
     <details className={`${card} p-3`} open={out.length <= 3}>
       <summary className="cursor-pointer font-display text-lg text-ink">{out.length > 0 ? t("temp.panelTitle", { count: out.length }) : t("temp.allBack")}</summary>
       <div ref={list} className="mt-2 grid gap-3">
-        {byPlace.map(({ location, name, items }) => (
-          <section key={location.id} aria-label={name}>
+        {byPlace.map(({ key, name, items }) => (
+          <section key={key} aria-label={name}>
             <h3 className="mb-1 border-b-2 border-brass pb-0.5 text-[13px] font-semibold text-muted">{name}</h3>
             <ul className="grid gap-1">
               {items.map((r) => {

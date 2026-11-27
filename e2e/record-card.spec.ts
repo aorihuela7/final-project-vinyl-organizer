@@ -49,7 +49,10 @@ function stored(artist: string, title: string, i: number) {
 const LONG_TITLE = "Fito Páez 4: Standing On The Shoulder Of Giants, The Deluxe Edition";
 
 /** Saves the collection and Bench, 8 records in each compartment (sort order: artist, then title), then opens the map. */
-async function seed(page: Page, { locale = "en", artists = ARTISTS }: { locale?: string; artists?: typeof ARTISTS } = {}) {
+async function seed(
+  page: Page,
+  { locale = "en", artists = ARTISTS, out = [] }: { locale?: string; artists?: typeof ARTISTS; out?: Array<[record: number, place: string]> } = {},
+) {
   const list = artists.flatMap(([artist, count]) =>
     Array.from({ length: count }, (_, n): [string, string] => {
       const title = `${artist} ${n + 1}`;
@@ -67,8 +70,10 @@ async function seed(page: Page, { locale = "en", artists = ARTISTS }: { locale?:
     },
     placement: records.map((r, i) => [r.id, `0:0:${i < 8 ? 0 : 1}`]),
     events: [],
-    locations: [],
+    locations: out.map(([, name], i) => ({ id: `loc-${i}`, name })),
   };
+  // Records already taken out, each to its own place.
+  out.forEach(([index], i) => Object.assign(records[index]!, { temp_location_id: `loc-${i}`, taken_out_at: new Date().toISOString() }));
   await page.context().addCookies([{ name: "locale", value: locale, url: "http://localhost:3000" }]);
   await page.addInitScript((value) => {
     if (sessionStorage.getItem("seeded")) return;
@@ -299,4 +304,14 @@ test("the position in a compartment with room matches its drawing", async ({ pag
   await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("Bench, column 2, about 38% in from the left");
   await page.getByRole("listbox").getByRole("option").first().click();
   await expect(recordCard(page).getByText("Record 8 of 8, about 38% in from the left")).toBeVisible();
+});
+
+test("a place picked in two languages is one place", async ({ page }) => {
+  // Picked as "Bolso de las fechas" (the Spanish name before it changed) and as "Gig bag".
+  await seed(page, { out: [[0, "Bolso de las fechas"], [1, "Gig bag"]] });
+  await tracklists(page);
+  await open(page);
+  await expect(page.getByText("2 records taken out")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Gig bag" })).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Gig bag" }).getByRole("listitem")).toHaveCount(2);
 });
