@@ -56,7 +56,7 @@ describe("telling a dropped connection apart", () => {
 
 describe("what people are told", () => {
   it("says there's no connection instead of “TypeError: Failed to fetch”", () => {
-    expect(renderMsg(en, errorReason(new TypeError("Failed to fetch"), fallback))).toBe("No connection. Check your internet connection and try again.");
+    expect(renderMsg(en, errorReason(new TypeError("Failed to fetch"), fallback))).toBe("No connection. Check your internet and try again.");
     expect(renderMsg(es, errorReason(new TypeError("Failed to fetch"), fallback, msg("errors.offlineSave")))).toBe("No hay conexión, así que no se guardó nada. Vuelve a intentarlo.");
   });
 

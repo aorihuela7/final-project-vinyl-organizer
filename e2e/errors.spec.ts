@@ -77,7 +77,7 @@ test("Discogs search errors are translated, and a busy search tries again by its
   const dialog = await openAddRecord(page);
 
   await dialog.getByRole("searchbox").fill("Kind of Blue Miles Davis");
-  await expect(dialog.getByText("Demasiadas búsquedas seguidas. Se vuelve a intentar en unos segundos…")).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByText("Demasiadas búsquedas seguidas. Volvemos a intentarlo en unos segundos…")).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: `test-results/search-busy-${test.info().project.name}.png` });
   await expect(dialog.getByRole("button", { name: /Miles Davis/ })).toBeVisible({ timeout: 15_000 });
   expect(searches).toBe(2);

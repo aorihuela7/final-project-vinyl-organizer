@@ -692,7 +692,7 @@
     }
   },
   "errors": {
-    "offline": "No connection. Check your internet connection and try again.",
+    "offline": "No connection. Check your internet and try again.",
     "offlineSave": "No connection, so nothing was saved. Try again.",
     "signedOut": "Your session ended. Sign in again to continue.",
     "tooMany": "Too many requests in a row. Wait a moment and try again.",
