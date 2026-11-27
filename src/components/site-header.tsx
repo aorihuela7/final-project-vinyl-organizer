@@ -49,6 +49,7 @@ export function SiteHeader() {
         <button
           type="button"
           onClick={showHelp}
+          data-tour="help"
           aria-label={t("header.helpLabel")}
           className="rounded-pill px-2 py-1.5 font-semibold text-ink hover:underline"
         >

@@ -37,6 +37,9 @@ test("the tour is offered on the first demo visit and walks through seven steps"
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(marker).toHaveCount(0);
   await expect(foundSlot).toHaveCount(0);
+  // Started from the offer, which is gone: focus goes to the search (to Help on touch screens, so no keyboard pops up).
+  if (testInfo.project.name === "mobile") await expect(page.getByRole("button", { name: /^Help/ })).toBeFocused();
+  else await expect(page.getByLabel("Search for an artist or a title in your collection")).toBeFocused();
   await page.reload();
   await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("dialog", { name: "Want a quick tour?" })).toHaveCount(0);

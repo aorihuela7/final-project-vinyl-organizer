@@ -54,6 +54,16 @@ export function useTourSteps(views: readonly MediaView[], config: ShelfConfig | 
   return { steps, sample };
 }
 
+/**
+ * Where focus goes when the tour ends and what started it is gone (the offer
+ * closed): the search field, where the tour began. On touch screens Help
+ * instead, so the keyboard doesn't pop up over the shelf.
+ */
+function fallbackFocus(): HTMLElement | null {
+  const fine = window.matchMedia("(pointer: fine)").matches;
+  return document.querySelector<HTMLElement>(fine ? '[data-tour="search"] input' : '[data-tour="help"]');
+}
+
 function readLocal(): TourStatus | null {
   try {
     const v = localStorage.getItem(LOCAL_KEY);
@@ -190,10 +200,10 @@ const PAD = 8;
 
 /**
  * The tour itself: a spotlight around the real element and a popover next to
- * it, with Back, Next, Skip, and progress. Focus moves into the popover, Esc
- * closes, the arrow keys move between steps, and focus returns at the end.
- * `onStep` tells the page which step is open, so it can show what the step
- * talks about.
+ * it, with Back, Next, Skip, and progress. Focus moves into the popover and
+ * stays on Next while each new step is read out, Esc closes, the arrow keys
+ * move between steps, and focus returns at the end. `onStep` tells the page
+ * which step is open, so it can show what the step talks about.
  */
 export function TourOverlay({ steps, onEnd, onStep }: { steps: TourStep[]; onEnd: (finished: boolean) => void; onStep?: (id: TourStepId) => void }) {
   const { t } = useI18n();
@@ -214,7 +224,11 @@ export function TourOverlay({ steps, onEnd, onStep }: { steps: TourStep[]; onEnd
 
   useEffect(() => {
     returnTo.current = document.activeElement as HTMLElement | null;
-    return () => returnTo.current?.focus?.();
+    return () => {
+      // Back to what started the tour (Help); when it's gone (the offer closed), somewhere useful rather than the page.
+      const opener = returnTo.current;
+      (opener && opener !== document.body && opener.isConnected ? opener : fallbackFocus())?.focus();
+    };
   }, []);
 
   // Open each step, then find and frame its element.
@@ -332,15 +346,18 @@ export function TourOverlay({ steps, onEnd, onStep }: { steps: TourStep[]; onEnd
         className="absolute overflow-hidden rounded-card bg-paper shadow-sheet"
         style={style}
       >
-        <div className="surface-walnut flex items-baseline justify-between gap-3 px-4 py-2">
-          <h2 id="tour-title" className="font-display text-lg">
-            {t(`tour.steps.${step.id}.title`)}
-          </h2>
-          <span className="text-xs opacity-85 tabular-nums">{t("tour.progress", { n: index + 1, total: steps.length })}</span>
+        {/* Focus stays on Next from step to step, so each new title, progress, and text is announced from here. */}
+        <div aria-live="polite" aria-atomic="true">
+          <div className="surface-walnut flex items-baseline justify-between gap-3 px-4 py-2">
+            <h2 id="tour-title" className="font-display text-lg">
+              {t(`tour.steps.${step.id}.title`)}
+            </h2>
+            <span className="text-xs opacity-85 tabular-nums">{t("tour.progress", { n: index + 1, total: steps.length })}</span>
+          </div>
+          <p id="tour-text" className="px-4 pt-3 text-sm text-ink">
+            {step.text ?? t(`tour.steps.${step.id}.text`)}
+          </p>
         </div>
-        <p id="tour-text" className="px-4 pt-3 text-sm text-ink">
-          {step.text ?? t(`tour.steps.${step.id}.text`)}
-        </p>
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-4">
           {!last ? (
             <button type="button" onClick={() => onEnd(false)} className="text-sm font-semibold text-ink underline underline-offset-2">
