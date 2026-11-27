@@ -14,7 +14,7 @@ import { useI18n } from "@/i18n/client";
 import { Banner, card } from "../ui";
 import { BrassRail } from "../app/brass-rail";
 import { CompartmentSheet } from "../app/compartment-sheet";
-import { focusRecordCard, focusSearch, jumpToSlot } from "../app/map-focus";
+import { focusRecordCard, focusSearch, jumpToSlot, slotButton } from "../app/map-focus";
 import { MapView } from "../app/map-view";
 import { RecordCard, RecordCardEmpty, findLocation } from "../app/record-details";
 import { SearchPanel } from "../app/search-panel";
@@ -149,6 +149,11 @@ export function GuestShelf({ token }: { token: string }) {
   };
   const tryRow = tryArtistList.length > 0 ? <TryRecords artists={tryArtistList} onPick={pick} pickRandom={() => randomRecordId(placed)} /> : null;
   const location = shownOpen ? findLocation(views, shownOpen) : null;
+  // Closing the card on a phone does what "Show on the map" does: the outlined compartment comes into view, with focus.
+  const closeSheet = (id: string) => {
+    setOpenRecord(null);
+    if (!touring) showFound(id);
+  };
   const card_ = record ? (
     <RecordCard
       key={record.id}
@@ -158,7 +163,7 @@ export function GuestShelf({ token }: { token: string }) {
       config={config}
       byId={byId}
       locations={shelf.locations}
-      onClose={wide ? undefined : () => setOpenRecord(null)}
+      onClose={wide ? undefined : () => closeSheet(record.id)}
       headingId={wide ? "record-card-title" : "record-sheet-title"}
       onPickRecord={(id) => {
         setOpenRecord(id);
@@ -235,7 +240,13 @@ export function GuestShelf({ token }: { token: string }) {
         )}
       </div>
       {!wide && card_ && (
-        <Sheet bare title={record!.title} labelledBy="record-sheet-title" onClose={() => setOpenRecord(null)}>
+        <Sheet
+          bare
+          title={record!.title}
+          labelledBy="record-sheet-title"
+          onClose={() => closeSheet(record!.id)}
+          focusAfter={() => (touring ? null : slotButton(location?.slot.id))}
+        >
           {card_}
         </Sheet>
       )}

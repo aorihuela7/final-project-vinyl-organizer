@@ -15,6 +15,12 @@ export function jumpToSlot(slotId: string) {
   cell.querySelector<HTMLElement>('[role="button"]')?.focus({ preventScroll: true });
 }
 
+/** A compartment's button on the map, or null when the compartment isn't drawn. */
+export function slotButton(slotId: string | null | undefined): HTMLElement | null {
+  if (!slotId) return null;
+  return document.querySelector<HTMLElement>(`[data-map] [data-slot="${CSS.escape(slotId)}"] [role="button"]`);
+}
+
 /**
  * After a pick made with the keyboard: the record card's heading gets focus
  * once the card is drawn (two frames later, after a sheet that closed has

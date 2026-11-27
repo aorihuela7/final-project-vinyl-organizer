@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/client";
 
 /**
  * A bottom sheet on phones, a centered panel on larger screens. Escape and the
  * backdrop close it; focus stays inside while it's open and returns after.
  * `bare` drops the header so the content brings its own (the record card's walnut band).
+ * `labelledBy` names the dialog: one id, or several (a bare sheet named by its
+ * content's title and its place); without it the header's title names it.
  */
 export function Sheet({
   title,
@@ -15,6 +17,7 @@ export function Sheet({
   labelledBy,
   wide = false,
   bare = false,
+  focusAfter,
 }: {
   title: ReactNode;
   onClose: () => void;
@@ -23,6 +26,8 @@ export function Sheet({
   /** Wider on larger screens (the compartment view). */
   wide?: boolean;
   bare?: boolean;
+  /** Where focus goes once it closes, instead of back to what had focus when it opened (null: there, as usual). */
+  focusAfter?: () => HTMLElement | null;
 }) {
   const { t } = useI18n();
   const panel = useRef<HTMLDivElement>(null);
@@ -33,6 +38,11 @@ export function Sheet({
   const lastInside = useRef<HTMLElement | null>(null);
   // The parent re-renders often (a sync redraws the app on every page): the latest onClose is used, and the effect below runs once.
   const close = useEffectEvent(() => onClose());
+  // Read when it closes: the latest one.
+  const after = useRef(focusAfter);
+  useLayoutEffect(() => {
+    after.current = focusAfter;
+  });
 
   useEffect(() => {
     const el = panel.current;
@@ -70,8 +80,9 @@ export function Sheet({
       document.removeEventListener("keydown", onKey);
       el.removeEventListener("focusin", onFocusIn);
       document.body.style.overflow = overflow;
-      // Back where the user was, without scrolling the page to it (the opener may be far up the map).
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      // Back where the user was, or where the caller says, without scrolling the page to it (it may be far up the map).
+      const target = after.current?.() ?? (opener?.isConnected ? opener : null);
+      target?.focus({ preventScroll: true });
     };
   }, [opener]);
 

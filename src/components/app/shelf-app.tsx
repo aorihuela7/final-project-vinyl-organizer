@@ -37,7 +37,7 @@ import { AddRecord } from "./add-record";
 import { MoveList } from "./move-list";
 import { CollectionPanel } from "./collection-panel";
 import { useShelfApp, type Notice } from "./use-shelf-app";
-import { focusMapTab, focusRecordCard, focusSearch, jumpToSlot } from "./map-focus";
+import { focusMapTab, focusRecordCard, focusSearch, jumpToSlot, slotButton } from "./map-focus";
 import { useI18n } from "@/i18n/client";
 import { renderMsg } from "@/i18n/core";
 import { scrollBehavior } from "@/lib/motion";
@@ -406,6 +406,15 @@ export function ShelfApp() {
     // Picked with Enter: the card's heading gets focus, instead of leaving the card dozens of Tabs away.
     if (keyboard) focusRecordCard();
   };
+  /**
+   * Closing the record card on a phone does what "Show on the map" does: its compartment, outlined, comes into
+   * view, and focus goes to it rather than to the search (which would open the keyboard over the shelf). Not
+   * while the tour shows its example record.
+   */
+  const closeRecordSheet = (id: string) => {
+    setOpenRecord(null);
+    if (!touring) showFound(id);
+  };
   const tryRecords = (centered: boolean) => (
     <TryRecords artists={tryArtistList} onPick={pick} pickRandom={() => randomRecordId(placed)} centered={centered} />
   );
@@ -733,7 +742,13 @@ export function ShelfApp() {
       )}
 
       {recordInSheet && config && !wide && (
-        <Sheet bare title={recordInSheet.title} labelledBy="record-sheet-title" onClose={() => setOpenRecord(null)}>
+        <Sheet
+          bare
+          title={recordInSheet.title}
+          labelledBy="record-sheet-title"
+          onClose={() => closeRecordSheet(recordInSheet.id)}
+          focusAfter={() => (touring ? null : slotButton(sheetLocation?.slot.id))}
+        >
           <RecordCard
             key={recordInSheet.id}
             headingId="record-sheet-title"
@@ -742,7 +757,7 @@ export function ShelfApp() {
             views={views}
             config={config}
             byId={byId}
-            onClose={() => setOpenRecord(null)}
+            onClose={() => closeRecordSheet(recordInSheet.id)}
             onPickRecord={(id) => {
               setOpenRecord(id);
               showFound(id);
