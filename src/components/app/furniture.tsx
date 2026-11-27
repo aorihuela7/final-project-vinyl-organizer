@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
+import type { PlateLineText } from "@/lib/visual/plates";
 
 /** Widest a compartment gets on the map, so a tower doesn't fill the screen. */
 export const MAX_CELL_PX = 190;
@@ -195,22 +196,27 @@ function Interior({ children, blocked, found, aspect = 1, interactive, ariaLabel
   );
 }
 
-export type PlateLineText = { lead?: string; text: string };
+export type { PlateLineText };
 
 /**
  * A brass nameplate, engraved and screwed to the wood (not a button): one
- * line for letter ranges, two only in the genre case.
- * In a narrow compartment a single genre line breaks into the genre over its range.
+ * line for letter ranges, two only in the genre case. Narrow compartments
+ * (phones) get a compact plate: no screws and less padding under 100 px, a
+ * smaller face under 80 px, and the range written tight ("Ma–Mo") when even
+ * that doesn't fit, so a two-letter range is never cut. In a narrow
+ * compartment a single genre line breaks into the genre over its range.
  */
 export function Plate({ lines, title }: { lines: Array<string | PlateLineText>; title?: string }) {
   const single = lines.length === 1;
   return (
     <span
       title={title}
-      className="surface-plate mx-auto block max-w-[92%] truncate px-3.5 py-[3px] text-center font-display text-sm leading-[1.2] @max-[80px]:px-1.5 @max-[80px]:text-xs @max-[80px]:before:hidden @max-[80px]:after:hidden"
+      className="surface-plate mx-auto block max-w-[92%] truncate px-3.5 py-[3px] text-center font-display text-sm leading-[1.2] @max-[100px]:px-1.5 @max-[100px]:before:hidden @max-[100px]:after:hidden @max-[80px]:text-xs @max-[64px]:max-w-full"
     >
       {lines.map((line, i) => {
-        const { lead, text } = typeof line === "string" ? { lead: undefined, text: line } : line;
+        const { lead, text, tight } = typeof line === "string" ? { lead: undefined, text: line, tight: undefined } : line;
+        // Year ranges ("1972 – 1979") need the tight form sooner than letter ranges ("Ma – Mo").
+        const long = text.length > 7;
         return (
           <span key={i} className="block truncate">
             {lead && (
@@ -218,7 +224,16 @@ export function Plate({ lines, title }: { lines: Array<string | PlateLineText>; 
                 <span className={single ? "@max-[80px]:block @max-[80px]:truncate" : ""}>{lead}</span>{" "}
               </>
             )}
-            <span className={lead && single ? "@max-[80px]:block @max-[80px]:truncate" : ""}>{text}</span>
+            <span className={lead && single ? "@max-[80px]:block @max-[80px]:truncate" : ""}>
+              {tight ? (
+                <>
+                  <span className={long ? "@max-[80px]:hidden" : "@max-[64px]:hidden"}>{text}</span>
+                  <span className={long ? "hidden @max-[80px]:inline" : "hidden @max-[64px]:inline"}>{tight}</span>
+                </>
+              ) : (
+                text
+              )}
+            </span>
           </span>
         );
       })}

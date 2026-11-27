@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildIndex, traverse, type LayoutRecord, type Placement, type SortSettings } from "@/lib/layout";
 import { rec, shelf } from "@/lib/layout/test-helpers";
-import { firstLetter, letterRange, plateLabels, plateText, twoLetters, yearRange, type Plate } from "./plates";
+import { firstLetter, letterRange, plateLabels, plateLines, plateText, tightRange, twoLetters, yearRange, type Plate } from "./plates";
 
 /** Lays out compartments exactly as given (each inner array is one compartment, in order) and returns their plates as text. */
 function plates(compartments: LayoutRecord[][], settings: SortSettings): string[][] {
@@ -48,6 +48,24 @@ describe("letters", () => {
     expect(letterRange("Sabina", "Sting", "Sade", "Supertramp")).toBe("Sa – St");
   });
 
+  it("never reads backwards: under one letter, the end shows at least as many letters as the start", () => {
+    // The next compartment starts with T, so the end alone would be "S".
+    expect(letterRange("Sabina", "Sting", "Sade", "Tame Impala")).toBe("Sa – St");
+    // One letter at the start and two at the end still reads forwards.
+    expect(letterRange("Sabina", "Sting", "Rosalía", "Supertramp")).toBe("S – St");
+    // Different first letters keep one letter where the neighbor differs.
+    expect(letterRange("Sabina", "Tom Waits", "Sade", "Ubago")).toBe("Sa – T");
+  });
+
+  it("collapses to one value when both ends become the same", () => {
+    expect(letterRange("John Coltrane", "John Coltrane", "John Coltrane", "Kate Bush")).toBe("Jo");
+    const p = plates(
+      [artists("Janis Joplin", "John Coltrane"), artists("John Coltrane", "John Coltrane"), artists("John Coltrane", "John Coltrane"), artists("Kate Bush")],
+      byArtist,
+    );
+    expect(p).toEqual([["J – Jo"], ["Jo"], ["Jo"], ["K"]]);
+  });
+
   it("shows years whole", () => {
     expect(yearRange(1972, 1979)).toBe("1972 – 1979");
     expect(yearRange(1975, 1975)).toBe("1975");
@@ -69,6 +87,24 @@ describe("plates on Ale's shelf (the plan's examples)", () => {
       byArtist,
     );
     expect(shelfPlates.slice(0, 5)).toEqual([["# – Al"], ["Al – Ba"], ["Ba – Bo"], ["Bo – Ch"], ["Ch – Da"]]);
+  });
+});
+
+describe("plates written tight for narrow compartments", () => {
+  it("drops the spaces around the dash, and nothing else", () => {
+    expect(tightRange("Ma – Mo")).toBe("Ma–Mo");
+    expect(tightRange("1972 – 1979")).toBe("1972–1979");
+    expect(tightRange("Jo")).toBe("Jo");
+  });
+
+  it("offers the tight form only where it's shorter", () => {
+    const [, second] = fullOf([artists("Abba", "Madonna"), artists("Mariah Carey", "Morrissey"), artists("Nina Simone")], byArtist);
+    expect(plateLines(second!, (g) => g, (n) => `${n} genres`)).toEqual([{ text: "Ma – Mo", tight: "Ma–Mo" }]);
+    const [only] = fullOf([artists("Sabina", "Sting")], byArtist);
+    expect(plateLines(only!, (g) => g, (n) => `${n} genres`)).toEqual([{ text: "S" }]);
+    const settings: SortSettings = { levels: ["genre", "artist"], ignoreArticles: false };
+    const [genre] = fullOf([[rec("Abba", { genre: "Pop" }), rec("Cher", { genre: "Pop" })]], settings);
+    expect(plateLines(genre!, (g) => `${g}!`, (n) => `${n} genres`)).toEqual([{ lead: "Pop!", text: "A – C", tight: "A–C" }]);
   });
 });
 
