@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, computeInitial, newFurniture, type ShelfConfig, type StoredRecord } from "./model";
-import { newSince, placeNewRecords } from "./place-new";
+import { needsRelayout, newSince, placeNewRecords } from "./place-new";
 
 const lp = (id: string, artist: string) => ({ id, media: "vinyl", format_group: "lp", artist, title: "T", genre: "Rock" }) as unknown as StoredRecord;
 
@@ -47,5 +47,28 @@ describe("placing what a sync brought", () => {
   it("tells the new records apart from the ones already there", () => {
     const records = [...placedSix, lp("new", "Hendrix")];
     expect([...newSince(records, new Set(placedSix.map((r) => r.id)))]).toEqual(["new"]);
+  });
+});
+
+describe("when a sync lays the whole shelf out again", () => {
+  const record = (i: number, genre: string) => ({ ...lp(`${genre}${i}`, `Artist ${String(i).padStart(3, "0")}`), genre }) as StoredRecord;
+  /** One cube shelf of 4×4 for 80 records each. */
+  const cubes = (section: string | null): ShelfConfig => ({ furniture: [{ ...newFurniture("kallax_4x4", 0, "lp"), section }], settings: DEFAULT_SETTINGS });
+
+  it("does it when most records have no compartment and there's room for them (another collection imported)", () => {
+    const config = cubes(null);
+    const before = Array.from({ length: 40 }, (_, i) => record(i, "Rock"));
+    const { byPosition } = computeInitial(before, config);
+    const after = [...before, ...Array.from({ length: 300 }, (_, i) => record(100 + i, "Jazz"))];
+    expect(needsRelayout(after, config, byPosition)).toBe(true);
+  });
+
+  it("never does it for records outside every section, which no layout places", () => {
+    // A jazz shelf: 100 jazz LPs on it, and 300 rock LPs that have no shelf of their own.
+    const config = cubes("genre:Jazz");
+    const records = [...Array.from({ length: 100 }, (_, i) => record(i, "Jazz")), ...Array.from({ length: 300 }, (_, i) => record(i, "Rock"))];
+    const { byPosition } = computeInitial(records, config);
+    expect(byPosition.size).toBe(100);
+    expect(needsRelayout(records, config, byPosition)).toBe(false);
   });
 });

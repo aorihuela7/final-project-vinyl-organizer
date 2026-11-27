@@ -5,7 +5,7 @@
  * stays where it is, and isn't announced again (the map's banner says so).
  */
 import { collapseMoves, insertRecord, restrictToSection, sortRecords, type Move, type Placement } from "@/lib/layout";
-import { buildViews, groupOf, toLayoutRecord, toSortSettings, type ShelfConfig, type StoredRecord } from "./model";
+import { buildViews, groupOf, offMapReasons, toLayoutRecord, toSortSettings, type ShelfConfig, type StoredRecord } from "./model";
 
 export type PlacedNew = {
   placement: Placement;
@@ -51,4 +51,21 @@ export function placeNewRecords(records: StoredRecord[], config: ShelfConfig, pl
 /** The records a sync brought: in the collection now, not in it before. */
 export function newSince(records: readonly StoredRecord[], before: ReadonlySet<string>): Set<string> {
   return new Set(records.filter((r) => !before.has(r.id)).map((r) => r.id));
+}
+
+/**
+ * True when most records have no compartment and there's room for them, e.g.
+ * after switching from the demo to your own collection: the shelf is laid out
+ * again instead of placing them one by one. A collection that simply doesn't
+ * fit never triggers it, and neither do records that have no place on these
+ * shelves whatever the layout (outside every section of their format): only
+ * records off the map for lack of room count.
+ */
+export function needsRelayout(records: StoredRecord[], config: ShelfConfig, placement: Placement): boolean {
+  const views = buildViews(records, config, placement);
+  const reasonOf = offMapReasons(views);
+  const unplaced = views.reduce((n, v) => n + v.unplaced.filter((r) => reasonOf(r)?.kind === "noRoom").length, 0);
+  const placed = views.reduce((n, v) => n + v.index.sorted.length, 0);
+  const capacity = views.reduce((n, v) => n + v.index.slots.reduce((c, s) => c + s.capacity, 0), 0);
+  return unplaced > 50 && unplaced > placed && capacity - placed >= unplaced / 2;
 }

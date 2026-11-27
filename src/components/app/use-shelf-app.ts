@@ -13,7 +13,7 @@ import { FRESHNESS_CHECK_MS, isStale } from "@/lib/freshness";
 import { knownSignedOut } from "@/lib/auth-hint";
 import { useClerkFailed } from "../use-clerk-failed";
 import { NO_NOTICES, noticeSlots, type NoticeAction, type NoticeSlots } from "@/lib/notice-queue";
-import { newSince, placeNewRecords } from "@/lib/shelf/place-new";
+import { needsRelayout, newSince, placeNewRecords } from "@/lib/shelf/place-new";
 import { addedNotice, summarizeInsert } from "@/lib/shelf/insert-summary";
 import { msg, type Msg } from "@/i18n/core";
 import { ApiError, apiError, errorReason, importFailure, retryDelay } from "@/lib/errors";
@@ -288,19 +288,6 @@ function fromSnapshot(snapshot: LocalSnapshot, cubeShelfName: string): AppData {
 
 function demoRecords(payload: { records: RecordInput[] }): StoredRecord[] {
   return withoutOtherFormats(payload.records.map((r) => ({ ...r, id: `d${r.discogs_instance_id}`, origin: "import" as const })));
-}
-
-/**
- * True when most records have no compartment and there's room for them, e.g.
- * after switching from the demo to your own collection. A collection that
- * simply doesn't fit never triggers it.
- */
-function needsRelayout(records: StoredRecord[], config: ShelfConfig, placement: Placement) {
-  const views = buildViews(records, config, placement);
-  const unplaced = views.reduce((n, v) => n + v.unplaced.length, 0);
-  const placed = views.reduce((n, v) => n + v.index.sorted.length, 0);
-  const capacity = views.reduce((n, v) => n + v.index.slots.reduce((c, s) => c + s.capacity, 0), 0);
-  return unplaced > 50 && unplaced > placed && capacity - placed >= unplaced / 2;
 }
 
 /**
