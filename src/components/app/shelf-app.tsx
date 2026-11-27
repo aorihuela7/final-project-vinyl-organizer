@@ -32,9 +32,8 @@ import { TryRecords } from "./try-records";
 import { useMediaQuery } from "./use-media-query";
 import { SearchRow } from "./search-panel";
 import { SetupView, type PreparedShelf, type SetupDraft } from "./setup-view";
-import type { RecordInput } from "@/lib/discogs/map";
 import { Sheet } from "./sheet";
-import { AddRecord } from "./add-record";
+import { AddRecord, type ChosenRecord } from "./add-record";
 import { MoveList } from "./move-list";
 import { CollectionPanel } from "./collection-panel";
 import { useShelfApp, type Notice } from "./use-shelf-app";
@@ -95,9 +94,9 @@ export function ShelfApp() {
   // A shelf added or made bigger for a format (from "Add a new record" or the map), open in Shelves & order…
   const [prepared, setPrepared] = useState<PreparedShelf | null>(null);
   // …and the record waiting for it, which opens again in "Add a new record" once the map is generated.
-  const [pendingAdd, setPendingAdd] = useState<RecordInput | null>(null);
+  const [pendingAdd, setPendingAdd] = useState<ChosenRecord | null>(null);
   // Read when a save finishes: the record still waiting then (leaving Shelves & order drops it), not the one when Generate was pressed.
-  const pendingAddRef = useRef<RecordInput | null>(null);
+  const pendingAddRef = useRef<ChosenRecord | null>(null);
   useEffect(() => {
     pendingAddRef.current = pendingAdd;
   }, [pendingAdd]);
@@ -395,8 +394,9 @@ export function ShelfApp() {
    * waiting, if any. It goes into the unsaved edits, on top of any already
    * there; pressed again on edits that already have it, the same shelf opens.
    */
-  const openPrepared = (kind: "add" | "grow", media: ShelfMedia, record: RecordInput | null) => {
+  const openPrepared = (kind: "add" | "grow", media: ShelfMedia, chosen: ChosenRecord | null) => {
     if (!setupInitial) return;
+    const record = chosen?.record ?? null;
     const n = data.records.filter((r) => groupOf(r) === media).length + (record ? 1 : 0);
     const again = edits ? preparedAlready(edits.config.furniture, savedConfig?.furniture ?? [], kind, media, n) : null;
     if (again) setPrepared({ kind: again.kind, key: again.key, title: record?.title ?? null });
@@ -406,7 +406,7 @@ export function ShelfApp() {
       setSetupDraft({ base: draftBase, config: { ...base, furniture: result.furniture }, removed: edits?.removed ?? [] });
       setPrepared({ kind: result.kind, key: result.key, title: record?.title ?? null });
     }
-    setPendingAdd(record);
+    setPendingAdd(chosen);
     setAdding(false);
     setTab("setup");
   };
@@ -811,8 +811,8 @@ export function ShelfApp() {
               if (wide) setOpenRecord(lastAdded);
             }
           }}
-          onAddShelf={(media, record) => openPrepared("add", media, record)}
-          onGrowShelf={(media, record) => openPrepared("grow", media, record)}
+          onAddShelf={(media, chosen) => openPrepared("add", media, chosen)}
+          onGrowShelf={(media, chosen) => openPrepared("grow", media, chosen)}
           onShowRecord={(id, slotId) => {
             setAdding(false);
             setPendingAdd(null);

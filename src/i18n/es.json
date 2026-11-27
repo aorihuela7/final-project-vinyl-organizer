@@ -368,7 +368,8 @@
       "one": "“{title}” ya no cabe en tus repisas.",
       "other": "{count} discos ya no caben en tus repisas."
     },
-    "grow": "Agrandar la repisa"
+    "grow": "Agrandar la repisa",
+    "refreshFailed": "No se pudieron traer de Discogs los datos actuales de este disco, así que no se agregó. Vuelve a intentarlo en un minuto."
   },
   "levelNames": {
     "genre": "Género",

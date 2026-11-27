@@ -368,7 +368,8 @@
       "one": "“{title}” no longer fits on your shelves.",
       "other": "{count} records no longer fit on your shelves."
     },
-    "grow": "Make the shelf bigger"
+    "grow": "Make the shelf bigger",
+    "refreshFailed": "Couldn't get this record's current data from Discogs, so it wasn't added. Try again in a minute."
   },
   "levelNames": {
     "genre": "Genre",

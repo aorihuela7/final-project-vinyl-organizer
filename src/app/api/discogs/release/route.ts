@@ -9,7 +9,11 @@ import { clientKey, rateLimit } from "@/lib/rate-limit";
 
 const idSchema = z.coerce.number().int().positive().max(1e10);
 
-/** One release from Discogs, with full artist, format, and cover data, before adding it. */
+/**
+ * One release from Discogs, with full artist, format, and cover data, before
+ * adding it. Answers { record, fetchedAt }: when Discogs sent that copy, which
+ * the record is stored with, so it's never stamped newer than its data.
+ */
 export async function GET(request: Request) {
   await connection();
   const { userId } = await auth();
@@ -23,8 +27,9 @@ export async function GET(request: Request) {
     // The release the record card's tracklist will come from, so the card of a record just added doesn't ask Discogs again.
     const cached = await getCachedRelease(parsed.data);
     // This copy may be stored: one cached hours ago for someone's card (fine to show) is fetched again, so the record is as fresh as it says.
-    const record = freshEnoughToStore(cached.fetchedAt) ? cached.record : mapRelease((await getRelease(parsed.data)).data);
-    return Response.json({ record });
+    if (freshEnoughToStore(cached.fetchedAt)) return Response.json({ record: cached.record, fetchedAt: cached.fetchedAt });
+    const fetchedAt = new Date().toISOString();
+    return Response.json({ record: mapRelease((await getRelease(parsed.data)).data), fetchedAt });
   } catch (err) {
     if (err instanceof DiscogsError && err.status === 404) return Response.json({ code: "release_not_found" }, { status: 404 });
     if (err instanceof DiscogsError && err.status === 429) return Response.json({ code: "discogs_busy", retryAfterMs: err.retryAfterMs }, { status: 503 });

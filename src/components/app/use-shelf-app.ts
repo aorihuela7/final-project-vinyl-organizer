@@ -34,6 +34,7 @@ import {
   addRecordRemote,
   applyPlacementsRemote,
   ensureLocationRemote,
+  lowerSyncedAtRemote,
   setRecordLocationRemote,
   loadRemote,
   loadSyncState,
@@ -632,16 +633,21 @@ export function useShelfApp(startParam: string | null) {
               const remoteId = byInstance.get(localId);
               if (remoteId) byPosition.set(remoteId, position);
             }
-            // Records added by hand in the demo aren't in the Discogs collection: insert them first.
+            // Records added by hand in the demo aren't in the Discogs collection: insert them first, each with the
+            // time its data came from Discogs. The collection is as fresh as the oldest of them, so its next sync
+            // comes in time to refresh them.
             const localPositions = new Map(local.placement);
-            for (const r of local.records.filter((x) => x.origin === "added")) {
-              if (!userId) break;
+            const localAdded = userId ? local.records.filter((x) => x.origin === "added") : [];
+            for (const r of localAdded) {
               // Only the Discogs fields go to the database: not the demo's local temporary location.
-              const { id: localId, origin: _origin, synced_at: _synced, temp_location_id: _loc, taken_out_at: _out, ...input } = r;
-              void [_origin, _synced, _loc, _out];
-              const stored = await addRecordRemote(client, userId, { ...input, size_inches: sizeOf(r), format_group: groupOf(r) });
+              const { id: localId, origin: _origin, synced_at: syncedAt, temp_location_id: _loc, taken_out_at: _out, ...input } = r;
+              void [_origin, _loc, _out];
+              const stored = await addRecordRemote(client, userId!, { ...input, size_inches: sizeOf(r), format_group: groupOf(r) }, syncedAt ?? local.fetchedAt);
               const position = localPositions.get(localId);
               if (position) byPosition.set(stored.id, position);
+            }
+            if (localAdded.length > 0 && state.collection) {
+              await lowerSyncedAtRemote(client, state.collection.id, oldestFetch(localAdded.map((r) => r.synced_at), local.fetchedAt));
             }
             const config: ShelfConfig = {
               ...local.config,
@@ -1377,15 +1383,16 @@ export function useShelfApp(startParam: string | null) {
   );
 
   const applyChange = useCallback(
-    async (placement: Placement, moves: Move[], event: LayoutEvent, extraRecords: StoredRecord[] = []) => {
+    async (placement: Placement, moves: Move[], event: LayoutEvent, extraRecords: StoredRecord[] = [], patch: Partial<AppData> = {}) => {
       if (!data) return;
       const records = extraRecords.length ? [...data.records, ...extraRecords] : data.records;
+      const next: AppData = { ...data, ...patch, records, placement };
       if (mode === "remote" && supabase) {
         await applyPlacementsRemote(supabase, placement, moves, event);
       } else {
-        persistLocal({ ...data, records, placement }, { kind: event.kind, movedCount: event.movedCount });
+        persistLocal(next, { kind: event.kind, movedCount: event.movedCount });
       }
-      setData({ ...data, records, placement });
+      setData(next);
     },
     [data, mode, supabase, persistLocal],
   );
@@ -1408,17 +1415,34 @@ export function useShelfApp(startParam: string | null) {
     [data, views],
   );
 
+  /**
+   * "Add a new record": saves it and inserts it. `fetchedAt` is when its data came from Discogs (the release route
+   * says): the record is stored with that time, never a later one, and a copy older than the collection's sync
+   * time (or the browser demo's) brings that time back, so the next update comes in time to refresh it.
+   */
   const addRecord = useCallback(
-    async (input: RecordInput) => {
+    async (input: RecordInput, fetchedAt?: string | null) => {
       if (!data?.config) return null;
       beginSave();
       try {
+        const syncedAt = fetchedAt ?? new Date().toISOString();
+        const patch: Partial<AppData> = {};
         let stored: StoredRecord;
-        if (mode === "remote" && supabase && userId) stored = await addRecordRemote(supabase, userId, input);
-        else stored = { ...input, id: `a${input.discogs_release_id}-${Date.now().toString(36)}`, origin: "added", synced_at: new Date().toISOString() };
+        if (mode === "remote" && supabase && userId) {
+          stored = await addRecordRemote(supabase, userId, input, syncedAt);
+          const collection = data.collection;
+          if (collection?.last_synced_at && Date.parse(syncedAt) < Date.parse(collection.last_synced_at)) {
+            // At worst (not saved) the next sync comes a few minutes late, and refreshes the record all the same.
+            await lowerSyncedAtRemote(supabase, collection.id, syncedAt).catch((err: unknown) => console.error(err));
+            patch.collection = { ...collection, last_synced_at: syncedAt };
+          }
+        } else {
+          stored = { ...input, id: `a${input.discogs_release_id}-${Date.now().toString(36)}`, origin: "added", synced_at: syncedAt };
+          patch.fetchedAt = oldestFetch([data.fetchedAt, syncedAt], syncedAt);
+        }
         const view = views.find((v) => v.media === groupOf(stored));
         if (!view || view.index.slots.length === 0) {
-          setData({ ...data, records: [...data.records, stored] });
+          setData({ ...data, ...patch, records: [...data.records, stored] });
           return { stored, preview: null };
         }
         const settings = toSortSettings(data.config.settings);
@@ -1426,7 +1450,7 @@ export function useShelfApp(startParam: string | null) {
         const layoutRecord = toLayoutRecord(stored);
         const result = insertRecord({ ...restrictToSection(view.index.slots, group, layoutRecord), placement: data.placement, settings }, layoutRecord, "minimum");
         try {
-          await applyChange(result.placement, result.moves, { kind: "insert", moves: result.moves, movedCount: result.movedCount }, [stored]);
+          await applyChange(result.placement, result.moves, { kind: "insert", moves: result.moves, movedCount: result.movedCount }, [stored], patch);
         } catch (err) {
           if (mode === "remote" && supabase) await supabase.from("records").delete().eq("id", stored.id);
           throw err;

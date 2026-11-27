@@ -219,3 +219,45 @@ test("a full shelf: adding names what would fall off, offers to make room first,
   await expect(page.getByText("Record added, but it isn't on the shelf: there's no room. Make a shelf bigger in Shelves & order to place it.")).toBeAttached();
   await expect(page.getByText("1 move", { exact: false })).toHaveCount(0);
 });
+
+test("a record whose Discogs copy got old while it waited is fetched again before it's added", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page, { cols: 2, capacity: 10, records: [["John Coltrane", "A Love Supreme"], ["Miles Davis", "Kind Of Blue"]] });
+  await page.route("**/api/discogs/search**", (route) => route.fulfill({ json: { results: [waltz, maiden] } }));
+  await page.route(/\/api\/discogs\/release\/\d+/, (route) => route.fulfill({ json: { tracklist: [] } }));
+  // The first copy of Waltz For Debby is twenty minutes old, and Maiden Voyage's seven hours. Asked again, Waltz For
+  // Debby comes back as Discogs has it now; Maiden Voyage can't be fetched.
+  const asked: number[] = [];
+  await page.route(/\/api\/discogs\/release\?id=/, (route) => {
+    const id = Number(new URL(route.request().url()).searchParams.get("id"));
+    asked.push(id);
+    const { country: _country, catno: _catno, ...record } = id === waltz.discogs_release_id ? waltz : maiden;
+    void [_country, _catno];
+    if (asked.filter((x) => x === id).length === 1) {
+      const age = id === waltz.discogs_release_id ? 20 * 60 * 1000 : 7 * 60 * 60 * 1000;
+      return route.fulfill({ json: { record, fetchedAt: new Date(Date.now() - age).toISOString() } });
+    }
+    if (id === maiden.discogs_release_id) return route.fulfill({ status: 503, json: { code: "discogs_busy", retryAfterMs: 5000 } });
+    return route.fulfill({ json: { record: { ...record, title: "Waltz For Debby (Remastered)" }, fetchedAt: new Date().toISOString() } });
+  });
+  await page.goto("/app");
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "+ Add a new record" }).first().click();
+  const add = page.getByRole("dialog", { name: "Add a new record" });
+
+  // Too old to store: fetched again on Add, and added as Discogs has it now.
+  await add.getByRole("searchbox").fill("waltz");
+  await add.getByRole("button", { name: /RLP 9399/ }).click();
+  await expect(add.getByRole("heading", { name: /It goes in Bench, column 1/ })).toBeVisible();
+  await add.getByRole("button", { name: "Add record" }).click();
+  await expect(add.getByText("Added “Waltz For Debby (Remastered)” in Bench, column 1. Just put it in: 1 move.")).toBeVisible();
+  expect(asked).toEqual([waltz.discogs_release_id, waltz.discogs_release_id]);
+
+  // Too old even to show, and Discogs doesn't answer: nothing is added, and it says why.
+  await add.getByRole("searchbox").fill("maiden");
+  await add.getByRole("button", { name: /Maiden Voyage/ }).click();
+  await add.getByRole("button", { name: "Add record" }).click();
+  await expect(add.getByRole("alert").filter({ hasText: "Couldn't get this record's current data from Discogs, so it wasn't added. Try again in a minute." })).toBeVisible();
+  expect(asked.slice(2)).toEqual([maiden.discogs_release_id, maiden.discogs_release_id]);
+  await expect(page.getByText("3 records, sorted by artist", { exact: false })).toBeAttached();
+});

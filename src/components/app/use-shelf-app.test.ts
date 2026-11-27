@@ -4,6 +4,7 @@ import { renderHook } from "@/test/hook-runtime";
 import type { RemoteState, CollectionRow, JobRow } from "@/lib/store/remote";
 import { computeInitial, demoConfig, newFurniture, type StoredRecord } from "@/lib/shelf/model";
 import { setPendingImport } from "@/lib/local/pending";
+import type { RecordInput } from "@/lib/discogs/map";
 
 /**
  * The app's state machine, run with a stand-in for React: Clerk, Supabase,
@@ -37,6 +38,7 @@ vi.mock("@/lib/store/remote", () => ({
   saveSetupRemote: vi.fn(),
   applyPlacementsRemote: vi.fn(),
   addRecordRemote: vi.fn(),
+  lowerSyncedAtRemote: vi.fn(async () => {}),
   ensureLocationRemote: vi.fn(),
   setRecordLocationRemote: vi.fn(async () => {}),
 }));
@@ -392,6 +394,44 @@ describe("records added by hand stay within six hours", () => {
       expect(Date.now() - Date.parse(app.result().data!.fetchedAt!)).toBeLessThan(HOUR);
       app.unmount();
     });
+  });
+});
+
+describe("a record added by hand", () => {
+  /** Release 777 as the release route gives it. */
+  const input = (): RecordInput => {
+    const { id: _id, origin: _origin, synced_at: _synced, ...rest } = { ...record(77, "added"), discogs_release_id: 777, discogs_instance_id: null };
+    void [_id, _origin, _synced];
+    return rest as RecordInput;
+  };
+
+  it("is stored with the time its data came from Discogs, and brings the collection's sync time back to it", async () => {
+    const own = ownCollection();
+    env.account.state = { ...own, collection: { ...own.collection!, last_synced_at: at(0) } };
+    vi.mocked(remote.addRecordRemote).mockImplementation(async (_client, _user, rec, syncedAt) => ({ ...rec, id: "new-1", origin: "added", synced_at: syncedAt }));
+    const app = open();
+    await settle();
+    // Chosen from a copy Discogs sent five minutes before the collection's last sync.
+    const result = await app.result().addRecord(input(), at(-5 * 60_000));
+    await settle();
+    expect(result?.stored.synced_at).toBe(at(-5 * 60_000));
+    expect(vi.mocked(remote.addRecordRemote).mock.calls[0]![3]).toBe(at(-5 * 60_000));
+    expect(remote.lowerSyncedAtRemote).toHaveBeenCalledWith(env.supabase, "c1", at(-5 * 60_000));
+    expect(app.result().data?.collection?.last_synced_at).toBe(at(-5 * 60_000));
+    app.unmount();
+  });
+
+  it("in the browser demo, makes the demo count as old as the record's data", async () => {
+    env.auth = signedOut();
+    browser.answer((path) => (path === "/api/demo" ? json({ ...demoPayload(3), fetchedAt: at(0) }) : undefined));
+    const app = open("demo");
+    await settle();
+    await app.result().addRecord(input(), at(-HOUR));
+    await settle();
+    expect(app.result().data?.records.find((r) => r.discogs_release_id === 777)?.synced_at).toBe(at(-HOUR));
+    expect(app.result().data?.fetchedAt).toBe(at(-HOUR));
+    expect(JSON.parse(browser.storage.get("ro:local-v1")!).fetchedAt).toBe(at(-HOUR));
+    app.unmount();
   });
 });
 

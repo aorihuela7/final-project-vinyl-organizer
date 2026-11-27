@@ -12,6 +12,7 @@ import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { useI18n } from "@/i18n/client";
 import { msg, renderMsg, type Msg } from "@/i18n/core";
 import { ApiError, apiError, errorReason, retryDelay } from "@/lib/errors";
+import { freshEnoughToStore, isStale } from "@/lib/freshness";
 import { Banner, btnPrimary, btnSecondary, btnSecondarySm, btnText, hitArea, input } from "../ui";
 import { CompartmentDrawing } from "./compartment-drawing";
 import { Cover } from "./cover";
@@ -19,6 +20,9 @@ import { DiscogsAttribution } from "./discogs-attribution";
 import { MoveList } from "./move-list";
 import { Sheet } from "./sheet";
 import type { ShelfApp } from "./use-shelf-app";
+
+/** A record chosen to add, and when its data came from Discogs (it's stored with that time). */
+export type ChosenRecord = { record: RecordInput; fetchedAt: string | null };
 
 type Props = {
   app: ShelfApp;
@@ -29,11 +33,11 @@ type Props = {
   /** Closes it and opens a record's card. */
   onShowRecord: (id: string, slotId: string | null) => void;
   /** No shelf for this record's format yet: go build one. */
-  onAddShelf?: (media: ShelfMedia, record: RecordInput) => void;
+  onAddShelf?: (media: ShelfMedia, chosen: ChosenRecord) => void;
   /** Every shelf for this record's format is full: go make one bigger. */
-  onGrowShelf?: (media: ShelfMedia, record: RecordInput) => void;
+  onGrowShelf?: (media: ShelfMedia, chosen: ChosenRecord) => void;
   /** Opens with this record already chosen (back from building its shelf). */
-  initial?: RecordInput | null;
+  initial?: ChosenRecord | null;
 };
 
 function Step({
@@ -64,8 +68,17 @@ function Step({
   );
 }
 
-/** One Discogs search: the text it was for, where it stands, and what it found. */
-type Search = { q: string; status: "loading" | "done" | "error"; results: SearchResult[]; error: Msg | null };
+/** One Discogs search: the text it was for, where it stands, what it found, and when Discogs answered. */
+type Search = { q: string; status: "loading" | "done" | "error"; results: SearchResult[]; error: Msg | null; at?: string };
+
+/** A release from the route, and when its copy came from Discogs. */
+async function fetchRelease(id: number): Promise<ChosenRecord> {
+  const res = await fetch(`/api/discogs/release?id=${id}`);
+  if (!res.ok) throw await apiError(res);
+  const json = (await res.json()) as { record?: RecordInput; fetchedAt?: string };
+  if (!json.record) throw new Error("No record in the answer.");
+  return { record: json.record, fetchedAt: json.fetchedAt ?? new Date().toISOString() };
+}
 
 /** The record just added, while the dialog stays open for the next one: where it went, and what Undo puts back. */
 type Added = { record: StoredRecord; target: string | null; moves: Move[]; summary: InsertSummary | null; undone: boolean };
@@ -83,7 +96,12 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
   const [search, setSearch] = useState<Search | null>(null);
   // "Try again" after a failed search runs it again with the same text.
   const [attempt, setAttempt] = useState(0);
-  const [chosen, setChosen] = useState<RecordInput | null>(initial);
+  const [chosen, setChosen] = useState<RecordInput | null>(initial?.record ?? null);
+  // When the chosen record's data came from Discogs: it's stored with that time.
+  const [chosenAt, setChosenAt] = useState<string | null>(initial?.fetchedAt ?? null);
+  // Fetching the chosen record again before adding it (its copy got too old to store).
+  const [refetching, setRefetching] = useState(false);
+  const [refetchFailed, setRefetchFailed] = useState(false);
   // The result it was chosen from: its country and catalog number are shown, never stored.
   const [picked, setPicked] = useState<SearchResult | null>(null);
   // The release being fetched after a result was chosen.
@@ -113,7 +131,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
         if (!res.ok) throw await apiError(res);
         const json = (await res.json()) as { results?: SearchResult[] };
         // Only what goes on a shelf (LPs, singles, CDs): cassettes and other formats are ignored.
-        setSearch({ q, status: "done", results: (json.results ?? []).filter((r) => r.format_group !== "other"), error: null });
+        setSearch({ q, status: "done", results: (json.results ?? []).filter((r) => r.format_group !== "other"), error: null, at: new Date().toISOString() });
       } catch (err) {
         if (controller.signal.aborted) return;
         // Too many searches at once (a busy fair): wait as long as the server says, then try once more on its own.
@@ -146,16 +164,16 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     setLoadingRelease(result.discogs_release_id);
     setReleaseError(null);
     setAddFailed(false);
+    setRefetchFailed(false);
     try {
-      const res = await fetch(`/api/discogs/release?id=${result.discogs_release_id}`);
-      if (!res.ok) throw await apiError(res);
-      const json = (await res.json()) as { record?: RecordInput };
-      if (!json.record) throw new Error("No record in the answer.");
-      setChosen(json.record);
+      const release = await fetchRelease(result.discogs_release_id);
+      setChosen(release.record);
+      setChosenAt(release.fetchedAt);
     } catch (err) {
-      // Fall back to the search result, which has the basics (without what's only shown).
+      // Fall back to the search result, which has the basics (without what's only shown), as of the search.
       console.error(err);
       setChosen(recordOfSearchResult(result));
+      setChosenAt(search?.at ?? new Date().toISOString());
       setReleaseError(errorReason(err, msg("add.releaseFailed")));
     } finally {
       setLoadingRelease(null);
@@ -173,7 +191,27 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
   async function add() {
     if (!chosen) return;
     setAddFailed(false);
-    const result = await app.addRecord(chosen);
+    setRefetchFailed(false);
+    let record = chosen;
+    let fetchedAt = chosenAt;
+    // Stored with the time its data came from Discogs: a copy more than a few minutes old (the dialog stayed open,
+    // or a shelf was built meanwhile) is fetched again first, so the record isn't older than it says.
+    if (!freshEnoughToStore(fetchedAt)) {
+      setRefetching(true);
+      try {
+        ({ record, fetchedAt } = await fetchRelease(chosen.discogs_release_id));
+        setChosen(record);
+        setChosenAt(fetchedAt);
+      } catch (err) {
+        console.error(err);
+        // Not fresh, but still fine to show: it's stored as old as it is, and the next sync refreshes it in time.
+        // Older than that, it can't be kept at all.
+        if (isStale(fetchedAt)) return setRefetchFailed(true);
+      } finally {
+        setRefetching(false);
+      }
+    }
+    const result = await app.addRecord(record, fetchedAt);
     if (!result) return setAddFailed(true);
     const insert = result.preview;
     setAdded({ record: result.stored, target: insert?.target ?? null, moves: insert?.moves ?? [], summary: insert ? summarizeInsert(insert, result.stored.id) : null, undone: false });
@@ -181,6 +219,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     setShowMoves(false);
     // Ready for the next one: the search comes back empty (no results from the last one), and its field takes focus (autoFocus).
     setChosen(null);
+    setChosenAt(null);
     setPicked(null);
     setReleaseError(null);
     setQuery("");
@@ -385,9 +424,11 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                   onClick={() => {
                     // Back to the same list (no new search); the field gets focus again.
                     setChosen(null);
+                    setChosenAt(null);
                     setPicked(null);
                     setReleaseError(null);
                     setAddFailed(false);
+                    setRefetchFailed(false);
                   }}
                   className={`ml-3 text-xs font-semibold text-ink underline underline-offset-2 ${hitArea}`}
                 >
@@ -450,24 +491,28 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
           <div className="flex flex-wrap gap-2">
             {chosen && !preview?.media && onAddShelf && chosen.format_group !== "other" ? (
               // No shelf for its format yet: build one first (adding waits until the map is generated).
-              <button type="button" onClick={() => onAddShelf(chosen.format_group as ShelfMedia, chosen)} className={`${btnPrimary} text-center max-sm:whitespace-normal`}>
+              <button
+                type="button"
+                onClick={() => onAddShelf(chosen.format_group as ShelfMedia, { record: chosen, fetchedAt: chosenAt })}
+                className={`${btnPrimary} text-center max-sm:whitespace-normal`}
+              >
                 {t(`add.addShelf.${chosen.format_group as ShelfMedia}`)}
               </button>
             ) : (
               <>
                 {/* No room for it, or it would push records off: making room is the main way; adding stays possible. */}
                 {noRoom && onGrowShelf && (
-                  <button type="button" onClick={() => onGrowShelf(preview!.media!, chosen!)} className={btnPrimary}>
+                  <button type="button" onClick={() => onGrowShelf(preview!.media!, { record: chosen!, fetchedAt: chosenAt })} className={btnPrimary}>
                     {t("add.grow")}
                   </button>
                 )}
                 <button
                   type="button"
-                  disabled={app.busy || !chosen || !preview?.media}
+                  disabled={app.busy || refetching || !chosen || !preview?.media}
                   onClick={() => void add()}
                   className={noRoom && onGrowShelf ? btnSecondary : btnPrimary}
                 >
-                  {app.busy ? t("add.adding") : noRoom ? t("add.addAnyway") : t("add.add")}
+                  {app.busy || refetching ? t("add.adding") : noRoom ? t("add.addAnyway") : t("add.add")}
                 </button>
               </>
             )}
@@ -478,6 +523,11 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
           {addFailed && (
             <p role="alert" className="text-sm font-semibold text-danger">
               {t("notices.addFailed")}
+            </p>
+          )}
+          {refetchFailed && (
+            <p role="alert" className="text-sm font-semibold text-danger">
+              {t("add.refreshFailed")}
             </p>
           )}
           {!scratch && <p className="text-xs text-muted">{t("add.discogsUnchanged")}</p>}

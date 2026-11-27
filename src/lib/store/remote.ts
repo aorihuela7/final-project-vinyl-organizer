@@ -214,7 +214,11 @@ export async function applyPlacementsRemote(supabase: SupabaseClient, placement:
   if (error) throw new Error(error.message);
 }
 
-export async function addRecordRemote(supabase: SupabaseClient, userId: string, record: RecordInput): Promise<StoredRecord> {
+/**
+ * Saves a record added by hand. `syncedAt`: when its data came from Discogs
+ * (the release route says); without it, the database's clock now.
+ */
+export async function addRecordRemote(supabase: SupabaseClient, userId: string, record: RecordInput, syncedAt?: string): Promise<StoredRecord> {
   // Only the columns of a record from Discogs (callers may pass objects with extra, derived fields).
   const row = {
     discogs_release_id: record.discogs_release_id,
@@ -237,11 +241,21 @@ export async function addRecordRemote(supabase: SupabaseClient, userId: string, 
   };
   const { data, error } = await supabase
     .from("records")
-    .insert({ ...row, discogs_instance_id: null, user_id: userId, origin: "added", synced_at: new Date().toISOString() })
+    .insert({ ...row, discogs_instance_id: null, user_id: userId, origin: "added", ...(syncedAt ? { synced_at: syncedAt } : {}) })
     .select(RECORD_COLUMNS)
     .single();
   if (error) throw new Error(error.message);
   return data as unknown as StoredRecord;
+}
+
+/**
+ * The collection is as fresh as the oldest Discogs data it keeps: a record
+ * stored from a copy older than the collection's sync time brings that time
+ * back to `at`, so the next sync comes in time. Never moves it forward.
+ */
+export async function lowerSyncedAtRemote(supabase: SupabaseClient, collectionId: string, at: string): Promise<void> {
+  const { error } = await supabase.from("collections").update({ last_synced_at: at }).eq("id", collectionId).gt("last_synced_at", at);
+  if (error) throw new Error(error.message);
 }
 
 /** A temporary location by name, created if it doesn't exist yet. */

@@ -368,7 +368,8 @@
       "one": "“{title}” não cabe mais nas suas estantes.",
       "other": "{count} discos não cabem mais nas suas estantes."
     },
-    "grow": "Aumentar a estante"
+    "grow": "Aumentar a estante",
+    "refreshFailed": "Não foi possível trazer do Discogs os dados atuais deste disco, então ele não foi adicionado. Tente de novo em um minuto."
   },
   "levelNames": {
     "genre": "Gênero",
