@@ -189,6 +189,8 @@ export function ShelfApp() {
   // An empty map has no rail and no record to show: those steps are skipped.
   const tourSteps = sample ? allTourSteps : allTourSteps.filter((s) => s.id !== "rail" && s.id !== "record");
   const tourOffer = tour.offer ? <TourOffer onAccept={tour.accept} onDecline={tour.decline} /> : null;
+  // Clerk couldn't load: the demo still works here, and the visitor knows why signing up does nothing.
+  const authUnavailable = app.authUnavailable ? <Banner tone="warning">{t("app.authUnavailable")}</Banner> : null;
   const tourWaiting = tour.waiting ? <TourWaiting /> : null;
 
   if (app.status.kind === "loading") {
@@ -202,6 +204,7 @@ export function ShelfApp() {
   if (app.status.kind === "onboarding")
     return (
       <div className="flex flex-col gap-4">
+        {authUnavailable}
         {tourOffer}
         {tourWaiting}
         <Onboarding app={app} />
@@ -323,18 +326,22 @@ export function ShelfApp() {
 
   return (
     <div className="flex flex-col gap-4">
+      {authUnavailable}
       {tourOffer}
       {tourWaiting}
       {tour.active && mapShown && <TourOverlay steps={tourSteps} onEnd={tour.end} />}
       {app.mode === "local" && (
         <Banner className="flex flex-wrap items-center justify-between gap-2">
           <span>{t("app.demoBanner")}</span>
-          <SignUpButton mode="modal" forceRedirectUrl="/app">
-            {/* Signing up saves this demo: a collection asked for earlier (a closed sign-up) doesn't replace it. */}
-            <button type="button" onClick={clearPendingImport} className={btnPrimarySm}>
-              {t("app.signUpToSave")}
-            </button>
-          </SignUpButton>
+          {/* Without Clerk the button would do nothing (the notice above says why). */}
+          {!app.authUnavailable && (
+            <SignUpButton mode="modal" forceRedirectUrl="/app">
+              {/* Signing up saves this demo: a collection asked for earlier (a closed sign-up) doesn't replace it. */}
+              <button type="button" onClick={clearPendingImport} className={btnPrimarySm}>
+                {t("app.signUpToSave")}
+              </button>
+            </SignUpButton>
+          )}
         </Banner>
       )}
       {/* A collection started from scratch also syncs (to refresh its records' Discogs data), but quietly. */}

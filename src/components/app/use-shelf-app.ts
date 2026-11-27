@@ -5,11 +5,12 @@
  * browser (the demo); signed in, it lives in Supabase. Both use the same
  * layout algorithm and the same shapes, so the screens don't care which.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth, useClerk } from "@clerk/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO, ZERO_START, isZeroStart } from "@/lib/config";
 import { FRESHNESS_CHECK_MS, isStale } from "@/lib/freshness";
+import { CLERK_WAIT_MS, knownSignedOut } from "@/lib/auth-hint";
 import { msg, type Msg } from "@/i18n/core";
 import { ApiError, apiError, errorReason, importFailure, retryDelay } from "@/lib/errors";
 import { useI18n } from "@/i18n/client";
@@ -202,6 +203,9 @@ async function startJob(input: { source: "discogs"; username: string } | { sourc
   }
 }
 
+/** The signed-out hint is read once per render; nothing to subscribe to (it only matters until Clerk loads). */
+const noSubscription = () => () => {};
+
 /** Waits `ms`, or less if the browser comes back online first. */
 function waitOrOnline(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -335,7 +339,28 @@ export function useShelfApp(startParam: string | null) {
   const latestData = useRef<AppData | null>(null);
   // A replacement waiting for the user's answer, with the shelf to go back to if they keep it.
   const pendingReplace = useRef<{ target: ReplaceTarget; next: AppData; local: boolean } | null>(null);
-  const mode: "local" | "remote" | null = !isLoaded ? null : isSignedIn ? "remote" : "local";
+  // Known to be signed out (Clerk's cookie says so): the browser demo starts at once, without waiting for Clerk.
+  const signedOutHint = useSyncExternalStore(noSubscription, () => knownSignedOut(document.cookie), () => false);
+  // Clerk didn't load (blocked by a filter, an outage): after a few seconds the demo runs without it.
+  const [clerkFailed, setClerkFailed] = useState(false);
+  useEffect(() => {
+    if (isLoaded) return;
+    const timer = setTimeout(() => setClerkFailed(true), CLERK_WAIT_MS);
+    const onStatus = (status: string) => {
+      if (status === "error") setClerkFailed(true);
+    };
+    clerk.on?.("status", onStatus, { notify: true });
+    return () => {
+      clearTimeout(timer);
+      clerk.off?.("status", onStatus);
+    };
+  }, [isLoaded, clerk]);
+  // If Clerk later says someone is signed in, the app switches to their account (the remote boot).
+  const mode: "local" | "remote" | null = isLoaded ? (isSignedIn ? "remote" : "local") : signedOutHint || clerkFailed ? "local" : null;
+  const modeRef = useRef(mode);
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
 
   useEffect(() => {
     alive.current = true;
@@ -369,9 +394,10 @@ export function useShelfApp(startParam: string | null) {
         const records = demoRecords(payload);
         const config = demoConfig(records, demoNames());
         const { byPosition, layout } = computeInitial(records, config);
+        // Clerk said someone is signed in meanwhile: their account takes over, not this browser demo.
+        if (!alive.current || modeRef.current !== "local") return;
         const next: AppData = { records, config, placement: byPosition, collection: null, fetchedAt: payload.fetchedAt };
         persistLocal(next, { kind: "initial", movedCount: byPosition.size });
-        if (!alive.current) return;
         setData(next);
         setStatus({ kind: "ready" });
         setNotice({
@@ -416,6 +442,7 @@ export function useShelfApp(startParam: string | null) {
               }
             }),
         );
+        if (!alive.current || modeRef.current !== "local") return;
         // The user may have added, taken out, or regenerated while we fetched:
         // merge into what's saved now, not into the snapshot we started from.
         const latest = loadLocal() ?? snapshot;
@@ -785,6 +812,9 @@ export function useShelfApp(startParam: string | null) {
 
     const client = supabase!;
     void (async () => {
+      // Ran as the browser demo until Clerk said someone is signed in: their account replaces what was on screen.
+      setData(null);
+      setStatus({ kind: "loading", message: msg("app.loadingShelf") });
       try {
         const { state, next } = await reloadRemote(client);
         if (!alive.current) return;
@@ -1249,6 +1279,8 @@ export function useShelfApp(startParam: string | null) {
 
   return {
     mode,
+    /** Clerk couldn't load: the demo runs in this browser, and signing in isn't available right now. */
+    authUnavailable: !isLoaded && clerkFailed,
     status,
     data: shownData,
     views,

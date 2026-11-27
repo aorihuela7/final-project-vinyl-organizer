@@ -1,9 +1,22 @@
 import { expect, test } from "./fixtures";
 
 /**
- * Switching collections without an account: what was asked for before a
- * sign-up that was closed doesn't come back later as a question.
+ * Without an account: the demo doesn't depend on Clerk, and what was asked
+ * for before a sign-up that was closed doesn't come back later as a question.
  */
+
+/** Clerk's script and API (its own domains), as a privacy filter or an outage would block them. */
+const CLERK = /^https:\/\/[^/]*clerk[^/]*\//;
+
+test("the demo starts even when Clerk can't load, and says signing in isn't available", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.route(CLERK, (route) => route.abort());
+  await page.goto("/app?start=demo");
+  // Signed out for sure (no Clerk cookie): the demo doesn't wait for Clerk at all.
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Signing in isn't available right now", { exact: false })).toBeVisible({ timeout: 20_000 });
+  await page.screenshot({ path: `test-results/no-clerk-${test.info().project.name}.png` });
+});
 
 const pending = () => localStorage.getItem("ro:pending-import");
 
