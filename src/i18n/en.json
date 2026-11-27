@@ -72,6 +72,7 @@
     "views": "Views",
     "tabMap": "Map",
     "tabSetup": "Shelves & order",
+    "unsavedMark": "(unsaved changes)",
     "summary": {
       "one": "{count} record, sorted by {levels}, with {slack}% free space",
       "other": "{count} records, sorted by {levels}, with {slack}% free space"
@@ -319,6 +320,10 @@
     "namesNeeded": "Every shelf needs a name.",
     "generate": "Generate map",
     "generateShort": "Generate",
+    "unsaved": "Unsaved changes: generate the map to save them.",
+    "discardTitle": "Discard your changes to the shelves?",
+    "discard": "Discard",
+    "keepEditing": "Keep editing",
     "recompute": "Recompute",
     "recomputeTitle": "Recompute the whole map?",
     "generateTitle": "Generate the map?",
@@ -372,6 +377,7 @@
     "moveUp": "Move {name} up",
     "moveDown": "Move {name} down",
     "remove": "Remove {name}",
+    "removedShelf": "You removed “{name}”.",
     "newShelf": "New shelf",
     "name": "Name",
     "nameMissing": "Give this shelf a name.",

@@ -72,6 +72,7 @@
     "views": "Vistas",
     "tabMap": "Mapa",
     "tabSetup": "Repisas y orden",
+    "unsavedMark": "(cambios sin guardar)",
     "summary": {
       "one": "{count} disco, ordenado por {levels}, con {slack}% de espacio libre",
       "other": "{count} discos, ordenados por {levels}, con {slack}% de espacio libre"
@@ -319,6 +320,10 @@
     "namesNeeded": "Cada repisa necesita un nombre.",
     "generate": "Generar el mapa",
     "generateShort": "Generar",
+    "unsaved": "Cambios sin guardar: genera el mapa para guardarlos.",
+    "discardTitle": "¿Descartar tus cambios en las repisas?",
+    "discard": "Descartar",
+    "keepEditing": "Seguir editando",
     "recompute": "Recalcular",
     "recomputeTitle": "¿Recalcular todo el mapa?",
     "generateTitle": "¿Generar el mapa?",
@@ -372,6 +377,7 @@
     "moveUp": "Subir {name}",
     "moveDown": "Bajar {name}",
     "remove": "Quitar {name}",
+    "removedShelf": "Quitaste “{name}”.",
     "newShelf": "Repisa nueva",
     "name": "Nombre",
     "nameMissing": "Ponle un nombre a esta repisa.",

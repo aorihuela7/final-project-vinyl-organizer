@@ -10,6 +10,8 @@ import {
   newFurniture,
   offMapCounts,
   placementByPosition,
+  prepareShelves,
+  sameShelfConfig,
   relayoutMoves,
   resizeAndRename,
   type CompartmentConfig,
@@ -232,5 +234,59 @@ describe("offMapCounts: why records are off the map", () => {
     const [lp, , cd] = offMapCounts(collection, views);
     expect(lp).toEqual({ media: "lp", noShelf: 0, outsideSections: 5, sections: ["genre:Rock"], noRoom: 4 });
     expect(cd).toEqual({ media: "cd", noShelf: 3, outsideSections: 0, sections: [], noRoom: 0 });
+  });
+});
+
+describe("sameShelfConfig: does a draft differ from what's saved", () => {
+  it("ignores database ids, local keys, and the order compartments are listed in", () => {
+    const saved = demoConfig();
+    const copy = structuredClone(saved);
+    copy.furniture = copy.furniture.map((f, i) => ({ ...f, key: `db-${i}`, compartments: [...f.compartments].reverse().map((c) => ({ ...c, id: `c-${c.row}-${c.col}` })) }));
+    expect(sameShelfConfig(saved, copy)).toBe(true);
+  });
+
+  it("notices a blocked cube, a capacity, a name, the shelf order, and the sort settings", () => {
+    const saved = demoConfig();
+    const edit = (change: (c: ShelfConfig) => void) => {
+      const c = structuredClone(saved);
+      change(c);
+      return sameShelfConfig(saved, c);
+    };
+    expect(edit((c) => (c.furniture[0]!.compartments[0]!.status = "blocked"))).toBe(false);
+    expect(edit((c) => (c.furniture[0]!.compartments[0]!.capacity = 60))).toBe(false);
+    expect(edit((c) => (c.furniture[1]!.name = "Hallway"))).toBe(false);
+    expect(edit((c) => ([c.furniture[0]!.sortIndex, c.furniture[1]!.sortIndex] = [1, 0]))).toBe(false);
+    expect(edit((c) => (c.settings.sortLevels = ["genre", "artist"]))).toBe(false);
+    expect(edit((c) => (c.settings.slackPct = 15))).toBe(false);
+  });
+});
+
+describe("prepareShelves: room for a format from \"Add a new record\" or the map", () => {
+  const names = { cube: "Cube shelf", single: "Singles", cd: "CD shelf" };
+
+  it("adds a singles box after the other shelves, with a unique name, and points to it", () => {
+    const base = demoConfig().furniture.filter((f) => f.media !== "single");
+    const result = prepareShelves(base, "add", "single", 14, names);
+    expect(result.kind).toBe("add");
+    expect(result.furniture).toHaveLength(base.length + 1);
+    const added = result.furniture.find((f) => f.key === result.key)!;
+    expect(added).toMatchObject({ media: "single", template: "record_box", sortIndex: base.length, name: "Singles" });
+    // The shelves that were there are untouched copies.
+    expect(result.furniture.slice(0, base.length)).toEqual(base);
+    expect(result.furniture[0]).not.toBe(base[0]);
+  });
+
+  it("grows the format's last shelf, and says it added one when growing past 20 columns needs it", () => {
+    const tower = { ...newFurniture("tower_1x5", 0, "cd", "Studio"), key: "studio" };
+    const grown = prepareShelves([tower], "grow", "cd", 400, names);
+    expect(grown).toMatchObject({ kind: "grow", key: "studio" });
+    expect(grown.furniture[0]!.cols).toBeGreaterThan(1);
+    const huge = prepareShelves([tower], "grow", "cd", 20_000, names);
+    expect(huge.kind).toBe("add");
+    expect(huge.furniture.find((f) => f.key === "studio")!.cols).toBe(20);
+  });
+
+  it("adds a shelf when asked to grow a format that has none", () => {
+    expect(prepareShelves([], "grow", "lp", 10, names)).toMatchObject({ kind: "add", furniture: [{ media: "lp", sortIndex: 0 }] });
   });
 });

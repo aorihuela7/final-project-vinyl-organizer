@@ -257,6 +257,54 @@ export function growForRecords(
   return { furniture: result, key: added[0]!.key };
 }
 
+/**
+ * Room for a format group, from "Add a new record" or the map: "grow" widens
+ * the group's last shelf to hold `n` records plus about 20% (growForRecords);
+ * "add", or a group with no shelf yet, adds suggested shelves after the
+ * others. Names stay unique. Returns the shelves, the key of the one to show,
+ * and what happened ("add" also when growing needed a new shelf).
+ */
+export function prepareShelves(
+  furniture: readonly FurnitureConfig[],
+  kind: "add" | "grow",
+  media: ShelfMedia,
+  n: number,
+  names: SuggestedNames = SUGGESTED_NAMES,
+): { furniture: FurnitureConfig[]; key: string; kind: "add" | "grow" } {
+  const base = structuredClone(furniture) as FurnitureConfig[];
+  if (kind === "grow") {
+    const grown = growForRecords(base, media, n, names);
+    if (grown) return { ...grown, kind: base.some((f) => f.key === grown.key) ? "grow" : "add" };
+  }
+  const added = suggestedShelves(media, n, base.reduce((m, f) => Math.max(m, f.sortIndex), -1) + 1, names);
+  for (const f of added) f.name = uniqueShelfName(f.name, [...base, ...added.filter((x) => x !== f)].map((x) => x.name));
+  return { furniture: [...base, ...added], key: added[0]!.key, kind: "add" };
+}
+
+/** What a config means on the shelf, without database ids or local keys, to tell whether a draft differs from what's saved. */
+function shelfSignature(config: ShelfConfig): string {
+  const furniture = [...config.furniture]
+    .sort((a, b) => a.sortIndex - b.sortIndex)
+    .map((f) => [
+      f.name,
+      f.template,
+      f.media,
+      f.rows,
+      f.cols,
+      f.traversal,
+      f.defaultCapacity,
+      f.section ?? null,
+      [...f.compartments].sort((a, b) => a.row - b.row || a.col - b.col).map((c) => [c.row, c.col, c.status, c.capacity ?? null]),
+    ]);
+  const s = config.settings;
+  return JSON.stringify([furniture, s.sortLevels, s.ignoreArticles, s.slackPct, !!s.thicknessByFormat]);
+}
+
+/** True when two configs put the same shelves, in the same order, with the same settings. */
+export function sameShelfConfig(a: ShelfConfig, b: ShelfConfig): boolean {
+  return shelfSignature(a) === shelfSignature(b);
+}
+
 /** "Kallax" is a brand: shelves still named after it (saved before) get the common name. */
 export function withoutBrandNames(config: ShelfConfig, cubeShelf: string): ShelfConfig {
   if (!config.furniture.some((f) => /^Kallax(\s|$)/.test(f.name))) return config;

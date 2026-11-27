@@ -72,6 +72,7 @@
     "views": "Visualizações",
     "tabMap": "Mapa",
     "tabSetup": "Estantes e ordem",
+    "unsavedMark": "(mudanças não salvas)",
     "summary": {
       "one": "{count} disco, ordenado por {levels}, com {slack}% de espaço livre",
       "other": "{count} discos, ordenados por {levels}, com {slack}% de espaço livre"
@@ -319,6 +320,10 @@
     "namesNeeded": "Cada estante precisa de um nome.",
     "generate": "Gerar o mapa",
     "generateShort": "Gerar",
+    "unsaved": "Mudanças não salvas: gere o mapa para salvá-las.",
+    "discardTitle": "Descartar suas mudanças nas estantes?",
+    "discard": "Descartar",
+    "keepEditing": "Continuar editando",
     "recompute": "Recalcular",
     "recomputeTitle": "Recalcular o mapa inteiro?",
     "generateTitle": "Gerar o mapa?",
@@ -372,6 +377,7 @@
     "moveUp": "Subir {name}",
     "moveDown": "Descer {name}",
     "remove": "Remover {name}",
+    "removedShelf": "Você removeu “{name}”.",
     "newShelf": "Estante nova",
     "name": "Nome",
     "nameMissing": "Dê um nome a esta estante.",

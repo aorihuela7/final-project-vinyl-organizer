@@ -11,8 +11,6 @@ import {
   renameForSize,
   resizeAndRename,
   sizeLabel,
-  growForRecords,
-  suggestedShelves,
   uniqueShelfName,
   templateSizeLabel,
   type CompartmentConfig,
@@ -26,7 +24,7 @@ import { MAX_COLS, TEMPLATES, compartmentAspect, isBoxTemplate, maxRows, rowsPer
 import { useI18n } from "@/i18n/client";
 import type { Locale, Translator } from "@/i18n/core";
 import { genreName } from "@/i18n/core";
-import { Banner, btnPrimary, btnSecondary, btnSecondarySm, card } from "../ui";
+import { Banner, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, card } from "../ui";
 import { Compartment, Furniture } from "./furniture";
 import { Sheet } from "./sheet";
 import type { MapPreview, ShelfApp } from "./use-shelf-app";
@@ -108,8 +106,19 @@ function automaticName(t: Translator["t"], f: FurnitureConfig): string {
 
 type Counts = Record<ShelfMedia | "other", number>;
 
-/** What "Add a new record" asked Shelves & order to prepare for a record that has no room. */
-export type ShelfPrep = { kind: "add" | "grow"; media: ShelfMedia };
+/** A shelf removed from the draft, shown with "Undo" where its card was (`at`, among the rows on screen). */
+export type RemovedShelf = { shelf: FurnitureConfig; at: number };
+
+/**
+ * Unsaved edits in Shelves & order. They live above the view, so switching to
+ * the map and back keeps them; they go when the map is generated or the user
+ * discards them. `base` says what they were started from (the account, the
+ * collection, its saved shelves): edits for something that changed since are dropped.
+ */
+export type SetupDraft = { base: string; config: ShelfConfig; removed: RemovedShelf[] };
+
+/** A shelf prepared from "Add a new record" or the map: added or made bigger, and the title of the record waiting for it, if any. */
+export type PreparedShelf = { kind: "add" | "grow"; key: string; title: string | null };
 
 /** A new shelf's name: the template's, with its size ("Tower 1×5", "Custom shelf 3×3"). */
 function shelfName(t: Translator["t"], id: TemplateId): string {
@@ -135,42 +144,36 @@ function withTemplate(t: Translator["t"], f: FurnitureConfig, id: TemplateId): F
 export function SetupView({
   app,
   initial,
+  edits,
+  onEdit,
+  dirty,
   records,
-  onDone,
-  prepare = null,
-  onPrepared,
+  prepared = null,
+  onSaved,
+  onCancel,
 }: {
   app: ShelfApp;
+  /** What's saved (or, before the first map, the suggested shelves). */
   initial: ShelfConfig;
+  /** The unsaved edits, or null when there are none. */
+  edits: SetupDraft | null;
+  /** Changes the edits; `change` gets the current ones, or a fresh copy of `initial`. */
+  onEdit: (change: (draft: SetupDraft) => SetupDraft) => void;
+  /** The edits differ from what's saved. */
+  dirty: boolean;
   records: StoredRecord[];
-  onDone: () => void;
-  /**
-   * From "Add a new record": open with a new shelf for this format already added
-   * ("add"), or with its last shelf made bigger ("grow"), with room for its
-   * records plus the new one.
-   */
-  prepare?: ShelfPrep | null;
-  onPrepared?: () => void;
+  /** A shelf added or made bigger from "Add a new record" or the map: it opens in the builder. */
+  prepared?: PreparedShelf | null;
+  /** The map was generated with the edits. */
+  onSaved: () => void;
+  /** Leave without saving: the edits are discarded. */
+  onCancel: () => void;
 }) {
   const { t, locale, list } = useI18n();
-  // The new shelf, if any, is part of the first draft: SetupView mounts fresh when its tab opens.
-  const [prepared] = useState(() => {
-    if (!prepare) return null;
-    const n = records.filter((r) => groupOf(r) === prepare.media).length + 1;
-    const names = { cube: t("builder.cubeShelf"), single: t("builder.suggestedSingles"), cd: t("builder.suggestedCds") };
-    const base = structuredClone(initial.furniture);
-    if (prepare.kind === "grow") {
-      const grown = growForRecords(base, prepare.media, n, names);
-      if (grown) return { kind: "grow" as const, furniture: grown.furniture, key: grown.key };
-    }
-    const added = suggestedShelves(prepare.media, n, base.length, names);
-    for (const f of added) f.name = uniqueShelfName(f.name, [...base, ...added.filter((x) => x !== f)].map((x) => x.name));
-    return { kind: "add" as const, furniture: [...base, ...added], key: added[0]!.key };
-  });
-  const [draft, setDraft] = useState<ShelfConfig>(() => {
-    const copy = structuredClone(initial);
-    return prepared ? { ...copy, furniture: prepared.furniture } : copy;
-  });
+  const draft = edits?.config ?? initial;
+  const removed = edits?.removed ?? [];
+  const setDraft = (change: (d: ShelfConfig) => ShelfConfig) => onEdit((e) => ({ ...e, config: change(e.config) }));
+  const hasMap = !!app.data?.config;
   const [preview, setPreview] = useState<MapPreview | null>(null);
   // The last save failed: the sheet stays open with the edits, and says so.
   const [saveFailed, setSaveFailed] = useState(false);
@@ -178,18 +181,18 @@ export function SetupView({
     setPreview(null);
     setSaveFailed(false);
   };
+  // Cancel with unsaved edits asks first.
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(() =>
-    prepared ? prepared.key : initial.furniture.length > 0 && !app.data?.config ? [...initial.furniture].sort((a, b) => a.sortIndex - b.sortIndex)[0]!.key : null,
+    prepared ? prepared.key : initial.furniture.length > 0 && !hasMap ? [...initial.furniture].sort((a, b) => a.sortIndex - b.sortIndex)[0]!.key : null,
   );
+  const preparedKey = prepared?.key;
   useEffect(() => {
-    if (!prepared) return;
-    onPrepared?.();
+    if (!preparedKey) return;
     // Show the new or bigger shelf open in the builder.
-    const timer = setTimeout(() => document.getElementById(`shelf-${prepared.key}`)?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
+    const timer = setTimeout(() => document.getElementById(`shelf-${preparedKey}`)?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
     return () => clearTimeout(timer);
-    // Once, on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [preparedKey]);
 
   // Records per group, or places with thickness by format (a double album counts 2).
   const thickness = !!draft.settings.thicknessByFormat;
@@ -201,12 +204,18 @@ export function SetupView({
   // What the live meters need of each record: its group, its genre (for sections), and its places.
   const fillRecords = useMemo<FillRecord[]>(() => records.map((r) => ({ media: groupOf(r), genre: r.genre, places: thickness ? discsOf(r) : 1 })), [records, thickness]);
 
-  const furniture = [...draft.furniture].sort((a, b) => a.sortIndex - b.sortIndex);
+  const sorted = (list: readonly FurnitureConfig[]) => [...list].sort((a, b) => a.sortIndex - b.sortIndex);
+  const furniture = sorted(draft.furniture);
   // Sections a shelf can hold: the genres in the collection.
   const sectionOptions = useMemo(() => {
     const genres = [...new Set(records.map((r) => r.genre).filter((g): g is string => !!g))].sort((a, b) => a.localeCompare(b));
     return { genres };
   }, [records]);
+
+  // The rows on screen: the shelves in flow order, with removed ones still shown where they were.
+  type Row = { kind: "shelf"; shelf: FurnitureConfig; index: number } | { kind: "removed"; entry: RemovedShelf };
+  const rows: Row[] = furniture.map((shelf, index) => ({ kind: "shelf", shelf, index }));
+  for (const entry of removed) rows.splice(Math.min(entry.at, rows.length), 0, { kind: "removed", entry });
 
   const update = (key: string, change: (f: FurnitureConfig) => FurnitureConfig) =>
     setDraft((d) => ({ ...d, furniture: d.furniture.map((f) => (f.key === key ? change(f) : f)) }));
@@ -215,7 +224,7 @@ export function SetupView({
 
   const move = (key: string, delta: number) =>
     setDraft((d) => {
-      const list = [...d.furniture].sort((a, b) => a.sortIndex - b.sortIndex);
+      const list = sorted(d.furniture);
       const i = list.findIndex((f) => f.key === key);
       const j = i + delta;
       if (i < 0 || j < 0 || j >= list.length) return d;
@@ -223,9 +232,30 @@ export function SetupView({
       return { ...d, furniture: reindex(list) };
     });
 
+  // Removing is undoable: the card turns into "You removed …" with Undo, until the edits are saved or discarded.
   const remove = (key: string) => {
-    setDraft((d) => ({ ...d, furniture: reindex([...d.furniture].sort((a, b) => a.sortIndex - b.sortIndex).filter((f) => f.key !== key)) }));
+    const shelf = furniture.find((f) => f.key === key);
+    if (!shelf) return;
+    const at = rows.findIndex((r) => r.kind === "shelf" && r.shelf.key === key);
+    onEdit((e) => ({
+      ...e,
+      config: { ...e.config, furniture: reindex(sorted(e.config.furniture).filter((f) => f.key !== key)) },
+      removed: [...e.removed, { shelf, at }],
+    }));
     if (openKey === key) setOpenKey(null);
+    requestAnimationFrame(() => document.getElementById(`undo-remove-${key}`)?.focus());
+  };
+
+  const restore = (entry: RemovedShelf) => {
+    // Back where its row is: after the shelves shown above it.
+    const row = rows.findIndex((r) => r.kind === "removed" && r.entry === entry);
+    const above = rows.slice(0, row).filter((r) => r.kind === "shelf").length;
+    onEdit((e) => {
+      const list = sorted(e.config.furniture);
+      list.splice(above, 0, { ...entry.shelf, name: uniqueShelfName(entry.shelf.name, list.map((f) => f.name)) });
+      return { ...e, config: { ...e.config, furniture: reindex(list) }, removed: e.removed.filter((x) => x !== entry) };
+    });
+    requestAnimationFrame(() => document.getElementById(`shelf-card-${entry.shelf.key}`)?.querySelector("button")?.focus());
   };
 
   const add = (id: TemplateId) => {
@@ -249,6 +279,7 @@ export function SetupView({
   const setSlack = (value: number) => setDraft((d) => ({ ...d, settings: { ...d.settings, slackPct: clamp(value, 0, 50) } }));
   const named = draft.furniture.every((f) => f.name.trim());
   const canGenerate = draft.furniture.length > 0 && named;
+  const openPreview = () => setPreview(app.previewMap(draft));
 
   return (
     <div className="flex flex-col gap-6">
@@ -260,8 +291,29 @@ export function SetupView({
           <p className="text-sm text-muted">{t("builder.flowOrder")}</p>
         </div>
 
-        {furniture.map((f, i) =>
-          f.key === openKey ? (
+        {rows.map((row) => {
+          if (row.kind === "removed") {
+            const { shelf } = row.entry;
+            return (
+              <div
+                key={`removed-${shelf.key}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-dashed border-input-line px-3 py-2.5 text-sm text-ink"
+              >
+                <span id={`removed-${shelf.key}`}>{t("builder.removedShelf", { name: shelf.name.trim() || t("builder.newShelf") })}</span>
+                <button
+                  id={`undo-remove-${shelf.key}`}
+                  type="button"
+                  aria-describedby={`removed-${shelf.key}`}
+                  onClick={() => restore(row.entry)}
+                  className={btnSecondarySm}
+                >
+                  {t("app.undo")}
+                </button>
+              </div>
+            );
+          }
+          const f = row.shelf;
+          return f.key === openKey ? (
             <ShelfBuilder
               key={f.key}
               furniture={f}
@@ -278,14 +330,14 @@ export function SetupView({
             <ShelfCard
               key={f.key}
               furniture={f}
-              first={i === 0}
-              last={i === furniture.length - 1}
+              first={row.index === 0}
+              last={row.index === furniture.length - 1}
               onEdit={() => setOpenKey(f.key)}
               onMove={(delta) => move(f.key, delta)}
               onRemove={() => remove(f.key)}
             />
-          ),
-        )}
+          );
+        })}
 
         {furniture.length === 0 && <Banner tone="warning">{t("builder.addOne")}</Banner>}
         {prepared && <Banner>{t(prepared.kind === "grow" ? "builder.grownShelfReady" : "builder.newShelfReady")}</Banner>}
@@ -302,20 +354,58 @@ export function SetupView({
         onThickness={(v) => setDraft((d) => ({ ...d, settings: { ...d.settings, thicknessByFormat: v } }))}
       />
 
-      <div className="sticky bottom-0 -mx-4 flex flex-col gap-1.5 border-t border-input-line/60 bg-wall/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        {/* Why the button is greyed out. */}
-        {!named && <p className="text-sm font-semibold text-warning">{t("builder.namesNeeded")}</p>}
-        <div className="flex gap-2">
-          <button type="button" disabled={!canGenerate || app.busy} onClick={() => setPreview(app.previewMap(draft))} className={`${btnPrimary} flex-1`}>
+      {hasMap && !dirty ? (
+        // Nothing to save: generating again only lays the map out from scratch, so the button stays quiet.
+        <div className="flex justify-end">
+          <button type="button" disabled={!canGenerate || app.busy} onClick={openPreview} className={btnSecondary}>
             {t("builder.generate")}
           </button>
-          {app.data?.config && (
-            <button type="button" onClick={onDone} className={btnSecondary}>
-              {t("common.cancel")}
-            </button>
+        </div>
+      ) : (
+        <div className="sticky bottom-0 -mx-4 flex flex-col gap-1.5 border-t border-input-line/60 bg-wall/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+          {confirmDiscard ? (
+            <div role="alert" className="flex flex-col gap-2">
+              <p className="text-sm font-semibold text-ink">{t("builder.discardTitle")}</p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDiscard(false);
+                    onCancel();
+                  }}
+                  className={btnPrimarySm}
+                >
+                  {t("builder.discard")}
+                </button>
+                <button type="button" autoFocus onClick={() => setConfirmDiscard(false)} className={btnSecondarySm}>
+                  {t("builder.keepEditing")}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {hasMap && (
+                <p className="flex items-center gap-2 text-sm text-ink">
+                  <span aria-hidden className="size-2 shrink-0 rounded-full bg-mustard" />
+                  {t("builder.unsaved")}
+                </p>
+              )}
+              {/* Why the button is greyed out. */}
+              {!named && <p className="text-sm font-semibold text-warning">{t("builder.namesNeeded")}</p>}
+              <div className="flex gap-2">
+                <button type="button" disabled={!canGenerate || app.busy} onClick={openPreview} className={`${btnPrimary} flex-1`}>
+                  {t("builder.generate")}
+                </button>
+                {hasMap && (
+                  <button type="button" onClick={() => (dirty ? setConfirmDiscard(true) : onCancel())} className={btnSecondary}>
+                    {t("common.cancel")}
+                  </button>
+                )}
+              </div>
+            </>
           )}
         </div>
-      </div>
+      )}
 
       {preview && (
         <Sheet title={preview.hasMap ? t("builder.recomputeTitle") : t("builder.generateTitle")} onClose={closePreview}>
@@ -350,7 +440,7 @@ export function SetupView({
                   // Only once it's saved: on a failure the sheet and every edit stay, to try again.
                   if (await app.generateMap(preview.config)) {
                     closePreview();
-                    onDone();
+                    onSaved();
                   } else setSaveFailed(true);
                 }}
                 className={`${btnPrimary} flex-1`}
@@ -387,7 +477,7 @@ function ShelfCard({
   const { t } = useI18n();
   const holds = shelfHolds(f);
   return (
-    <article className={`${card} flex flex-wrap items-center gap-3 p-3`} aria-label={f.name.trim() || t("builder.nameMissing")}>
+    <article id={`shelf-card-${f.key}`} className={`${card} flex flex-wrap items-center gap-3 p-3`} aria-label={f.name.trim() || t("builder.nameMissing")}>
       <MiniFurniture
         rows={f.rows}
         cols={f.cols}

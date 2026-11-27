@@ -7,8 +7,8 @@ import { START_TOUR_EVENT, TourOffer, TourOverlay, TourWaiting, useTourState, ty
 import { useSearchParams } from "next/navigation";
 import { SignUpButton } from "@clerk/nextjs";
 import { isZeroStart } from "@/lib/config";
-import { displayArtist, type Slot } from "@/lib/layout";
-import { offMapCounts, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
+import { displayArtist, type ShelfMedia, type Slot } from "@/lib/layout";
+import { groupOf, offMapCounts, prepareShelves, sameShelfConfig, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
 import { slotTitle } from "@/lib/shelf/describe";
 import { CompartmentSheet } from "./compartment-sheet";
 import { ImportProgress } from "./import-progress";
@@ -22,7 +22,7 @@ import { Onboarding } from "./onboarding";
 import { RecordCard, RecordCardEmpty, findLocation } from "./record-details";
 import { useMediaQuery } from "./use-media-query";
 import { SearchRow } from "./search-panel";
-import { SetupView, sectionNames, type ShelfPrep } from "./setup-view";
+import { SetupView, sectionNames, type PreparedShelf, type SetupDraft } from "./setup-view";
 import type { RecordInput } from "@/lib/discogs/map";
 import { Sheet } from "./sheet";
 import { AddRecord } from "./add-record";
@@ -69,10 +69,48 @@ export function ShelfApp() {
   }, []);
 
   const [adding, setAdding] = useState(false);
-  // "Add a new record" found no shelf for the record's format: Shelves & order opens with one added.
-  const [prepare, setPrepare] = useState<ShelfPrep | null>(null);
+  // A shelf added or made bigger for a format (from "Add a new record" or the map), open in Shelves & order…
+  const [prepared, setPrepared] = useState<PreparedShelf | null>(null);
   // …and the record waiting for it, which opens again in "Add a new record" once the map is generated.
   const [pendingAdd, setPendingAdd] = useState<RecordInput | null>(null);
+
+  // ------------------------------------------------------------ Shelves & order's unsaved edits
+  // They live here, not in SetupView, so switching to the map and back keeps them.
+  const [setupDraft, setSetupDraft] = useState<SetupDraft | null>(null);
+  const records = app.data?.records;
+  const savedConfig = app.data?.config ?? null;
+  const hasConfig = !!savedConfig;
+  const suggestedNames = useMemo(() => ({ cube: t("builder.cubeShelf"), single: t("builder.suggestedSingles"), cd: t("builder.suggestedCds") }), [t]);
+  // Before the first map: the suggested shelves (made once, so their keys stay put while they're edited).
+  const suggestion = useMemo(() => (records && !hasConfig ? suggestedConfig(records, suggestedNames) : null), [records, hasConfig, suggestedNames]);
+  const setupInitial = savedConfig ?? suggestion;
+  // Edits belong to this account, this collection, and these saved shelves: when any of them changes, they're dropped.
+  const draftBase = JSON.stringify([
+    app.mode,
+    app.data?.collection?.source ?? null,
+    app.data?.collection?.discogs_username ?? null,
+    savedConfig ? savedConfig.furniture.map((f) => f.key).sort() : null,
+  ]);
+  const edits = setupDraft?.base === draftBase ? setupDraft : null;
+  const dirty = useMemo(() => !!edits && !!setupInitial && !sameShelfConfig(edits.config, setupInitial), [edits, setupInitial]);
+  const editSetup = useCallback(
+    (change: (draft: SetupDraft) => SetupDraft) =>
+      setSetupDraft((prev) => {
+        if (!setupInitial) return prev;
+        return change(prev?.base === draftBase ? prev : { base: draftBase, config: structuredClone(setupInitial), removed: [] });
+      }),
+    [draftBase, setupInitial],
+  );
+  // Leaving the page (reload, closing the tab) with unsaved edits asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   const byId = useMemo(() => new Map((app.data?.records ?? []).map((r) => [r.id, r])), [app.data?.records]);
   /** Removes a record added by hand, closing its card and clearing the map's mark first. */
@@ -103,6 +141,9 @@ export function ShelfApp() {
     setTab("map");
     setOpenSlot(null);
     setAdding(false);
+    // Like leaving Shelves & order: unsaved edits stay, a record waiting for a shelf doesn't.
+    setPendingAdd(null);
+    setPrepared(null);
     startTour();
   }, [mapShown, startTour, acceptTour]);
   // "Help" in the header, or /app?tour=1 from another page.
@@ -239,6 +280,29 @@ export function ShelfApp() {
   const sheetLocation = openRecord ? findLocation(views, openRecord) : null;
   const sortSettings = toSortSettings(config?.settings ?? { sortLevels: ["artist"], ignoreArticles: false, slackPct: 10 });
 
+  /**
+   * Opens Shelves & order with room for a format: a shelf added ("add") or its
+   * last shelf made bigger ("grow"), sized for its records plus the one
+   * waiting, if any. It goes into the unsaved edits, on top of any already there.
+   */
+  const openPrepared = (kind: "add" | "grow", media: ShelfMedia, record: RecordInput | null) => {
+    if (!setupInitial) return;
+    const base = edits?.config ?? setupInitial;
+    const n = data.records.filter((r) => groupOf(r) === media).length + (record ? 1 : 0);
+    const result = prepareShelves(base.furniture, kind, media, n, suggestedNames);
+    setSetupDraft({ base: draftBase, config: { ...base, furniture: result.furniture }, removed: edits?.removed ?? [] });
+    setPrepared({ kind: result.kind, key: result.key, title: record?.title ?? null });
+    setPendingAdd(record);
+    setAdding(false);
+    setTab("setup");
+  };
+  /** Leaving Shelves & order without generating: the edits stay for later, but a record waiting for a shelf doesn't come back. */
+  const leaveSetup = () => {
+    setPendingAdd(null);
+    setPrepared(null);
+    setTab("map");
+  };
+
   return (
     <div className="flex flex-col gap-4">
       {tourOffer}
@@ -286,7 +350,19 @@ export function ShelfApp() {
             <h1 className="font-display text-2xl text-ink">{t("app.buildTitle")}</h1>
             <p className="text-sm text-muted">{data.records.length === 0 ? t("app.buildTextEmpty") : t("app.buildText", { count: data.records.length })}</p>
           </div>
-          <SetupView app={app} initial={suggestedConfig(data.records, { cube: t("builder.cubeShelf"), single: t("builder.suggestedSingles"), cd: t("builder.suggestedCds") })} records={data.records} onDone={() => setTab("map")} />
+          <SetupView
+            app={app}
+            initial={setupInitial!}
+            edits={edits}
+            onEdit={editSetup}
+            dirty={dirty}
+            records={data.records}
+            onSaved={() => {
+              setSetupDraft(null);
+              setTab("map");
+            }}
+            onCancel={() => setSetupDraft(null)}
+          />
           <CollectionPanel app={app} />
         </div>
       ) : (
@@ -304,10 +380,17 @@ export function ShelfApp() {
                 type="button"
                 data-tour={id === "setup" ? "setup" : undefined}
                 aria-pressed={tab === id}
-                onClick={() => setTab(id)}
-                className={`rounded-pill px-4 py-1.5 font-semibold ${tab === id ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
+                onClick={() => (id === "map" ? leaveSetup() : setTab(id))}
+                className={`inline-flex items-center gap-1.5 rounded-pill px-4 py-1.5 font-semibold ${tab === id ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
               >
                 {label}
+                {/* Edits waiting in Shelves & order, seen from the map. */}
+                {id === "setup" && dirty && tab !== "setup" && (
+                  <>
+                    <span aria-hidden className="size-2 rounded-full bg-mustard" />
+                    <span className="sr-only">{t("app.unsavedMark")}</span>
+                  </>
+                )}
               </button>
             ))}
           </div>
@@ -318,13 +401,22 @@ export function ShelfApp() {
               <SetupView
                 app={app}
                 initial={config}
+                edits={edits}
+                onEdit={editSetup}
+                dirty={dirty}
                 records={data.records}
-                onDone={() => {
+                prepared={prepared}
+                onSaved={() => {
+                  setSetupDraft(null);
+                  setPrepared(null);
                   setTab("map");
+                  // The record that was waiting for room opens again, ready to add.
                   if (pendingAdd) setAdding(true);
                 }}
-                prepare={prepare}
-                onPrepared={() => setPrepare(null)}
+                onCancel={() => {
+                  setSetupDraft(null);
+                  leaveSetup();
+                }}
               />
               <h2 className="mt-4 border-t border-input-line/60 pt-6 font-display text-2xl text-ink">{t("app.toolsTitle")}</h2>
               <p className="-mt-2 text-sm text-muted">{t("app.toolsText")}</p>
@@ -507,18 +599,8 @@ export function ShelfApp() {
             setAdding(false);
             setPendingAdd(null);
           }}
-          onAddShelf={(media, record) => {
-            setAdding(false);
-            setPendingAdd(record);
-            setPrepare({ kind: "add", media });
-            setTab("setup");
-          }}
-          onGrowShelf={(media, record) => {
-            setAdding(false);
-            setPendingAdd(record);
-            setPrepare({ kind: "grow", media });
-            setTab("setup");
-          }}
+          onAddShelf={(media, record) => openPrepared("add", media, record)}
+          onGrowShelf={(media, record) => openPrepared("grow", media, record)}
           onShowRecord={(id, slotId) => {
             setAdding(false);
             setPendingAdd(null);
