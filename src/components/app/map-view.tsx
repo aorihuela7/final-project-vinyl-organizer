@@ -2,7 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import type { ShelfMedia, Slot } from "@/lib/layout";
-import { discsOf, drawingSize, mediaInShelfOrder, toSortSettings, type FurnitureConfig, type MediaView, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
+import { drawnRecord, mediaInShelfOrder, placesTaken, toSortSettings, type FurnitureConfig, type MediaView, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
 import { compartmentLabel, slotPlace } from "@/lib/shelf/describe";
 import { compartmentAspect, rowsPerCube } from "@/lib/shelf/templates";
 import { plateLabels, plateLines, plateText, type Plate as PlateData } from "@/lib/visual/plates";
@@ -49,15 +49,7 @@ export function useGroupData(views: MediaView[], config: ShelfConfig, byId: Map<
       for (const [slotId, list] of view.index.bySlot) {
         drawings.set(
           slotId,
-          list.map((r) => {
-            const stored = byId.get(r.id);
-            return {
-              id: r.id,
-              size: drawingSize(stored, view.media),
-              out: !!stored?.temp_location_id,
-              places: settings.thicknessByFormat && stored ? discsOf(stored) : 1,
-            };
-          }),
+          list.map((r) => drawnRecord(r.id, byId.get(r.id), view.media, settings.thicknessByFormat)),
         );
       }
       const slotAt = new Map<string, Slot>();
@@ -170,7 +162,7 @@ function ShelfFurniture({
     for (let col = 0; col < f.cols; col++) {
       const s = group.slotAt.get(`${f.key}:${row}:${col}`);
       if (s) {
-        total += (group.drawings.get(s.id) ?? EMPTY).reduce((n, r) => n + (r.places ?? 1), 0);
+        total += placesTaken(group.drawings.get(s.id) ?? EMPTY);
         capacity += s.capacity;
         compartments++;
       }
@@ -184,7 +176,7 @@ function ShelfFurniture({
     const records = group.drawings.get(slot.id) ?? EMPTY;
     const plate = group.plates.get(slot.id);
     // With thickness by format the count is in places (a double album takes 2).
-    const count = records.reduce((n, r) => n + (r.places ?? 1), 0);
+    const count = placesTaken(records);
     const isFound = foundSlot === slot.id;
     // The whole compartment is the button, plate included: its name says the plate as it reads.
     const label = compartmentLabel(

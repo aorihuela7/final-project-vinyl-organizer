@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, type MouseEvent } from "react";
 import { displayArtist, type Slot } from "@/lib/layout";
 import { recordColor } from "@/lib/design";
 import { slotTitle } from "@/lib/shelf/describe";
-import { discsOf, drawingSize, toSortSettings, type MediaView, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
+import { drawnRecord, placesTaken, toSortSettings, type MediaView, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
 import { compartmentAspect } from "@/lib/shelf/templates";
 import { plateLabels } from "@/lib/visual/plates";
 import { genreName } from "@/i18n/core";
@@ -44,21 +44,13 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
   );
   const furniture = config.furniture.find((f) => f.key === slot.shelfKey);
   const aspect = furniture ? compartmentAspect(furniture.template, furniture.media) : 1;
-  const load = config.settings.thicknessByFormat ? records.reduce((n, r) => n + (r.weight && r.weight > 0 ? r.weight : 1), 0) : records.length;
-  const over = load > slot.capacity;
   const drawing = useMemo(
-    () =>
-      records.map((r) => {
-        const stored = byId.get(r.id);
-        return {
-          id: r.id,
-          size: drawingSize(stored, view.media),
-          out: !!stored?.temp_location_id,
-          places: config.settings.thicknessByFormat && stored ? discsOf(stored) : 1,
-        };
-      }),
+    () => records.map((r) => drawnRecord(r.id, byId.get(r.id), view.media, config.settings.thicknessByFormat)),
     [records, byId, view.media, config.settings.thicknessByFormat],
   );
+  // Places, as on the map: a double album takes two with thickness by format (otherwise every record takes one).
+  const load = placesTaken(drawing);
+  const over = load > slot.capacity;
   const shown = hover ? byId.get(hover.id) : undefined;
   const shownIndex = hover ? records.findIndex((r) => r.id === hover.id) : -1;
   // Where the pointer is inside the frame; unknown until it moves (the sheet can open under a resting pointer).
@@ -113,14 +105,8 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
               onHover={(id) => setHover(id && lastPointer.current ? { id, ...lastPointer.current } : null)}
               onPick={(id) => onPickRecord(id, false)}
             />
-            {/* The same count as on the map, in the same corner. */}
-            <CountBadge
-              count={records.length}
-              capacity={slot.capacity}
-              slackPct={config.settings.slackPct}
-              long={t("map.badge", { count: records.length, capacity: slot.capacity })}
-              short={n(records.length)}
-            />
+            {/* The same count as on the map (places, with thickness by format), in the same corner. */}
+            <CountBadge count={load} capacity={slot.capacity} slackPct={config.settings.slackPct} long={t("map.badge", { count: load, capacity: slot.capacity })} short={n(load)} />
             {shown && hover && (
               <div
                 role="tooltip"

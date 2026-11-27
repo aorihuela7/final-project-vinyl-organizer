@@ -8,11 +8,13 @@ import {
   computeInitial,
   demoConfig,
   drawingSize,
+  drawnRecord,
   flowOrder,
   newFurniture,
   offMapCounts,
   offMapReasons,
   placementByPosition,
+  placesTaken,
   prepareShelves,
   preparedAlready,
   sameShelfConfig,
@@ -408,5 +410,23 @@ describe("preparedAlready: pressing \"Add a … shelf\" or \"Make the shelf bigg
     const tower = { ...newFurniture("tower_1x5", 0, "cd", "Studio"), key: "studio" };
     const huge = prepareShelves([tower], "grow", "cd", 20_000, names);
     expect(preparedAlready(huge.furniture, [tower], "grow", "cd", 20_000)).toEqual({ key: huge.key, kind: "add" });
+  });
+});
+
+describe("drawnRecord: a record as every compartment drawing gets it", () => {
+  const box = { id: "b", media: "vinyl", format_group: "lp", format_qty: 3, artist: "A", title: "T" } as unknown as StoredRecord;
+
+  it("takes its discs' places with thickness by format, and is hollow while taken out", () => {
+    expect(drawnRecord("b", box, "lp", true)).toEqual({ id: "b", size: 12, out: false, places: 3 });
+    expect(drawnRecord("b", box, "lp", false).places).toBe(1);
+    expect(drawnRecord("b", { ...box, temp_location_id: "loc-1" }, "lp", true).out).toBe(true);
+    expect(drawnRecord("x", undefined, "single", true)).toEqual({ id: "x", size: 7, out: false, places: 1 });
+  });
+
+  it("counts a compartment by places, as its badge does on the map and in the compartment view", () => {
+    // 60 records, 15 of them double albums: 75 places.
+    const drawing = Array.from({ length: 60 }, (_, i) => drawnRecord(`r${i}`, { ...box, format_qty: i < 15 ? 2 : 1 }, "lp", true));
+    expect(drawing).toHaveLength(60);
+    expect(placesTaken(drawing)).toBe(75);
   });
 });

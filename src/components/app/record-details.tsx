@@ -9,7 +9,7 @@ import type { TracklistSection } from "@/lib/discogs/tracklist";
 import { readTracklist, rememberTracklist, tracklistExpiry } from "@/lib/discogs/tracklist-cache";
 import { ApiError, apiError, retryDelay } from "@/lib/errors";
 import { scrollBehavior } from "@/lib/motion";
-import { discsOf, drawingSize, groupOf, offMapReasons, type MediaView, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
+import { drawnRecord, groupOf, offMapReasons, type MediaView, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
 import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { OutBanner, TakeOutChooser } from "./temporary";
 import { genreName } from "@/i18n/core";
@@ -132,10 +132,8 @@ export function RecordCard({
 
   const genres = [record.genre ? genreName(locale, record.genre) : null, ...(record.styles ?? [])].filter(Boolean).join(", ");
   const view = location ? views.find((v) => v.index.slotById.has(location.slot.id)) : undefined;
-  const drawing = location && view ? (view.index.bySlot.get(location.slot.id) ?? []).map((r) => {
-          const stored = byId.get(r.id);
-          return { id: r.id, size: drawingSize(stored, view.media), out: !!stored?.temp_location_id, places: config.settings.thicknessByFormat && stored ? discsOf(stored) : 1 };
-        }) : [];
+  const drawing =
+    location && view ? (view.index.bySlot.get(location.slot.id) ?? []).map((r) => drawnRecord(r.id, byId.get(r.id), view.media, config.settings.thicknessByFormat)) : [];
 
   // A wide crop of the compartment; a row of CDs is already wider than that.
   const detailAspect = view?.media === "cd" ? CD_ROW_ASPECT : 1.6;

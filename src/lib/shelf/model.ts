@@ -152,6 +152,24 @@ export function discsOf(r: Pick<StoredRecord, "format_qty" | "media">): number {
   return Math.min(12, Math.max(1, Math.round(qty)));
 }
 
+/** A record as a compartment's drawing gets it. */
+export type DrawnRecord = { id: string; size: RecordSize; out: boolean; places: number };
+
+/**
+ * How a record is drawn in a compartment of a shelf of this format group, the
+ * same on the map, in the compartment view, on the record card, and in "Add a
+ * new record": its size, the places it takes (with thickness by format, a box
+ * set of 3 takes 3), and hollow while it's taken out to a temporary location.
+ */
+export function drawnRecord(id: string, stored: StoredRecord | undefined, media: ShelfMedia, thicknessByFormat: boolean | undefined): DrawnRecord {
+  return { id, size: drawingSize(stored, media), out: !!stored?.temp_location_id, places: thicknessByFormat && stored ? discsOf(stored) : 1 };
+}
+
+/** How full a compartment's drawing is: the places its records take (a double album takes 2 with thickness by format). */
+export function placesTaken(records: ReadonlyArray<{ places?: number }>): number {
+  return records.reduce((n, r) => n + (r.places ?? 1), 0);
+}
+
 export function toLayoutRecord(r: StoredRecord): LayoutRecord {
   return {
     id: r.id,

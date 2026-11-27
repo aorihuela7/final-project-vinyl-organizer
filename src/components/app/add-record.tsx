@@ -7,7 +7,7 @@ import { formatLine, slotTitle } from "@/lib/shelf/describe";
 import { findOwnedCopy } from "@/lib/shelf/owned-copy";
 import { addedLine, summarizeInsert, type InsertSummary } from "@/lib/shelf/insert-summary";
 import { isZeroStart } from "@/lib/config";
-import { drawingSize, toLayoutRecord, toSortSettings, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
+import { drawnRecord, toLayoutRecord, toSortSettings, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
 import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { useI18n } from "@/i18n/client";
 import { msg, renderMsg, type Msg } from "@/i18n/core";
@@ -216,8 +216,9 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     const location = locate(index, preview.record.id);
     if (!location) return null;
     const inSlot = index.bySlot.get(location.slot.id) ?? [];
-    const sizeById = new Map([...group, preview.record].map((r) => [r.id, drawingSize(r, media)] as const));
-    const drawing = inSlot.map((r) => ({ id: r.id, size: sizeById.get(r.id)! }));
+    // Drawn as on the map: double albums and box sets as wide as their discs (thickness by format), records taken out hollow.
+    const stored = new Map([...group, preview.record].map((r) => [r.id, r] as const));
+    const drawing = inSlot.map((r) => drawnRecord(r.id, stored.get(r.id), media, config.settings.thicknessByFormat));
     return { location, drawing };
   }, [preview, app.views, app.data?.records, config.settings]);
 
