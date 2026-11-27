@@ -413,3 +413,28 @@ describe("a collection asked for before signing up", () => {
     app.unmount();
   });
 });
+
+describe("the demo open in two tabs", () => {
+  it("follows the other tab when it clears the demo, instead of writing it back", async () => {
+    env.auth = signedOut();
+    browser.answer((path) => (path === "/api/demo" ? json(demoPayload()) : undefined));
+    const app = open("demo");
+    await settle();
+    expect(app.result().status.kind).toBe("ready");
+    const key = [...browser.storage.keys()].find((k) => k.startsWith("ro:local"))!;
+    expect(key).toBeTruthy();
+
+    // The other tab pressed "Start over" (or saved the demo into a new account).
+    browser.storage.delete(key);
+    browser.window.dispatchEvent(Object.assign(new Event("storage"), { key, newValue: null }));
+    await settle();
+    expect(app.result().status.kind).toBe("onboarding");
+    expect(app.result().data).toBeNull();
+
+    // Nothing this tab does afterwards brings the old demo back.
+    await app.result().takeOut("d7000", "Gig bag");
+    await settle();
+    expect(browser.storage.has(key)).toBe(false);
+    app.unmount();
+  });
+});

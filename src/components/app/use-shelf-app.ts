@@ -909,13 +909,23 @@ export function useShelfApp(startParam: string | null) {
 
   // ------------------------------------------------------------ the demo open in two tabs
   // A change saved in another tab (a record taken out, added, a new map) shows
-  // here too, so the next change made here doesn't overwrite it.
+  // here too, so the next change made here doesn't overwrite it. So does the
+  // demo being cleared there ("Start over", or saved into a new account).
   useEffect(() => {
     if (mode !== "local") return;
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== LOCAL_KEY || !event.newValue) return;
+      // No key: the other tab cleared the whole storage.
+      if (event.key !== LOCAL_KEY && event.key !== null) return;
       const snapshot = loadLocal();
-      if (!snapshot) return;
+      if (!snapshot) {
+        // Gone there, so gone here too: this tab's next change would write the old demo back. Its notices go
+        // with it (an Undo would save it again).
+        if (!latestData.current) return;
+        setData(null);
+        setNotice({ reset: true });
+        setStatus((s) => (s.kind === "ready" ? { kind: "onboarding" } : s));
+        return;
+      }
       // Only a demo already on screen follows along (onboarding stays as it is).
       setData((current) => (current ? fromSnapshot(snapshot, tRef.current("builder.cubeShelf")) : current));
     };
