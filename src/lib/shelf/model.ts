@@ -110,6 +110,16 @@ export function toShelfSpecs(furniture: readonly FurnitureConfig[]): ShelfSpec[]
   }));
 }
 
+/**
+ * The number each open compartment shows in the builder's drawing: its place
+ * in the order records flow ("row:col" → 1, 2, 3…), walked the way the layout
+ * walks the shelf (traverse), so blocked compartments get none and one missing
+ * from the list counts as open.
+ */
+export function flowOrder(f: FurnitureConfig): Map<string, number> {
+  return new Map(traverse(toShelfSpecs([f]), f.media).map((s, i) => [`${s.row}:${s.col}`, i + 1]));
+}
+
 /** The record's format group: lp, single, cd, or other. */
 export function groupOf(r: StoredRecord) {
   return groupOfRecord(r);

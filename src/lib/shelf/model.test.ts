@@ -7,6 +7,7 @@ import {
   computeInitial,
   demoConfig,
   drawingSize,
+  flowOrder,
   newFurniture,
   offMapCounts,
   offMapReasons,
@@ -319,5 +320,35 @@ describe("prepareShelves: room for a format from \"Add a new record\" or the map
 
   it("adds a shelf when asked to grow a format that has none", () => {
     expect(prepareShelves([], "grow", "lp", 10, names)).toMatchObject({ kind: "add", furniture: [{ media: "lp", sortIndex: 0 }] });
+  });
+});
+
+describe("flowOrder: the numbers in the builder's drawing", () => {
+  const open = (row: number, col: number): CompartmentConfig => ({ row, col, status: "available", capacity: null });
+  const shelf = (traversal: "rows" | "columns", compartments: CompartmentConfig[]): FurnitureConfig => ({
+    ...newFurniture("custom", 0, "lp", "Bench"),
+    rows: 2,
+    cols: 2,
+    traversal,
+    compartments,
+  });
+
+  it("numbers open compartments row by row, skipping blocked ones", () => {
+    const f = shelf("rows", [open(0, 0), { ...open(0, 1), status: "blocked" }, open(1, 0), open(1, 1)]);
+    expect([...flowOrder(f)]).toEqual([
+      ["0:0", 1],
+      ["1:0", 2],
+      ["1:1", 3],
+    ]);
+  });
+
+  it("goes down each column first when records flow by columns", () => {
+    const f = shelf("columns", [open(0, 0), open(0, 1), open(1, 0), open(1, 1)]);
+    expect(flowOrder(f).get("1:0")).toBe(2);
+    expect(flowOrder(f).get("0:1")).toBe(3);
+  });
+
+  it("counts a compartment missing from the list as open, as the layout does", () => {
+    expect(flowOrder(shelf("rows", [])).size).toBe(4);
   });
 });

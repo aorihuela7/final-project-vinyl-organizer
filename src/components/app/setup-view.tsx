@@ -6,6 +6,7 @@ import {
   changeMedia,
   changeTemplate,
   discsOf,
+  flowOrder,
   groupOf,
   newFurniture,
   renameForSize,
@@ -1009,14 +1010,7 @@ function PreviewFurniture({
   tapMode: "block" | "capacity";
 }) {
   const { t } = useI18n();
-  const order = new Map<string, number>();
-  let count = 0;
-  const visit = (row: number, col: number) => {
-    const c = f.compartments.find((x) => x.row === row && x.col === col);
-    if (c && c.status !== "blocked") order.set(`${row}:${col}`, ++count);
-  };
-  if (f.traversal === "columns") for (let col = 0; col < f.cols; col++) for (let row = 0; row < f.rows; row++) visit(row, col);
-  else for (let row = 0; row < f.rows; row++) for (let col = 0; col < f.cols; col++) visit(row, col);
+  const order = flowOrder(f);
   const aspect = compartmentAspect(f.template, f.media);
   const byPosition = new Map(f.compartments.map((c) => [`${c.row}:${c.col}`, c]));
 
