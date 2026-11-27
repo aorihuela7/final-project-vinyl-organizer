@@ -72,7 +72,7 @@
     "views": "Visualizações",
     "tabMap": "Mapa",
     "tabSetup": "Estantes e ordem",
-    "unsavedMark": "(mudanças não salvas)",
+    "unsavedMark": "(alterações não salvas)",
     "summary": {
       "one": "{count} disco, ordenado por {levels}, com {slack}% de espaço livre",
       "other": "{count} discos, ordenados por {levels}, com {slack}% de espaço livre"
@@ -167,7 +167,7 @@
     },
     "mapUpdatedNone": "Mapa atualizado: nenhum disco mudou de nicho.",
     "mapUndone": "Desfeito: o mapa voltou a ser como era.",
-    "mapUndoFailed": "Não foi possível desfazer a mudança no mapa. Tente de novo.",
+    "mapUndoFailed": "Não foi possível desfazer a alteração no mapa. Tente de novo.",
     "mapGenerated": {
       "one": "Mapa gerado: {count} disco colocado.",
       "other": "Mapa gerado: {count} discos colocados."
@@ -323,8 +323,8 @@
     "namesNeeded": "Cada estante precisa de um nome.",
     "generate": "Gerar o mapa",
     "generateShort": "Gerar",
-    "unsaved": "Mudanças não salvas: gere o mapa para salvá-las.",
-    "discardTitle": "Descartar suas mudanças nas estantes?",
+    "unsaved": "Alterações não salvas: gere o mapa para salvá-las.",
+    "discardTitle": "Descartar suas alterações nas estantes?",
     "discard": "Descartar",
     "keepEditing": "Continuar editando",
     "recompute": "Recalcular",
@@ -373,7 +373,7 @@
       }
     },
     "slackReduced": "Só cabe usando parte do espaço livre que você pediu.",
-    "saveFailed": "Não foi possível salvar suas estantes. Suas mudanças continuam aqui: tente de novo.",
+    "saveFailed": "Não foi possível salvar suas estantes. Suas alterações continuam aqui: tente de novo.",
     "cardLine": "{media}, {template}, {rows} × {cols}",
     "holds": "Cabem {count}",
     "edit": "Editar",
