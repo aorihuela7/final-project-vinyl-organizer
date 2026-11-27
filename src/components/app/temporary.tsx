@@ -5,7 +5,7 @@ import { displayArtist } from "@/lib/layout";
 import { PLACE_SUGGESTIONS, localizePlaceName, placeSuggestionOf } from "@/lib/shelf/localize";
 import type { StoredRecord, TempLocation } from "@/lib/shelf/model";
 import { useI18n } from "@/i18n/client";
-import { Banner, btnPrimarySm, btnSecondarySm, btnText, card, input } from "../ui";
+import { Banner, btnPrimarySm, btnSecondarySm, btnSecondarySmWrap, btnText, card, input } from "../ui";
 
 /**
  * "Where is it going?": the places already used, a few suggestions, or a new
@@ -36,9 +36,10 @@ export function TakeOutChooser({
     <div className="flex flex-col gap-2 rounded-card border border-input-line p-3">
       <p className="text-sm font-semibold text-ink">{t("temp.chooseTitle")}</p>
       <ul className="flex flex-wrap gap-1.5">
+        {/* A name the user typed can be long: its pill wraps instead of widening the card. */}
         {options.map((option) => (
-          <li key={option}>
-            <button type="button" disabled={busy} onClick={() => onChoose(option)} className={btnSecondarySm}>
+          <li key={option} className="max-w-full">
+            <button type="button" disabled={busy} onClick={() => onChoose(option)} className={btnSecondarySmWrap}>
               {option}
             </button>
           </li>

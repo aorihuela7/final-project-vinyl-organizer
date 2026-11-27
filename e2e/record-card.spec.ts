@@ -315,3 +315,20 @@ test("a place picked in two languages is one place", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Gig bag" })).toHaveCount(1);
   await expect(page.getByRole("region", { name: "Gig bag" }).getByRole("listitem")).toHaveCount(2);
 });
+
+test("a long place name wraps in its choice instead of widening the card", async ({ page }) => {
+  // Almost the 60 characters a place's name can have.
+  const place = "Record box borrowed by my brother at his downtown apartment";
+  await seed(page, { out: [[0, place]] });
+  await tracklists(page);
+  await open(page);
+  await pick(page, "Search for an artist or a title in your collection", "bjork");
+  const card = recordCard(page);
+  await press(card.getByRole("button", { name: "Take it out…" }));
+  const choice = card.getByRole("button", { name: place });
+  await expect(choice).toBeVisible();
+  const box = (await choice.boundingBox())!;
+  const cardBox = (await card.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+});

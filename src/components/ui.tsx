@@ -8,7 +8,8 @@ import type { ReactNode } from "react";
 /**
  * Pills keep their label on one line, as in the Nogal mockup: rows of buttons
  * wrap instead. A label that can be wider than a small phone's screen on its
- * own adds max-sm:whitespace-normal where it's used.
+ * own adds max-sm:whitespace-normal where it's used; a label in the user's own
+ * words uses btnSecondarySmWrap.
  */
 
 /** Primary: an ink pill with paper text. */
@@ -22,8 +23,11 @@ export const btnSecondary =
 /** Small variants for dense places (sheets, lists). */
 export const btnPrimarySm =
   "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-pill bg-ink px-4 py-1.5 text-sm font-semibold text-paper hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50";
-export const btnSecondarySm =
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border border-ink bg-transparent px-4 py-1.5 text-sm text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-50";
+const secondarySm =
+  "inline-flex items-center justify-center gap-1.5 rounded-pill border border-ink bg-transparent px-4 py-1.5 text-sm text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-50";
+export const btnSecondarySm = `${secondarySm} whitespace-nowrap`;
+/** The same pill for a label in the user's own words (a place's name, up to 60 characters): it wraps instead of widening its card. */
+export const btnSecondarySmWrap = `${secondarySm} max-w-full [overflow-wrap:anywhere]`;
 
 /** Destructive actions (replace a collection): an outlined danger pill, never the ink primary. */
 export const btnDangerSm =
