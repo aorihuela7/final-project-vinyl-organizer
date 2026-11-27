@@ -106,7 +106,8 @@ test("data older than 6 hours is refreshed with an 'Updating…' notice", async 
 
 test("a sync refreshes the records added by hand, and the collection is as fresh as its oldest record", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Runs once.");
-  test.setTimeout(180_000);
+  // Refreshing goes at the import's pace, slower when other tests just used the app's Discogs budget.
+  test.setTimeout(240_000);
   // An account that started from scratch nine hours ago, with records added by hand nine, eight, and two hours ago
   // (Discogs releases 1, 2, and 3): the last one isn't six hours old yet, but its data would be by the next sync.
   const email = `e2e-refresh-${Date.now().toString(36)}+clerk_test@example.com`;
@@ -129,21 +130,21 @@ test("a sync refreshes the records added by hand, and the collection is as fresh
   const { error: recordsError } = await supabase.from("records").insert([stale(1, 9), stale(2, 8), stale(3, 2)]);
   expect(recordsError).toBeNull();
 
-  // Opening the app syncs: the records come back as Discogs has them now, and the collection is stamped fresh.
+  // Opening the app syncs: the records come back as Discogs has them now, and then the collection is stamped fresh.
   await page.goto("/");
   await clerk.signIn({ page, emailAddress: email });
   await page.goto("/app");
+  const old = (iso: unknown) => Date.parse(iso as string) < Date.now() - 5 * 60 * 1000;
   await expect
     .poll(
       async () => {
-        const { data } = await supabase.from("records").select("title, synced_at").order("discogs_release_id");
-        return (data ?? []).map((r) => (r.title as string).startsWith("Stale") || Date.parse(r.synced_at as string) < Date.now() - 5 * 60 * 1000);
+        const { data: records } = await supabase.from("records").select("title, synced_at").order("discogs_release_id");
+        const { data: collection } = await supabase.from("collections").select("last_synced_at").single();
+        return { stale: (records ?? []).map((r) => (r.title as string).startsWith("Stale") || old(r.synced_at)), collectionOld: old(collection?.last_synced_at) };
       },
-      { timeout: 90_000 },
+      { timeout: 180_000 },
     )
-    .toEqual([false, false, false]);
-  const { data } = await supabase.from("collections").select("last_synced_at").single();
-  expect(Date.parse(data!.last_synced_at as string)).toBeGreaterThan(Date.now() - 5 * 60 * 1000);
+    .toEqual({ stale: [false, false, false], collectionOld: false });
 });
 
 test("a typo in the Discogs username explains the problem and lets you fix it", async ({ page }, testInfo) => {
