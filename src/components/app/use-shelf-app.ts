@@ -27,12 +27,14 @@ import {
   ensureLocationRemote,
   setRecordLocationRemote,
   loadRemote,
+  loadSyncState,
   saveSetupRemote,
   type CollectionRow,
   type JobRow,
   type LayoutEvent,
 } from "@/lib/store/remote";
 import { replacesCollection } from "@/lib/import/replace";
+import { planSync, sameCollection, syncInput, type StartInput } from "@/lib/import/sync";
 import type { CollectionKind } from "@/lib/import/confirm";
 import { ConnectionLost, SESSION_RETRIES, onStepFailure } from "@/lib/import/retry";
 import { localizeShelfNames, placeSuggestionOf, samePlaceName } from "@/lib/shelf/localize";
@@ -197,8 +199,11 @@ async function refreshSession(clerk: { session?: { getToken: (options?: { skipCa
   await sleep(500);
 }
 
-/** Starts an import. Right after signing up the server may not see the session yet: refresh it and ask again. */
-async function startJob(input: { source: "discogs"; username: string } | { source: "demo" }, clerk: Parameters<typeof refreshSession>[0]): Promise<JobRow> {
+/**
+ * Starts an import (`sync`: a background update, which the server refuses once the account's collection is
+ * another one). Right after signing up the server may not see the session yet: refresh it and ask again.
+ */
+async function startJob(input: StartInput & { sync?: boolean }, clerk: Parameters<typeof refreshSession>[0]): Promise<JobRow> {
   for (let attempt = 0; ; attempt++) {
     try {
       return (await api<{ job: JobRow }>("/api/import/start", input)).job;
@@ -698,8 +703,38 @@ export function useShelfApp(startParam: string | null) {
     [afterImport, runJob, failReplacement],
   );
 
+  /**
+   * Shows the account as the database has it now, quietly: its collection changed under this tab (replaced in
+   * another tab or on another device, or synced there). Notices about another collection's shelves go, Undo
+   * included: it would put them back over this one.
+   */
+  const showAccount = useCallback(
+    async (client: SupabaseClient) => {
+      try {
+        const { state, next } = await reloadRemote(client);
+        if (!alive.current) return;
+        if (!sameCollection(state.collection, latestData.current?.collection)) setNotice({ reset: true });
+        if (!state.collection && !hasContent(next)) {
+          // Nothing left (emptied elsewhere): the first screen.
+          setData(null);
+          setStatus({ kind: "onboarding" });
+          return;
+        }
+        setData(next);
+      } catch (err) {
+        console.error(err);
+      }
+    },
+    [reloadRemote],
+  );
+
+  /**
+   * Starts an import and follows it. A background one is a sync of the collection the account has: the server
+   * refuses it once that's another collection (replaced in another tab or on another device, or being
+   * replaced), and then this tab quietly shows the account as it is now.
+   */
   const startRemoteImport = useCallback(
-    async (client: SupabaseClient, input: { source: "discogs"; username: string } | { source: "demo" }, background: boolean, replacing = false) => {
+    async (client: SupabaseClient, input: StartInput, background: boolean, replacing = false) => {
       const username = input.source === "discogs" ? input.username : DEMO_KEY;
       const scratch = input.source === "discogs" && isZeroStart(input.username);
       // A new import takes over from one whose connection dropped.
@@ -708,10 +743,15 @@ export function useShelfApp(startParam: string | null) {
         setStatus({ kind: "importing", job: null, message: msg(input.source === "demo" ? "importing.loadingDemo" : scratch ? "importing.scratch" : "importing.starting"), scratch });
       let job: JobRow;
       try {
-        job = await startJob(input, clerkRef.current);
+        job = await startJob(background ? { ...input, sync: true } : input, clerkRef.current);
       } catch (err) {
         // It didn't even start: nothing changed.
         if (!alive.current) return;
+        if (background && err instanceof ApiError && err.code === "collection_changed") {
+          console.error(err);
+          await showAccount(client);
+          return;
+        }
         if (background) setNotice({ background: syncFailedNotice(username, errorMsg(err, msg("notices.discogsDown"))) });
         else if (replacing) failReplacement(username, errorMsg(err, msg("notices.importFailed")));
         else
@@ -724,7 +764,31 @@ export function useShelfApp(startParam: string | null) {
       }
       await followJob(client, job, { background, replacing });
     },
-    [followJob, failReplacement],
+    [followJob, failReplacement, showAccount],
+  );
+
+  /**
+   * A background sync of what the account has now, never of what this tab kept in memory: another tab or device
+   * may have replaced the collection since, and importing the old one would replace the new one (records added
+   * by hand and shelves included). The account is shown first when it isn't what's on screen; its collection is
+   * then updated when it's over six hours old, or always with "Update now" (`force`).
+   */
+  const syncAccount = useCallback(
+    async (client: SupabaseClient, force: boolean) => {
+      try {
+        const account = await loadSyncState(client);
+        if (!alive.current) return;
+        const plan = planSync(account, latestData.current?.collection ?? null, { force });
+        if (plan.reload) await showAccount(client);
+        if (plan.input && alive.current) await startRemoteImport(client, plan.input, true);
+      } catch (err) {
+        // The account couldn't be read (no connection): nothing started, and the next check tries again.
+        if (alive.current) {
+          setNotice({ background: syncFailedNotice(latestData.current?.collection?.discogs_username ?? undefined, errorMsg(err, msg("notices.discogsDown"))) });
+        }
+      }
+    },
+    [showAccount, startRemoteImport],
   );
 
   /** "Try again" after the connection dropped for good, and coming back online: the saved import goes on. */
@@ -778,14 +842,10 @@ export function useShelfApp(startParam: string | null) {
       if (snapshot) void refreshLocalDemo(snapshot);
     } else if (mode === "remote" && supabase && current.collection && isStale(current.collection.last_synced_at)) {
       lastFreshnessCheck.current = Date.now();
-      const collection = current.collection;
-      const input =
-        collection.source === "demo" || !collection.discogs_username
-          ? ({ source: "demo" } as const)
-          : ({ source: "discogs", username: collection.discogs_username } as const);
-      void startRemoteImport(supabase, input, true);
+      // What the account has now: the collection on screen may have been replaced elsewhere.
+      void syncAccount(supabase, false);
     }
-  }, [mode, supabase, refreshLocalDemo, startRemoteImport]);
+  }, [mode, supabase, refreshLocalDemo, syncAccount]);
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible") checkFreshness();
@@ -915,11 +975,8 @@ export function useShelfApp(startParam: string | null) {
           await afterImport(client);
         }
         if (isStale(state.collection.last_synced_at)) {
-          const input =
-            state.collection.source === "demo" || !state.collection.discogs_username
-              ? ({ source: "demo" } as const)
-              : ({ source: "discogs", username: state.collection.discogs_username } as const);
-          await startRemoteImport(client, input, true);
+          // Just read: the collection the account has now.
+          await startRemoteImport(client, syncInput(state.collection), true);
         } else if (state.config) {
           const placed = placeNewRecords(next.records, state.config, next.placement);
           if (placed.moves.length > 0) await afterImport(client);
@@ -954,16 +1011,11 @@ export function useShelfApp(startParam: string | null) {
     setStatus({ kind: "ready" });
   }, [supabase, startRemoteImport]);
 
-  /** Syncs with Discogs now (it also gives a shared link six more hours). */
+  /** Syncs with Discogs now (it also gives a shared link six more hours): the collection the account has now. */
   const syncNow = useCallback(() => {
-    const collection = data?.collection;
-    if (mode !== "remote" || !supabase || !collection || syncJob) return;
-    const input =
-      collection.source === "demo" || !collection.discogs_username
-        ? ({ source: "demo" } as const)
-        : ({ source: "discogs", username: collection.discogs_username } as const);
-    void startRemoteImport(supabase, input, true);
-  }, [mode, supabase, data?.collection, syncJob, startRemoteImport]);
+    if (mode !== "remote" || !supabase || !latestData.current?.collection || syncJob) return;
+    void syncAccount(supabase, true);
+  }, [mode, supabase, syncJob, syncAccount]);
 
   const startDemo = useCallback(() => {
     if (mode === "remote" && supabase) {

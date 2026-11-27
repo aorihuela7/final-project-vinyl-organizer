@@ -140,6 +140,21 @@ export async function loadRemote(supabase: SupabaseClient): Promise<RemoteState>
   };
 }
 
+/**
+ * The account's collection and the import running for it, if any: a light
+ * read before a background sync, which updates what the account has now
+ * rather than what a tab kept in memory.
+ */
+export async function loadSyncState(supabase: SupabaseClient): Promise<{ collection: CollectionRow | null; activeJob: JobRow | null }> {
+  const [collectionRes, jobRes] = await Promise.all([
+    supabase.from("collections").select("id, source, discogs_username, last_synced_at").maybeSingle(),
+    supabase.from("import_jobs").select("*").in("status", ["queued", "running"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  if (collectionRes.error) throw new Error(collectionRes.error.message);
+  if (jobRes.error) throw new Error(jobRes.error.message);
+  return { collection: (collectionRes.data as CollectionRow | null) ?? null, activeJob: (jobRes.data as JobRow | null) ?? null };
+}
+
 export type LayoutEvent = { kind: "initial" | "insert" | "calibrate" | "relayout" | "format_split"; moves: Move[]; movedCount: number };
 
 function parsePosition(position: string) {
