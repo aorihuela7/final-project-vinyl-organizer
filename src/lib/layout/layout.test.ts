@@ -196,7 +196,16 @@ describe("initial layout", () => {
     const result = initialLayout(records, shelves, byArtist, 10);
     expect(result.placement.has(records[1]!.id)).toBe(false);
     expect(result.groups.single.leftover).toEqual([records[1]!.id]);
+    // They have no shelf for their format: capacity has nothing to do with it.
+    expect(result.groups.single.unshelved).toEqual([records[1]!.id]);
     expect(result.groups.lp.leftover).toEqual([]);
+  });
+
+  it("tells records that don't fit apart from records with no shelf of their kind", () => {
+    const shelves = [shelf({ rows: 1, cols: 1, defaultCapacity: 2 })];
+    const result = initialLayout(numbered(5), shelves, byArtist, 0);
+    expect(result.groups.lp.leftover).toHaveLength(3);
+    expect(result.groups.lp.unshelved).toEqual([]);
   });
 
   it("handles an empty collection and a shelf with no available compartments", () => {
@@ -204,6 +213,7 @@ describe("initial layout", () => {
     const allBlocked = shelf({ rows: 1, cols: 1, compartments: [{ row: 0, col: 0, status: "blocked" }] });
     const result = initialLayout(numbered(3), [allBlocked], byArtist, 10);
     expect(result.groups.lp.leftover).toHaveLength(3);
+    expect(result.groups.lp.unshelved).toHaveLength(3);
   });
 
   it("lays out 3,000 records in 40 compartments in under 100 ms", () => {

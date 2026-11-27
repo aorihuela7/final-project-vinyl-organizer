@@ -11,6 +11,8 @@ import {
   initialLayout,
   parseSection,
   positionKey,
+  sectionKeyOf,
+  sectionsOf,
   traverse,
   type LayoutRecord,
   type Move,
@@ -560,6 +562,27 @@ export function buildViews(records: readonly StoredRecord[], config: ShelfConfig
     const index = buildIndex(group.map(toLayoutRecord), placement, slots, settings);
     const unplaced = slots.length > 0 ? group.filter((r) => !index.positionOf.has(r.id)) : [];
     return { media, index, unplaced };
+  });
+}
+
+/**
+ * Why the records of each format group that aren't on the map are off it: no
+ * shelf for their format (`noShelf`), no shelf for the records outside the
+ * sections when every shelf of the format has one (`outsideSections`, with
+ * those `sections`), or no room (`noRoom`, where more capacity would help).
+ */
+export type OffMap = { media: ShelfMedia; noShelf: number; outsideSections: number; sections: string[]; noRoom: number };
+
+export function offMapCounts(records: readonly StoredRecord[], views: readonly MediaView[]): OffMap[] {
+  return views.map((view) => {
+    const { slots } = view.index;
+    if (slots.length === 0) {
+      return { media: view.media, noShelf: records.filter((r) => groupOf(r) === view.media).length, outsideSections: 0, sections: [], noRoom: 0 };
+    }
+    const sections = sectionsOf(slots);
+    const restHasShelf = sections.length === 0 || slots.some((s) => !s.section);
+    const outside = restHasShelf ? 0 : view.unplaced.filter((r) => sectionKeyOf(r, sections) === null).length;
+    return { media: view.media, noShelf: 0, outsideSections: outside, sections: outside > 0 ? sections : [], noRoom: view.unplaced.length - outside };
   });
 }
 

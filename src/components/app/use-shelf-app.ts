@@ -16,6 +16,7 @@ import {
   collapseMoves,
   insertRecord,
   restrictToSection,
+  sectionsOf,
   SHELF_MEDIA,
   sortRecords,
   type Move,
@@ -80,7 +81,22 @@ export type Status =
 /** undo: a record just added, and the moves its insertion made, so "Undo" can put everything back. */
 export type Notice = { tone: "info" | "success" | "warning"; msg: Msg; moves?: Move[]; undo?: { recordId: string; moves: Move[] } };
 
-export type MapPreview = { config: ShelfConfig; changed: number; placed: number; leftover: number; notPlaced: number; hasMap: boolean; slackReduced: boolean };
+export type MapPreview = {
+  config: ShelfConfig;
+  changed: number;
+  placed: number;
+  /** Records that don't fit for lack of room (more capacity or compartments would help). */
+  leftover: number;
+  /**
+   * Records with no shelf of their kind, per format group: none for their
+   * format, or, when every shelf of it has a section (`sections`), none for
+   * the records outside them.
+   */
+  unshelved: Array<{ media: ShelfMedia; count: number; sections: string[] }>;
+  notPlaced: number;
+  hasMap: boolean;
+  slackReduced: boolean;
+};
 
 export type InsertPreview = {
   record: StoredRecord;
@@ -707,7 +723,12 @@ export function useShelfApp(startParam: string | null) {
         // Compared compartment by compartment: reordering shelves of different formats moves nobody.
         changed: hasMap ? relayoutMoves(data!.placement, data!.config!.furniture, byPosition, config.furniture).length : byPosition.size,
         placed: byPosition.size,
-        leftover: SHELF_MEDIA.reduce((n, m) => n + layout.groups[m].leftover.length, 0),
+        leftover: SHELF_MEDIA.reduce((n, m) => n + layout.groups[m].leftover.length - layout.groups[m].unshelved.length, 0),
+        unshelved: SHELF_MEDIA.filter((m) => layout.groups[m].unshelved.length > 0).map((m) => ({
+          media: m,
+          count: layout.groups[m].unshelved.length,
+          sections: sectionsOf(layout.groups[m].slots),
+        })),
         notPlaced: layout.notPlaced.length,
         hasMap,
         slackReduced: SHELF_MEDIA.some((m) => layout.groups[m].slackReduced),

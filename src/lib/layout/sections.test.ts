@@ -48,6 +48,18 @@ describe("sections pinned to shelves", () => {
     expect(result.groups.lp.leftover).toEqual([]);
   });
 
+  it("reports the records outside every section as having no shelf when no shelf is left for everything else", () => {
+    const onlySections = [
+      shelf({ key: "jazz", rows: 1, cols: 2, defaultCapacity: 10, section: "genre:Jazz" }),
+      shelf({ key: "rock", rows: 1, cols: 1, defaultCapacity: 5, sortIndex: 1, section: "genre:Rock" }),
+    ];
+    const result = initialLayout(records, onlySections, byArtist, 0);
+    const pop = records.filter((r) => r.genre === "Pop").map((r) => r.id);
+    // Pop has nowhere to go; the Rock records past the shelf's 5 just don't fit.
+    expect([...result.groups.lp.unshelved].sort()).toEqual([...pop].sort());
+    expect(result.groups.lp.leftover).toHaveLength(pop.length + 12 - 5);
+  });
+
   it("inserts a new record inside its own section", () => {
     const slots = traverse(shelves, "lp");
     const { placement } = initialLayout(records, shelves, byArtist, 10);

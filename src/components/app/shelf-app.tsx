@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { SignUpButton } from "@clerk/nextjs";
 import { isZeroStart } from "@/lib/config";
 import { displayArtist, type Slot } from "@/lib/layout";
-import { groupOf, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
+import { offMapCounts, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
 import { slotTitle } from "@/lib/shelf/describe";
 import { CompartmentSheet } from "./compartment-sheet";
 import { ImportProgress } from "./import-progress";
@@ -22,7 +22,7 @@ import { Onboarding } from "./onboarding";
 import { RecordCard, RecordCardEmpty, findLocation } from "./record-details";
 import { useMediaQuery } from "./use-media-query";
 import { SearchRow } from "./search-panel";
-import { SetupView, type ShelfPrep } from "./setup-view";
+import { SetupView, sectionNames, type ShelfPrep } from "./setup-view";
 import type { RecordInput } from "@/lib/discogs/map";
 import { Sheet } from "./sheet";
 import { AddRecord } from "./add-record";
@@ -36,7 +36,7 @@ import { collectionSummary } from "./summary";
 export function ShelfApp() {
   const params = useSearchParams();
   const app = useShelfApp(params.get("start"));
-  const { t } = useI18n();
+  const { t, locale, list } = useI18n();
   // Larger screens show the record card in a column next to the shelves; phones open it as a bottom sheet.
   const wide = useMediaQuery("(min-width: 900px)");
   const [tab, setTab] = useState<"map" | "setup">("map");
@@ -220,10 +220,13 @@ export function ShelfApp() {
   const data = app.data;
   const config = data.config;
   const views = app.views;
-  const leftover = views.reduce((n, v) => n + v.unplaced.length, 0);
-  const cdsWithoutShelf = config && !config.furniture.some((f) => f.media === "cd") ? data.records.filter((r) => groupOf(r) === "cd").length : 0;
+  // Why records are off the map: no shelf for their format, none outside the sections, or no room.
+  const offMap = config ? offMapCounts(data.records, views) : [];
+  const leftover = offMap.reduce((n, o) => n + o.noRoom, 0);
+  const cdsWithoutShelf = offMap.find((o) => o.media === "cd")?.noShelf ?? 0;
   // Singles (7″) only go on singles shelves: without one, they stay off the map, and every count says so.
-  const singlesWithoutShelf = config && !config.furniture.some((f) => f.media === "single") ? data.records.filter((r) => groupOf(r) === "single").length : 0;
+  const singlesWithoutShelf = offMap.find((o) => o.media === "single")?.noShelf ?? 0;
+  const outsideSections = offMap.filter((o) => o.outsideSections > 0);
   const recordInSheet = openRecord ? byId.get(openRecord) : undefined;
   const slotName = (id: string | null) => {
     if (id === null) return t("app.offTheShelf");
@@ -356,8 +359,13 @@ export function ShelfApp() {
                   </button>
                 </Banner>
               )}
-              {(leftover > 0 || cdsWithoutShelf > 0) && (
+              {(leftover > 0 || cdsWithoutShelf > 0 || outsideSections.length > 0) && (
                 <ul className="flex flex-col gap-1 text-sm">
+                  {outsideSections.map((o) => (
+                    <li key={o.media}>
+                      <Banner tone="warning">{t(`builder.outsideSections.${o.media}`, { count: o.outsideSections, sections: sectionNames(o.sections, locale, list) })}</Banner>
+                    </li>
+                  ))}
                   {leftover > 0 && (
                     <li>
                       <Banner tone="warning">{t("app.leftover", { count: leftover })}</Banner>

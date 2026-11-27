@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { countChanges } from "@/lib/layout";
 import {
+  buildViews,
   changeMedia,
   changeTemplate,
   computeInitial,
   demoConfig,
   drawingSize,
   newFurniture,
+  offMapCounts,
   placementByPosition,
   relayoutMoves,
   resizeAndRename,
@@ -214,5 +216,21 @@ describe("resizing a shelf", () => {
   it("renames a shelf whose name carries its size", () => {
     const tower = newFurniture("tower_1x5", 0, "lp");
     expect(resizeAndRename(tower, 5, 3).name).toBe("Tower 3×5");
+  });
+});
+
+describe("offMapCounts: why records are off the map", () => {
+  const records = (n: number, group: "lp" | "single" | "cd", genre = "Rock") =>
+    Array.from({ length: n }, (_, i) => ({ id: `${group}${genre}${i}`, media: group === "cd" ? "cd" : "vinyl", format_group: group, artist: `A${i}`, title: "T", genre }) as unknown as StoredRecord);
+
+  it("tells no shelf for the format, no shelf outside the sections, and no room apart", () => {
+    const rock = { ...newFurniture("custom", 0, "lp", "Rock shelf"), rows: 1, cols: 1, defaultCapacity: 10, section: "genre:Rock" };
+    rock.compartments = [{ row: 0, col: 0, status: "available", capacity: null }];
+    const config: ShelfConfig = { furniture: [rock], settings: { sortLevels: ["artist"], ignoreArticles: false, slackPct: 0 } };
+    const collection = [...records(14, "lp", "Rock"), ...records(5, "lp", "Jazz"), ...records(3, "cd")];
+    const views = buildViews(collection, config, computeInitial(collection, config).layout.placement);
+    const [lp, , cd] = offMapCounts(collection, views);
+    expect(lp).toEqual({ media: "lp", noShelf: 0, outsideSections: 5, sections: ["genre:Rock"], noRoom: 4 });
+    expect(cd).toEqual({ media: "cd", noShelf: 3, outsideSections: 0, sections: [], noRoom: 0 });
   });
 });

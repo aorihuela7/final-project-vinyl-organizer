@@ -334,6 +334,34 @@
       "one": "{count} disco no cabe. Va a aparecer como fuera de la repisa.",
       "other": "{count} discos no caben. Van a aparecer como fuera de la repisa."
     },
+    "noShelf": {
+      "lp": {
+        "one": "{count} LP no tiene repisa de LP, así que queda fuera del mapa.",
+        "other": "{count} LP no tienen repisa de LP, así que quedan fuera del mapa."
+      },
+      "single": {
+        "one": "{count} single (7″) no tiene repisa de singles, así que queda fuera del mapa.",
+        "other": "{count} singles (7″) no tienen repisa de singles, así que quedan fuera del mapa."
+      },
+      "cd": {
+        "one": "{count} CD no tiene repisa de CD, así que queda fuera del mapa.",
+        "other": "{count} CD no tienen repisa de CD, así que quedan fuera del mapa."
+      }
+    },
+    "outsideSections": {
+      "lp": {
+        "one": "{count} LP fuera de {sections} no tiene repisa: pon la sección de una repisa de LP en “Todo lo demás”.",
+        "other": "{count} LP fuera de {sections} no tienen repisa: pon la sección de una repisa de LP en “Todo lo demás”."
+      },
+      "single": {
+        "one": "{count} single fuera de {sections} no tiene repisa: pon la sección de una repisa de singles en “Todo lo demás”.",
+        "other": "{count} singles fuera de {sections} no tienen repisa: pon la sección de una repisa de singles en “Todo lo demás”."
+      },
+      "cd": {
+        "one": "{count} CD fuera de {sections} no tiene repisa: pon la sección de una repisa de CD en “Todo lo demás”.",
+        "other": "{count} CD fuera de {sections} no tienen repisa: pon la sección de una repisa de CD en “Todo lo demás”."
+      }
+    },
     "slackReduced": "Solo cabe usando parte del espacio libre que pediste.",
     "cardLine": "{media}, {template}, {rows} × {cols}",
     "holds": "Caben {count}",
@@ -397,6 +425,7 @@
     "sectionNone": "Todo lo demás",
     "sectionGenre": "Género: {name}",
     "sectionHint": "Los discos de una sección van solo en las repisas con esa sección, ordenados dentro de ella.",
+    "sectionNoRest": "No queda ninguna repisa de este formato para todo lo demás.",
     "customName": "Mueble a medida {size}",
     "cubeShelf": "Estante de cubos",
     "newShelfReady": "Tu repisa nueva está lista abajo. Ajústala si hace falta y genera el mapa: tu disco se vuelve a abrir para que lo agregues.",

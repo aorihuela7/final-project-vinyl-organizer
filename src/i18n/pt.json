@@ -334,6 +334,34 @@
       "one": "{count} disco não cabe. Ele vai aparecer como fora da estante.",
       "other": "{count} discos não cabem. Eles vão aparecer como fora da estante."
     },
+    "noShelf": {
+      "lp": {
+        "one": "{count} LP não tem estante de LP, então fica fora do mapa.",
+        "other": "{count} LPs não têm estante de LP, então ficam fora do mapa."
+      },
+      "single": {
+        "one": "{count} compacto (7″) não tem estante de compactos, então fica fora do mapa.",
+        "other": "{count} compactos (7″) não têm estante de compactos, então ficam fora do mapa."
+      },
+      "cd": {
+        "one": "{count} CD não tem estante de CD, então fica fora do mapa.",
+        "other": "{count} CDs não têm estante de CD, então ficam fora do mapa."
+      }
+    },
+    "outsideSections": {
+      "lp": {
+        "one": "{count} LP fora de {sections} não tem estante: coloque a seção de uma estante de LP em “Todo o resto”.",
+        "other": "{count} LPs fora de {sections} não têm estante: coloque a seção de uma estante de LP em “Todo o resto”."
+      },
+      "single": {
+        "one": "{count} compacto fora de {sections} não tem estante: coloque a seção de uma estante de compactos em “Todo o resto”.",
+        "other": "{count} compactos fora de {sections} não têm estante: coloque a seção de uma estante de compactos em “Todo o resto”."
+      },
+      "cd": {
+        "one": "{count} CD fora de {sections} não tem estante: coloque a seção de uma estante de CD em “Todo o resto”.",
+        "other": "{count} CDs fora de {sections} não têm estante: coloque a seção de uma estante de CD em “Todo o resto”."
+      }
+    },
     "slackReduced": "Só cabe usando parte do espaço livre que você pediu.",
     "cardLine": "{media}, {template}, {rows} × {cols}",
     "holds": "Cabem {count}",
@@ -397,6 +425,7 @@
     "sectionNone": "Todo o resto",
     "sectionGenre": "Gênero: {name}",
     "sectionHint": "Os discos de uma seção vão só nas estantes com essa seção, ordenados dentro dela.",
+    "sectionNoRest": "Não sobra nenhuma estante deste formato para todo o resto.",
     "customName": "Móvel sob medida {size}",
     "cubeShelf": "Estante de nichos",
     "newShelfReady": "Sua estante nova está pronta abaixo. Ajuste se precisar e gere o mapa: seu disco abre de novo para você adicioná-lo.",

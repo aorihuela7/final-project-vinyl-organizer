@@ -334,6 +334,34 @@
       "one": "{count} record doesn't fit. It will be listed as not on the shelf.",
       "other": "{count} records don't fit. They'll be listed as not on the shelf."
     },
+    "noShelf": {
+      "lp": {
+        "one": "{count} LP has no LP shelf, so it stays off the map.",
+        "other": "{count} LPs have no LP shelf, so they stay off the map."
+      },
+      "single": {
+        "one": "{count} single (7″) has no singles shelf, so it stays off the map.",
+        "other": "{count} singles (7″) have no singles shelf, so they stay off the map."
+      },
+      "cd": {
+        "one": "{count} CD has no CD shelf, so it stays off the map.",
+        "other": "{count} CDs have no CD shelf, so they stay off the map."
+      }
+    },
+    "outsideSections": {
+      "lp": {
+        "one": "{count} LP outside {sections} has no shelf: set the section of one LP shelf to “Everything else”.",
+        "other": "{count} LPs outside {sections} have no shelf: set the section of one LP shelf to “Everything else”."
+      },
+      "single": {
+        "one": "{count} single outside {sections} has no shelf: set the section of one singles shelf to “Everything else”.",
+        "other": "{count} singles outside {sections} have no shelf: set the section of one singles shelf to “Everything else”."
+      },
+      "cd": {
+        "one": "{count} CD outside {sections} has no shelf: set the section of one CD shelf to “Everything else”.",
+        "other": "{count} CDs outside {sections} have no shelf: set the section of one CD shelf to “Everything else”."
+      }
+    },
     "slackReduced": "It only fits by using part of the free space you asked for.",
     "cardLine": "{media}, {template}, {rows} × {cols}",
     "holds": "Holds {count}",
@@ -397,6 +425,7 @@
     "sectionNone": "Everything else",
     "sectionGenre": "Genre: {name}",
     "sectionHint": "Records of a section go only on shelves with that section, sorted inside it.",
+    "sectionNoRest": "No shelf of this format is left for everything else.",
     "customName": "Custom shelf {size}",
     "cubeShelf": "Cube shelf",
     "newShelfReady": "Your new shelf is ready below. Adjust it if you need to, then generate the map: your record opens again so you can add it.",

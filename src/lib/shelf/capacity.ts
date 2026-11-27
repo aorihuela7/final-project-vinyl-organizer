@@ -2,7 +2,7 @@
  * Live capacity for the shelf builder: how many records a shelf holds, and how
  * full each format group would be with the shelves being edited. Pure.
  */
-import { SHELF_MEDIA, type ShelfMedia } from "@/lib/layout";
+import { SHELF_MEDIA, sectionKeyOf, type RecordMedia, type ShelfMedia } from "@/lib/layout";
 import type { FurnitureConfig } from "./model";
 
 export type ShelfHolds = {
@@ -33,42 +33,78 @@ export function shelfHolds(f: Pick<FurnitureConfig, "compartments" | "defaultCap
 
 export type GroupFill = {
   media: ShelfMedia;
+  /** Places the records that have a shelf would take (records, or discs with thickness by format). */
   records: number;
   places: number;
   /** Records ÷ places, as a whole percent (0 when there are no places). */
   pct: number;
   /** Places minus the free space to leave. */
   usable: number;
-  /** Records that won't fit with the free space (0 when they fit). */
+  /** Places that won't fit with the free space (0 when they fit), counted in each section on its own. */
   wontFit: number;
+  /**
+   * Records with no shelf at all: their format has no open compartment, or
+   * every shelf of it has a section and they match none of them.
+   */
+  noShelf: number;
+  /** The sections on this group's shelves ("genre:Jazz"), when records outside them have no shelf. */
+  sections: string[];
 };
 
+/** What the meters need of a record: its format group, its genre (for sections), and the places it takes. */
+export type FillRecord = { media: RecordMedia; genre: string | null; places: number };
+
 /**
- * One row per format group that has records or places. Usable places are
- * rounded down per compartment, as the layout does (capacity × (1 − slack)).
+ * One row per format group that has records or places, laid out as the
+ * initial layout does: each section on its own shelves, everything else on
+ * the shelves without one. Usable places are rounded down per section
+ * (capacity × (1 − slack)).
  */
-export function groupFills(furniture: readonly FurnitureConfig[], counts: Record<ShelfMedia, number>, slackPct: number): GroupFill[] {
+export function groupFills(furniture: readonly FurnitureConfig[], records: readonly FillRecord[], slackPct: number): GroupFill[] {
   const slack = Math.min(Math.max(slackPct, 0), 90) / 100;
   return SHELF_MEDIA.map((media) => {
-    let places = 0;
-    let usable = 0;
-    for (const f of furniture.filter((x) => x.media === media)) {
+    // Places per part of the group: each section, and the shelves without one (null).
+    const parts = new Map<string | null, { places: number; usable: number }>();
+    for (const f of furniture.filter((x) => x.media === media).sort((a, b) => a.sortIndex - b.sortIndex)) {
       for (const c of f.compartments) {
         if (c.status === "blocked") continue;
+        const part = parts.get(f.section ?? null) ?? { places: 0, usable: 0 };
         const cap = c.capacity ?? f.defaultCapacity;
-        places += cap;
-        usable += cap * (1 - slack);
+        part.places += cap;
+        part.usable += cap * (1 - slack);
+        parts.set(f.section ?? null, part);
       }
     }
-    usable = Math.floor(usable + 1e-9);
-    const records = counts[media] ?? 0;
+    const sections = [...parts.keys()].filter((k): k is string => k !== null);
+    const needed = new Map<string | null, number>();
+    let noShelf = 0;
+    for (const r of records) {
+      if (r.media !== media) continue;
+      const part = sectionKeyOf(r, sections);
+      if (!parts.has(part)) noShelf++;
+      else needed.set(part, (needed.get(part) ?? 0) + r.places);
+    }
+    let places = 0;
+    let usable = 0;
+    let placeable = 0;
+    let wontFit = 0;
+    for (const [key, part] of parts) {
+      const room = Math.floor(part.usable + 1e-9);
+      const need = needed.get(key) ?? 0;
+      places += part.places;
+      usable += room;
+      placeable += need;
+      wontFit += Math.max(0, need - room);
+    }
     return {
       media,
-      records,
+      records: placeable,
       places,
-      pct: places > 0 ? Math.round((records / places) * 100) : 0,
+      pct: places > 0 ? Math.round((placeable / places) * 100) : 0,
       usable,
-      wontFit: Math.max(0, records - usable),
+      wontFit,
+      noShelf,
+      sections: noShelf > 0 ? sections : [],
     };
-  }).filter((g) => g.records > 0 || g.places > 0);
+  }).filter((g) => g.records > 0 || g.places > 0 || g.noShelf > 0);
 }

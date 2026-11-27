@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SORT_LEVELS, type ShelfMedia, type SortLevel } from "@/lib/layout";
+import { SORT_LEVELS, parseSection, type ShelfMedia, type SortLevel } from "@/lib/layout";
 import {
   changeMedia,
   changeTemplate,
@@ -21,10 +21,10 @@ import {
   type StoredRecord,
 } from "@/lib/shelf/model";
 import { slotPlace } from "@/lib/shelf/describe";
-import { groupFills, shelfHolds } from "@/lib/shelf/capacity";
+import { groupFills, shelfHolds, type FillRecord } from "@/lib/shelf/capacity";
 import { MAX_COLS, TEMPLATES, compartmentAspect, isBoxTemplate, maxRows, rowsPerCube, type TemplateId } from "@/lib/shelf/templates";
 import { useI18n } from "@/i18n/client";
-import type { Translator } from "@/i18n/core";
+import type { Locale, Translator } from "@/i18n/core";
 import { genreName } from "@/i18n/core";
 import { Banner, btnPrimary, btnSecondary, btnSecondarySm, card } from "../ui";
 import { Compartment, Furniture } from "./furniture";
@@ -96,6 +96,11 @@ function NumberField({
   );
 }
 
+/** Sections ("genre:Jazz") as the language says them: "Jazz", "Jazz and Rock", "jazz y rock". */
+export function sectionNames(sections: readonly string[], locale: Locale, list: Translator["list"]): string {
+  return list(sections.map((s) => genreName(locale, parseSection(s)?.value ?? s)));
+}
+
 /** A shelf's automatic name: its template's, with its size ("Cube shelf 3×2", "Tower 1×5", "Record box"). */
 function automaticName(t: Translator["t"], f: FurnitureConfig): string {
   return renameForSize(shelfName(t, f.template), templateSizeLabel(f.template), sizeLabel(f));
@@ -147,7 +152,7 @@ export function SetupView({
   prepare?: ShelfPrep | null;
   onPrepared?: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale, list } = useI18n();
   // The new shelf, if any, is part of the first draft: SetupView mounts fresh when its tab opens.
   const [prepared] = useState(() => {
     if (!prepare) return null;
@@ -187,6 +192,8 @@ export function SetupView({
     for (const r of records) c[groupOf(r)] += thickness ? discsOf(r) : 1;
     return c;
   }, [records, thickness]);
+  // What the live meters need of each record: its group, its genre (for sections), and its places.
+  const fillRecords = useMemo<FillRecord[]>(() => records.map((r) => ({ media: groupOf(r), genre: r.genre, places: thickness ? discsOf(r) : 1 })), [records, thickness]);
 
   const furniture = [...draft.furniture].sort((a, b) => a.sortIndex - b.sortIndex);
   // Sections a shelf can hold: the genres in the collection.
@@ -254,7 +261,7 @@ export function SetupView({
               furniture={f}
               sectionOptions={sectionOptions}
               all={draft.furniture}
-              counts={counts}
+              fillRecords={fillRecords}
               slackPct={draft.settings.slackPct}
               onSlack={setSlack}
               importing={app.syncJob?.items_total ? { done: app.syncJob.items_done, total: app.syncJob.items_total } : null}
@@ -312,6 +319,14 @@ export function SetupView({
             ) : (
               <p>{t("builder.willPlace", { count: preview.placed })}</p>
             )}
+            {/* Records with no shelf of their kind: more capacity wouldn't help them. */}
+            {preview.unshelved.map((u) => (
+              <Banner key={u.media} tone="warning">
+                {u.sections.length > 0
+                  ? t(`builder.outsideSections.${u.media}`, { count: u.count, sections: sectionNames(u.sections, locale, list) })
+                  : t(`builder.noShelf.${u.media}`, { count: u.count })}
+              </Banner>
+            ))}
             {preview.leftover > 0 && <Banner tone="warning">{t("builder.leftover", { count: preview.leftover })}</Banner>}
             {preview.slackReduced && preview.leftover === 0 && <Banner tone="warning">{t("builder.slackReduced")}</Banner>}
             <div className="flex gap-2">
@@ -398,7 +413,7 @@ function ShelfBuilder({
   furniture: f,
   sectionOptions,
   all,
-  counts,
+  fillRecords,
   slackPct,
   onSlack,
   importing,
@@ -408,19 +423,21 @@ function ShelfBuilder({
   furniture: FurnitureConfig;
   sectionOptions: { genres: string[] };
   all: FurnitureConfig[];
-  counts: Counts;
+  fillRecords: FillRecord[];
   slackPct: number;
   onSlack: (v: number) => void;
   importing: { done: number; total: number } | null;
   onChange: (change: (f: FurnitureConfig) => FurnitureConfig) => void;
   onClose: () => void;
 }) {
-  const { t, n, locale } = useI18n();
+  const { t, n, locale, list } = useI18n();
   const [tapMode, setTapMode] = useState<"block" | "capacity">("block");
   const [editing, setEditing] = useState<{ row: number; col: number } | null>(null);
   const id = `shelf-${f.key}`;
   const holds = shelfHolds(f);
-  const fills = groupFills(all, { lp: counts.lp, single: counts.single, cd: counts.cd }, slackPct);
+  const fills = groupFills(all, fillRecords, slackPct);
+  // This shelf has a section, and records of its format outside the sections have nowhere to go.
+  const noRest = !!f.section && (fills.find((g) => g.media === f.media)?.noShelf ?? 0) > 0;
   const editingCell = editing ? f.compartments.find((c) => c.row === editing.row && c.col === editing.col) : undefined;
 
   const tap = (row: number, col: number) => {
@@ -550,6 +567,7 @@ function ShelfBuilder({
               ))}
             </select>
             {f.section && <span className="text-xs">{t("builder.sectionHint")}</span>}
+            {noRest && <span className="text-xs font-semibold text-warning">{t("builder.sectionNoRest")}</span>}
           </label>
           <fieldset className={`${field} col-span-2`}>
             <legend className="mb-1">{t("builder.readIt")}</legend>
@@ -578,12 +596,20 @@ function ShelfBuilder({
                 <div>
                   {g.places > 0
                     ? t(g.media === f.media ? "builder.fillWithThis" : "builder.fill", { media: t(`media.${g.media}`), count: g.records, pct: g.pct, places: g.places })
-                    : t("builder.fillNoShelf", { media: t(`media.${g.media}`), count: g.records })}
+                    : t("builder.fillNoShelf", { media: t(`media.${g.media}`), count: g.noShelf })}
                 </div>
-                <div className="h-3 overflow-hidden rounded-[6px] bg-meter-track shadow-[inset_0_1px_2px_rgb(0_0_0/0.15)]" aria-hidden>
-                  <div className="h-full" style={{ width: `${Math.min(100, g.pct)}%`, background: over ? "var(--color-mustard)" : "var(--gradient-meter)" }} />
-                </div>
+                {/* No places, nothing to fill: no meter, and no "won't fit" (a shelf is missing, not room). */}
+                {g.places > 0 && (
+                  <div className="h-3 overflow-hidden rounded-[6px] bg-meter-track shadow-[inset_0_1px_2px_rgb(0_0_0/0.15)]" aria-hidden>
+                    <div className="h-full" style={{ width: `${Math.min(100, g.pct)}%`, background: over ? "var(--color-mustard)" : "var(--gradient-meter)" }} />
+                  </div>
+                )}
                 {over && <p className="font-semibold text-warning">{t("builder.wontFit", { count: g.wontFit, slack: slackPct })}</p>}
+                {g.places > 0 && g.noShelf > 0 && (
+                  <p className="font-semibold text-warning">
+                    {t(`builder.outsideSections.${g.media}`, { count: g.noShelf, sections: sectionNames(g.sections, locale, list) })}
+                  </p>
+                )}
               </div>
             );
           })}
