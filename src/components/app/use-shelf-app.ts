@@ -35,6 +35,7 @@ import {
 } from "@/lib/store/remote";
 import { replacesCollection } from "@/lib/import/replace";
 import { planSync, sameCollection, syncInput, type StartInput } from "@/lib/import/sync";
+import { createActivity } from "@/lib/activity";
 import type { CollectionKind } from "@/lib/import/confirm";
 import { ConnectionLost, SESSION_RETRIES, onStepFailure } from "@/lib/import/retry";
 import { localizeShelfNames, placeSuggestionOf, samePlaceName } from "@/lib/shelf/localize";
@@ -251,6 +252,11 @@ function errorMsg(err: unknown, fallback: Msg, offline?: Msg): Msg {
 /** How long the demo keeps trying on its own while the server is busy (a fair's crowd, Discogs having a moment). */
 const DEMO_RETRY_FOR_MS = 2 * 60 * 1000;
 
+/** Thrown inside afterImport when the user saved something after it read the account: it reads again. */
+const SAVED_MEANWHILE = new Error("The user saved meanwhile.");
+/** How many times afterImport starts over after a save of the user's; then the next sync places what's new. */
+const AFTER_IMPORT_TRIES = 3;
+
 /** The browser demo as saved, as the screens get it. */
 function fromSnapshot(snapshot: LocalSnapshot, cubeShelfName: string): AppData {
   return {
@@ -335,6 +341,27 @@ export function useShelfApp(startParam: string | null) {
   const [busy, setBusy] = useState(false);
   const started = useRef<string | null>(null);
   const alive = useRef(true);
+  // Bumped whenever another account, or the browser demo, takes over this tab (a new boot): imports, syncs, and
+  // the demo's tries started before stop touching the screen, so nothing of the previous account shows up here.
+  const generation = useRef(0);
+  /** Work started in generation `gen` may still change the screen: this tab is open, and nobody else took it over. */
+  const isCurrent = useCallback((gen: number) => alive.current && generation.current === gen, []);
+  // The user's saves in progress (Generate map, Undo, adding, taking out…): no sync starts next to one, and a
+  // sync never writes or shows what it read before one landed.
+  const [saves] = useState(createActivity);
+  // Background syncs being started or followed: one at a time, counted at once (a focus event can come before
+  // React has rendered the sync that just started).
+  const [syncs] = useState(createActivity);
+  /** A save starts: busy on screen, and no sync starts next to it, nor shows what it read before it. */
+  const beginSave = useCallback(() => {
+    saves.begin();
+    setBusy(true);
+  }, [saves]);
+  /** A save ended (still busy while another one runs). */
+  const endSave = useCallback(() => {
+    saves.end();
+    setBusy(saves.busy);
+  }, [saves]);
   // The latest data, for actions started from an older render (Undo on a notice).
   const latestData = useRef<AppData | null>(null);
   // A replacement waiting for the user's answer, with the shelf to go back to if they keep it.
@@ -432,6 +459,8 @@ export function useShelfApp(startParam: string | null) {
   /** Re-fetches the demo when the browser copy is older than 6 hours, keeping the shelves. */
   const refreshLocalDemo = useCallback(
     async (snapshot: LocalSnapshot) => {
+      const gen = generation.current;
+      syncs.begin();
       setSyncJob({ id: "local", status: "running" } as JobRow);
       try {
         const payload = await api<{ records: RecordInput[]; fetchedAt: string }>("/api/demo");
@@ -448,7 +477,7 @@ export function useShelfApp(startParam: string | null) {
               }
             }),
         );
-        if (!alive.current || modeRef.current !== "local") return;
+        if (!isCurrent(gen) || modeRef.current !== "local") return;
         // The user may have added, taken out, or regenerated while we fetched:
         // merge into what's saved now, not into the snapshot we started from.
         const latest = loadLocal() ?? snapshot;
@@ -472,14 +501,15 @@ export function useShelfApp(startParam: string | null) {
           locations: latest.locations ?? [],
         };
         persistLocal(next, placed.moves.length ? { kind: "insert", movedCount: placed.moves.length } : undefined);
-        if (alive.current) setData(next);
+        setData(next);
       } catch {
         // Keep showing the old copy; we try again next time.
       } finally {
+        syncs.end();
         if (alive.current) setSyncJob(null);
       }
     },
-    [persistLocal],
+    [persistLocal, isCurrent, syncs],
   );
 
   // ------------------------------------------------------------ remote
@@ -499,141 +529,175 @@ export function useShelfApp(startParam: string | null) {
   /**
    * Asks for the job's next page until it's done. A dropped connection or a
    * server hiccup is tried again (the job is safe in the database); when every
-   * try fails, it throws ConnectionLost with the job as it was last seen.
+   * try fails, it throws ConnectionLost with the job as it was last seen. It
+   * stops quietly once another account takes over the tab (generation `gen`).
    */
-  const runJob = useCallback(async (job: JobRow, background: boolean): Promise<JobRow> => {
-    let current = job;
-    let failures = 0;
-    while (alive.current && (current.status === "queued" || current.status === "running")) {
-      let step: { job: JobRow; retryAfterMs?: number };
-      try {
-        step = await api<{ job: JobRow; retryAfterMs?: number }>("/api/import/step", { jobId: current.id });
-      } catch (err) {
-        const next = onStepFailure(err, failures, navigator.onLine !== false);
-        if (next.action === "fail") throw err;
-        if (next.action === "lost") throw new ConnectionLost(current, err);
-        if (next.action === "wait") {
-          // Too fast: wait and try the same step again.
-          await sleep(next.ms);
+  const runJob = useCallback(
+    async (job: JobRow, background: boolean, gen: number): Promise<JobRow> => {
+      let current = job;
+      let failures = 0;
+      while (isCurrent(gen) && (current.status === "queued" || current.status === "running")) {
+        let step: { job: JobRow; retryAfterMs?: number };
+        try {
+          step = await api<{ job: JobRow; retryAfterMs?: number }>("/api/import/step", { jobId: current.id });
+        } catch (err) {
+          if (!isCurrent(gen)) break;
+          const next = onStepFailure(err, failures, navigator.onLine !== false);
+          if (next.action === "fail") throw err;
+          if (next.action === "lost") throw new ConnectionLost(current, err);
+          if (next.action === "wait") {
+            // Too fast: wait and try the same step again.
+            await sleep(next.ms);
+            continue;
+          }
+          if (next.action === "refresh") {
+            // The server saw no session (its cookie a moment late, or expired in a background tab): refresh it and ask again.
+            failures++;
+            await refreshSession(clerkRef.current);
+            continue;
+          }
+          setConnection("retrying");
+          if (next.action === "retry") failures++;
+          // Offline: wait for the connection (it doesn't use up a try), checking again every minute.
+          await waitOrOnline(next.action === "offline" ? 60_000 : next.ms);
           continue;
         }
-        if (next.action === "refresh") {
-          // The server saw no session (its cookie a moment late, or expired in a background tab): refresh it and ask again.
-          failures++;
-          await refreshSession(clerkRef.current);
-          continue;
+        failures = 0;
+        current = step.job;
+        if (!isCurrent(gen)) break;
+        setConnection("ok");
+        if (background) setSyncJob(current);
+        else {
+          const scratch = isZeroStart(current.discogs_username);
+          setStatus({ kind: "importing", job: current, message: msg(scratch ? "importing.scratch" : "importing.importing"), scratch });
         }
-        if (alive.current) setConnection("retrying");
-        if (next.action === "retry") failures++;
-        // Offline: wait for the connection (it doesn't use up a try), checking again every minute.
-        await waitOrOnline(next.action === "offline" ? 60_000 : next.ms);
-        continue;
+        if (step.retryAfterMs) await sleep(step.retryAfterMs);
       }
-      failures = 0;
-      current = step.job;
-      if (!alive.current) break;
-      setConnection("ok");
-      if (background) setSyncJob(current);
-      else {
-        const scratch = isZeroStart(current.discogs_username);
-        setStatus({ kind: "importing", job: current, message: msg(scratch ? "importing.scratch" : "importing.importing"), scratch });
-      }
-      if (step.retryAfterMs) await sleep(step.retryAfterMs);
-    }
-    return current;
-  }, []);
+      return current;
+    },
+    [isCurrent],
+  );
 
   /**
    * After an import: save a local demo into the account, build the demo
    * shelves, or place new records. After a background sync (`sync`), only the
    * records it brought count as new, and its notices wait behind one with Undo or moves.
+   *
+   * A save the user makes meanwhile (Generate map pressed as a sync ends) goes
+   * first: what was read before it is never written back nor shown. This waits
+   * for it, reads the account again, and starts over (a few times at most;
+   * after that the next sync, or the next visit, places what's new).
    */
   const afterImport = useCallback(
-    async (client: SupabaseClient, sync?: { before: ReadonlySet<string> }) => {
+    async (client: SupabaseClient, sync?: { before: ReadonlySet<string> }, gen = generation.current) => {
       const notify = (n: Notice) => setNotice(sync ? { background: n } : n);
-      let { state, next } = await reloadRemote(client);
-      let local = loadLocal();
-      if (local && state.collection && state.collection.source !== "demo") {
-        // They imported their own collection instead of saving the browser demo.
-        clearLocal();
-        local = null;
-      }
+      for (let attempt = 1; ; attempt++) {
+        while (saves.busy) await sleep(200);
+        if (!isCurrent(gen)) return;
+        const mark = saves.mark();
+        /** Before writing or showing anything: nothing was saved here since the account was read. */
+        const unchanged = () => {
+          if (!saves.quietSince(mark)) throw SAVED_MEANWHILE;
+        };
+        try {
+          let { state, next } = await reloadRemote(client);
+          let local = loadLocal();
+          if (local && state.collection && state.collection.source !== "demo") {
+            // They imported their own collection instead of saving the browser demo.
+            clearLocal();
+            local = null;
+          }
 
-      if (local && state.collection?.source === "demo" && !state.config) {
-        // The visitor built something in the demo before signing up: keep it.
-        const byInstance = new Map(state.records.map((r) => [`d${r.discogs_instance_id}`, r.id]));
-        const byPosition = new Map<string, string>();
-        for (const [localId, position] of local.placement) {
-          const remoteId = byInstance.get(localId);
-          if (remoteId) byPosition.set(remoteId, position);
-        }
-        // Records added by hand in the demo aren't in the Discogs collection: insert them first.
-        const localPositions = new Map(local.placement);
-        for (const r of local.records.filter((x) => x.origin === "added")) {
-          if (!userId) break;
-          // Only the Discogs fields go to the database: not the demo's local temporary location.
-          const { id: localId, origin: _origin, synced_at: _synced, temp_location_id: _loc, taken_out_at: _out, ...input } = r;
-          void [_origin, _synced, _loc, _out];
-          const stored = await addRecordRemote(client, userId, { ...input, size_inches: sizeOf(r), format_group: groupOf(r) });
-          const position = localPositions.get(localId);
-          if (position) byPosition.set(stored.id, position);
-        }
-        const config: ShelfConfig = {
-          ...local.config,
-          furniture: local.config.furniture.map((f) => ({ ...f, compartments: f.compartments.map((c) => ({ ...c, id: undefined })) })),
-        };
-        await saveSetupRemote(client, config, byPosition, { kind: "initial", moves: [], movedCount: byPosition.size });
-        clearLocal();
-        ({ state, next } = await reloadRemote(client));
-        setNotice({ tone: "success", msg: msg("notices.demoSaved") });
-      } else if (!state.config && state.collection?.source === "demo") {
-        const config = demoConfig(state.records, demoNames());
-        const { byPosition } = computeInitial(state.records, config);
-        await saveSetupRemote(client, config, byPosition, { kind: "initial", moves: [], movedCount: byPosition.size });
-        ({ state, next } = await reloadRemote(client));
-      } else if (state.config && needsRelayout(next.records, state.config, next.placement)) {
-        // Mostly new records (e.g. switching from the demo to your own collection): lay the shelf out again.
-        const { byPosition } = computeInitial(state.records, state.config);
-        const config: ShelfConfig = {
-          ...state.config,
-          furniture: state.config.furniture.map((f) => ({ ...f, compartments: f.compartments.map((c) => ({ ...c, id: undefined })) })),
-        };
-        await saveSetupRemote(client, config, byPosition, { kind: "relayout", moves: [], movedCount: byPosition.size });
-        ({ state, next } = await reloadRemote(client));
-        notify({ tone: "info", msg: msg("notices.relaidOut") });
-      } else if (state.config) {
-        const fixed = await removeMisplaced(client, next);
-        next = fixed.data;
-        // After a sync, only what it brought is new (and records taken off a shelf of the wrong
-        // format): a record already off the shelf for lack of room isn't announced again.
-        const candidates = sync ? new Set([...newSince(next.records, sync.before), ...fixed.removed]) : undefined;
-        const placed = placeNewRecords(next.records, state.config, next.placement, candidates);
-        let saved = placed.moves.length > 0;
-        if (saved) {
-          try {
-            await applyPlacementsRemote(client, placed.placement, placed.moves, { kind: "insert", moves: placed.moves, movedCount: placed.moves.length });
-          } catch (err) {
-            saved = false;
-            console.error(err);
-            notify({ tone: "warning", msg: msg("notices.placeFailed") });
+          if (local && state.collection?.source === "demo" && !state.config) {
+            // The visitor built something in the demo before signing up: keep it.
+            const byInstance = new Map(state.records.map((r) => [`d${r.discogs_instance_id}`, r.id]));
+            const byPosition = new Map<string, string>();
+            for (const [localId, position] of local.placement) {
+              const remoteId = byInstance.get(localId);
+              if (remoteId) byPosition.set(remoteId, position);
+            }
+            // Records added by hand in the demo aren't in the Discogs collection: insert them first.
+            const localPositions = new Map(local.placement);
+            for (const r of local.records.filter((x) => x.origin === "added")) {
+              if (!userId) break;
+              // Only the Discogs fields go to the database: not the demo's local temporary location.
+              const { id: localId, origin: _origin, synced_at: _synced, temp_location_id: _loc, taken_out_at: _out, ...input } = r;
+              void [_origin, _synced, _loc, _out];
+              const stored = await addRecordRemote(client, userId, { ...input, size_inches: sizeOf(r), format_group: groupOf(r) });
+              const position = localPositions.get(localId);
+              if (position) byPosition.set(stored.id, position);
+            }
+            const config: ShelfConfig = {
+              ...local.config,
+              furniture: local.config.furniture.map((f) => ({ ...f, compartments: f.compartments.map((c) => ({ ...c, id: undefined })) })),
+            };
+            await saveSetupRemote(client, config, byPosition, { kind: "initial", moves: [], movedCount: byPosition.size });
+            clearLocal();
+            ({ state, next } = await reloadRemote(client));
+            setNotice({ tone: "success", msg: msg("notices.demoSaved") });
+          } else if (!state.config && state.collection?.source === "demo") {
+            unchanged();
+            const config = demoConfig(state.records, demoNames());
+            const { byPosition } = computeInitial(state.records, config);
+            await saveSetupRemote(client, config, byPosition, { kind: "initial", moves: [], movedCount: byPosition.size });
+            ({ state, next } = await reloadRemote(client));
+          } else if (state.config && needsRelayout(next.records, state.config, next.placement)) {
+            // Mostly new records (e.g. switching from the demo to your own collection): lay the shelf out again.
+            unchanged();
+            const { byPosition } = computeInitial(state.records, state.config);
+            const config: ShelfConfig = {
+              ...state.config,
+              furniture: state.config.furniture.map((f) => ({ ...f, compartments: f.compartments.map((c) => ({ ...c, id: undefined })) })),
+            };
+            await saveSetupRemote(client, config, byPosition, { kind: "relayout", moves: [], movedCount: byPosition.size });
+            ({ state, next } = await reloadRemote(client));
+            notify({ tone: "info", msg: msg("notices.relaidOut") });
+          } else if (state.config) {
+            unchanged();
+            const fixed = await removeMisplaced(client, next);
+            next = fixed.data;
+            // After a sync, only what it brought is new (and records taken off a shelf of the wrong
+            // format): a record already off the shelf for lack of room isn't announced again.
+            const candidates = sync ? new Set([...newSince(next.records, sync.before), ...fixed.removed]) : undefined;
+            const placed = placeNewRecords(next.records, state.config, next.placement, candidates);
+            let saved = placed.moves.length > 0;
+            if (saved) {
+              unchanged();
+              try {
+                await applyPlacementsRemote(client, placed.placement, placed.moves, { kind: "insert", moves: placed.moves, movedCount: placed.moves.length });
+              } catch (err) {
+                saved = false;
+                console.error(err);
+                if (saves.quietSince(mark)) notify({ tone: "warning", msg: msg("notices.placeFailed") });
+              }
+            }
+            if (saved) {
+              next = { ...next, placement: placed.placement };
+              notify({
+                tone: "info",
+                msg: msg("notices.newPlaced", { count: placed.placed, moves: msg("notices.moves", { count: placed.moves.length }) }),
+                moves: placed.moves,
+              });
+            } else if (placed.skipped > 0) {
+              notify({ tone: "warning", msg: msg("notices.newSkipped", { count: placed.skipped }) });
+            }
+          }
+          if (!isCurrent(gen)) return;
+          unchanged();
+          setData(next);
+          setStatus({ kind: "ready" });
+          return;
+        } catch (err) {
+          if (err !== SAVED_MEANWHILE) throw err;
+          if (attempt >= AFTER_IMPORT_TRIES) {
+            // Saved again and again meanwhile: what's on screen is the user's latest save; the next sync places what's new.
+            if (!sync && isCurrent(gen)) setStatus({ kind: "ready" });
+            return;
           }
         }
-        if (saved) {
-          next = { ...next, placement: placed.placement };
-          notify({
-            tone: "info",
-            msg: msg("notices.newPlaced", { count: placed.placed, moves: msg("notices.moves", { count: placed.moves.length }) }),
-            moves: placed.moves,
-          });
-        } else if (placed.skipped > 0) {
-          notify({ tone: "warning", msg: msg("notices.newSkipped", { count: placed.skipped }) });
-        }
       }
-      if (!alive.current) return;
-      setData(next);
-      setStatus({ kind: "ready" });
     },
-    [reloadRemote, userId, demoNames],
+    [reloadRemote, userId, demoNames, saves, isCurrent],
   );
 
   /** A replacement failed: nothing changed, so go back to the current collection and say why. */
@@ -650,18 +714,24 @@ export function useShelfApp(startParam: string | null) {
     });
   }, []);
 
-  /** Follows an import job to its end, then does what comes after: the shelf, or why it failed. */
+  /**
+   * Follows an import job to its end, then does what comes after: the shelf, or why it failed. It stops
+   * touching the screen once another account (or the browser demo) takes over the tab.
+   */
   const followJob = useCallback(
-    async (client: SupabaseClient, job: JobRow, options: FollowOptions) => {
+    async (client: SupabaseClient, job: JobRow, options: FollowOptions, gen = generation.current) => {
       const { background, replacing } = options;
       const username = job.source === "demo" ? DEMO_KEY : job.discogs_username;
-      if (background) setSyncJob(job);
+      if (background) {
+        syncs.begin();
+        setSyncJob(job);
+      }
       try {
         let finished: JobRow;
         try {
-          finished = await runJob(job, background);
+          finished = await runJob(job, background, gen);
         } catch (err) {
-          if (!alive.current) return;
+          if (!isCurrent(gen)) return;
           if (err instanceof ConnectionLost) {
             // Nothing is lost: the job is saved and goes on once back online (or on the next visit).
             console.error(err.reason);
@@ -675,7 +745,7 @@ export function useShelfApp(startParam: string | null) {
           else setStatus({ kind: "onboarding", error: errorMsg(err, importError(job, null)), username: job.source === "discogs" ? retryUsername(job.discogs_username) : undefined });
           return;
         }
-        if (!alive.current || (finished.status !== "done" && finished.status !== "error")) return;
+        if (!isCurrent(gen) || (finished.status !== "done" && finished.status !== "error")) return;
         if (finished.status === "error") {
           if (background) setNotice({ background: syncFailedNotice(username, jobFailure(username, finished.last_error)) });
           else if (replacing) failReplacement(username, importError(job, finished.last_error));
@@ -684,35 +754,38 @@ export function useShelfApp(startParam: string | null) {
         }
         try {
           // A sync: what's on screen now tells which records it brought.
-          await afterImport(client, background ? { before: new Set((latestData.current?.records ?? []).map((r) => r.id)) } : undefined);
+          await afterImport(client, background ? { before: new Set((latestData.current?.records ?? []).map((r) => r.id)) } : undefined, gen);
         } catch (err) {
-          if (!alive.current) return;
+          if (!isCurrent(gen)) return;
           // The import finished on the server; only loading the result here failed.
           if (background) setNotice({ background: syncFailedNotice(username, errorMsg(err, msg("notices.loadFailed"))) });
           else setStatus({ kind: "error", message: errorMsg(err, msg("notices.loadFailed")) });
           return;
         }
-        if (replacing && alive.current) setNotice(replacedNotice(username));
+        if (replacing && isCurrent(gen)) setNotice(replacedNotice(username));
       } finally {
-        if (alive.current) {
+        if (background) syncs.end();
+        if (isCurrent(gen)) {
           setConnection("ok");
-          if (background) setSyncJob(null);
+          // Only its own job: another sync may have started since.
+          if (background) setSyncJob((j) => (j?.id === job.id ? null : j));
         }
       }
     },
-    [afterImport, runJob, failReplacement],
+    [afterImport, runJob, failReplacement, isCurrent, syncs],
   );
 
   /**
    * Shows the account as the database has it now, quietly: its collection changed under this tab (replaced in
-   * another tab or on another device, or synced there). Notices about another collection's shelves go, Undo
-   * included: it would put them back over this one.
+   * another tab or on another device, or synced there). Never over a save in progress (the next check tries
+   * again). Notices about another collection's shelves go, Undo included: it would put them back over this one.
    */
   const showAccount = useCallback(
-    async (client: SupabaseClient) => {
+    async (client: SupabaseClient, gen: number) => {
+      const mark = saves.mark();
       try {
         const { state, next } = await reloadRemote(client);
-        if (!alive.current) return;
+        if (!isCurrent(gen) || !saves.quietSince(mark)) return;
         if (!sameCollection(state.collection, latestData.current?.collection)) setNotice({ reset: true });
         if (!state.collection && !hasContent(next)) {
           // Nothing left (emptied elsewhere): the first screen.
@@ -725,7 +798,7 @@ export function useShelfApp(startParam: string | null) {
         console.error(err);
       }
     },
-    [reloadRemote],
+    [reloadRemote, isCurrent, saves],
   );
 
   /**
@@ -735,6 +808,7 @@ export function useShelfApp(startParam: string | null) {
    */
   const startRemoteImport = useCallback(
     async (client: SupabaseClient, input: StartInput, background: boolean, replacing = false) => {
+      const gen = generation.current;
       const username = input.source === "discogs" ? input.username : DEMO_KEY;
       const scratch = input.source === "discogs" && isZeroStart(input.username);
       // A new import takes over from one whose connection dropped.
@@ -742,14 +816,15 @@ export function useShelfApp(startParam: string | null) {
       if (!background)
         setStatus({ kind: "importing", job: null, message: msg(input.source === "demo" ? "importing.loadingDemo" : scratch ? "importing.scratch" : "importing.starting"), scratch });
       let job: JobRow;
+      if (background) syncs.begin();
       try {
         job = await startJob(background ? { ...input, sync: true } : input, clerkRef.current);
       } catch (err) {
         // It didn't even start: nothing changed.
-        if (!alive.current) return;
+        if (!isCurrent(gen)) return;
         if (background && err instanceof ApiError && err.code === "collection_changed") {
           console.error(err);
-          await showAccount(client);
+          await showAccount(client, gen);
           return;
         }
         if (background) setNotice({ background: syncFailedNotice(username, errorMsg(err, msg("notices.discogsDown"))) });
@@ -761,10 +836,12 @@ export function useShelfApp(startParam: string | null) {
             username: input.source === "discogs" ? retryUsername(input.username) : undefined,
           });
         return;
+      } finally {
+        if (background) syncs.end();
       }
-      await followJob(client, job, { background, replacing });
+      await followJob(client, job, { background, replacing }, gen);
     },
-    [followJob, failReplacement, showAccount],
+    [followJob, failReplacement, showAccount, isCurrent, syncs],
   );
 
   /**
@@ -775,20 +852,24 @@ export function useShelfApp(startParam: string | null) {
    */
   const syncAccount = useCallback(
     async (client: SupabaseClient, force: boolean) => {
+      const gen = generation.current;
+      syncs.begin();
       try {
         const account = await loadSyncState(client);
-        if (!alive.current) return;
+        if (!isCurrent(gen)) return;
         const plan = planSync(account, latestData.current?.collection ?? null, { force });
-        if (plan.reload) await showAccount(client);
-        if (plan.input && alive.current) await startRemoteImport(client, plan.input, true);
+        if (plan.reload) await showAccount(client, gen);
+        if (plan.input && isCurrent(gen)) await startRemoteImport(client, plan.input, true);
       } catch (err) {
         // The account couldn't be read (no connection): nothing started, and the next check tries again.
-        if (alive.current) {
+        if (isCurrent(gen)) {
           setNotice({ background: syncFailedNotice(latestData.current?.collection?.discogs_username ?? undefined, errorMsg(err, msg("notices.discogsDown"))) });
         }
+      } finally {
+        syncs.end();
       }
     },
-    [showAccount, startRemoteImport],
+    [showAccount, startRemoteImport, isCurrent, syncs],
   );
 
   /** "Try again" after the connection dropped for good, and coming back online: the saved import goes on. */
@@ -825,15 +906,14 @@ export function useShelfApp(startParam: string | null) {
   // view, gets focus, or every few minutes, data older than six hours is
   // updated (the owner's collection syncs, the browser demo is fetched again).
   const statusRef = useRef(status);
-  const syncJobRef = useRef(syncJob);
   useEffect(() => {
     statusRef.current = status;
-    syncJobRef.current = syncJob;
-  }, [status, syncJob]);
+  }, [status]);
   const lastFreshnessCheck = useRef(0);
   const checkFreshness = useCallback(() => {
     const current = latestData.current;
-    if (!current || statusRef.current.kind !== "ready" || syncJobRef.current || lostJob.current) return;
+    // Not while a sync runs or starts, a save is on its way, or an import waits for the connection.
+    if (!current || statusRef.current.kind !== "ready" || syncs.busy || saves.busy || lostJob.current) return;
     // At most once a minute (focus and visibility often fire together).
     if (Date.now() - lastFreshnessCheck.current < 60_000) return;
     if (mode === "local" && isStale(current.fetchedAt)) {
@@ -845,7 +925,7 @@ export function useShelfApp(startParam: string | null) {
       // What the account has now: the collection on screen may have been replaced elsewhere.
       void syncAccount(supabase, false);
     }
-  }, [mode, supabase, refreshLocalDemo, syncAccount]);
+  }, [mode, supabase, refreshLocalDemo, syncAccount, syncs, saves]);
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible") checkFreshness();
@@ -875,6 +955,14 @@ export function useShelfApp(startParam: string | null) {
     // its Undo (a demo's recompute would save the demo's shelves over the account's), goes with them.
     if (started.current !== null) setNotice({ reset: true });
     started.current = key;
+    // What was started for whoever had the screen before stops here: their imports and syncs stop touching it,
+    // and an import waiting for the connection, or a question waiting for an answer, isn't theirs to resume.
+    generation.current++;
+    const gen = generation.current;
+    lostJob.current = null;
+    pendingReplace.current = null;
+    setSyncJob(null);
+    setConnection("ok");
 
     if (mode === "local") {
       void (async () => {
@@ -900,7 +988,7 @@ export function useShelfApp(startParam: string | null) {
       setStatus({ kind: "loading", message: msg("app.loadingShelf") });
       try {
         const { state, next } = await reloadRemote(client);
-        if (!alive.current) return;
+        if (!isCurrent(gen)) return;
         const pending = peekPendingImport();
         // Another collection was asked for while they have one (or a demo in this browser): ask first.
         const pendingTarget: ReplaceTarget | null = pending ? { source: "discogs", username: pending.username } : startRequest === "demo" ? { source: "demo" } : null;
@@ -968,7 +1056,7 @@ export function useShelfApp(startParam: string | null) {
         setStatus({ kind: "ready" });
         if (state.config && misplacedRecords(next.records, state.config, next.placement).length > 0) {
           const fixed = await removeMisplaced(client, next);
-          if (alive.current) setData(fixed.data);
+          if (isCurrent(gen)) setData(fixed.data);
         }
         if (!state.config && state.collection.source === "demo") {
           // A demo import that finished without its shelves (e.g. the tab closed at the end): build them now.
@@ -982,10 +1070,10 @@ export function useShelfApp(startParam: string | null) {
           if (placed.moves.length > 0) await afterImport(client);
         }
       } catch (err) {
-        if (alive.current) setStatus({ kind: "error", message: errorMsg(err, msg("notices.loadFailed")) });
+        if (isCurrent(gen)) setStatus({ kind: "error", message: errorMsg(err, msg("notices.loadFailed")) });
       }
     })();
-  }, [mode, userId, supabase, startRequest, startLocalDemo, refreshLocalDemo, reloadRemote, startRemoteImport, followJob, afterImport, demoNames]);
+  }, [mode, userId, supabase, startRequest, isCurrent, startLocalDemo, refreshLocalDemo, reloadRemote, startRemoteImport, followJob, afterImport, demoNames]);
 
   // ------------------------------------------------------------ actions
   /** The user confirmed: the other collection replaces theirs. */
@@ -1013,9 +1101,9 @@ export function useShelfApp(startParam: string | null) {
 
   /** Syncs with Discogs now (it also gives a shared link six more hours): the collection the account has now. */
   const syncNow = useCallback(() => {
-    if (mode !== "remote" || !supabase || !latestData.current?.collection || syncJob) return;
+    if (mode !== "remote" || !supabase || !latestData.current?.collection || syncs.busy || saves.busy) return;
     void syncAccount(supabase, true);
-  }, [mode, supabase, syncJob, syncAccount]);
+  }, [mode, supabase, syncAccount, syncs, saves]);
 
   const startDemo = useCallback(() => {
     if (mode === "remote" && supabase) {
@@ -1087,7 +1175,7 @@ export function useShelfApp(startParam: string | null) {
   const generateMap = useCallback(
     async (config: ShelfConfig): Promise<boolean> => {
       if (!data) return false;
-      setBusy(true);
+      beginSave();
       try {
         const preview = previewMap(config);
         let result: { next: AppData; plan: RecomputePlan } | null;
@@ -1132,10 +1220,10 @@ export function useShelfApp(startParam: string | null) {
       } catch {
         return false;
       } finally {
-        setBusy(false);
+        endSave();
       }
     },
-    [data, mode, supabase, previewMap, reloadRemote, persistLocal],
+    [data, mode, supabase, previewMap, reloadRemote, persistLocal, beginSave, endSave],
   );
 
   /**
@@ -1148,7 +1236,7 @@ export function useShelfApp(startParam: string | null) {
       if (!current) return;
       // Made for another account, or for the browser demo before signing in: it never touches the shelves here.
       if (undo.owner !== started.current) return void setNotice({ dismiss: true });
-      setBusy(true);
+      beginSave();
       try {
         let restored: RestoredMap;
         if (mode === "remote" && supabase) {
@@ -1190,10 +1278,10 @@ export function useShelfApp(startParam: string | null) {
         // Nothing changed: the Undo stays, to try again.
         setNotice({ tone: "warning", msg: msg("notices.mapUndoFailed"), undoLayout: undo });
       } finally {
-        setBusy(false);
+        endSave();
       }
     },
-    [mode, supabase, reloadRemote, persistLocal],
+    [mode, supabase, reloadRemote, persistLocal, beginSave, endSave],
   );
 
   const applyChange = useCallback(
@@ -1231,7 +1319,7 @@ export function useShelfApp(startParam: string | null) {
   const addRecord = useCallback(
     async (input: RecordInput) => {
       if (!data?.config) return null;
-      setBusy(true);
+      beginSave();
       try {
         let stored: StoredRecord;
         if (mode === "remote" && supabase && userId) stored = await addRecordRemote(supabase, userId, input);
@@ -1265,10 +1353,10 @@ export function useShelfApp(startParam: string | null) {
         setNotice({ tone: "warning", msg: errorMsg(err, msg("notices.addFailed"), msg("errors.offlineSave")) });
         return null;
       } finally {
-        setBusy(false);
+        endSave();
       }
     },
-    [data, mode, supabase, userId, views, applyChange],
+    [data, mode, supabase, userId, views, applyChange, beginSave, endSave],
   );
 
   /**
@@ -1283,7 +1371,7 @@ export function useShelfApp(startParam: string | null) {
       if (!current) return false;
       const record = current.records.find((r) => r.id === recordId);
       if (!record || record.origin !== "added") return false;
-      setBusy(true);
+      beginSave();
       try {
         const placement = new Map(current.placement);
         placement.delete(recordId);
@@ -1315,10 +1403,10 @@ export function useShelfApp(startParam: string | null) {
         setNotice({ tone: "warning", msg: errorMsg(err, msg("notices.removeFailed"), msg("errors.offlineSave")) });
         return false;
       } finally {
-        setBusy(false);
+        endSave();
       }
     },
-    [mode, supabase, persistLocal],
+    [mode, supabase, persistLocal, beginSave, endSave],
   );
 
   /** Takes a record out to a temporary location (created if it's new). It keeps its spot on the shelf. */
@@ -1326,7 +1414,7 @@ export function useShelfApp(startParam: string | null) {
     async (recordId: string, name: string): Promise<TempLocation | null> => {
       const trimmed = name.trim().slice(0, 60);
       if (!data || !trimmed) return null;
-      setBusy(true);
+      beginSave();
       try {
         // The same place in any language ("Gig bag" is the "Bolso de DJ" picked in Spanish), so it isn't made twice.
         let location = (data.locations ?? []).find((l) => samePlaceName(l.name, trimmed));
@@ -1350,17 +1438,17 @@ export function useShelfApp(startParam: string | null) {
         setNotice({ tone: "warning", msg: errorMsg(err, msg("temp.failed"), msg("errors.offlineSave")) });
         return null;
       } finally {
-        setBusy(false);
+        endSave();
       }
     },
-    [data, mode, supabase, userId, persistLocal],
+    [data, mode, supabase, userId, persistLocal, beginSave, endSave],
   );
 
   /** Puts a record back: its spot never changed, so the card and the map show where. */
   const putBack = useCallback(
     async (recordId: string): Promise<boolean> => {
       if (!data) return false;
-      setBusy(true);
+      beginSave();
       try {
         if (mode === "remote" && supabase) await setRecordLocationRemote(supabase, recordId, null);
         const records = data.records.map((r) => (r.id === recordId ? { ...r, temp_location_id: null, taken_out_at: null } : r));
@@ -1373,10 +1461,10 @@ export function useShelfApp(startParam: string | null) {
         setNotice({ tone: "warning", msg: errorMsg(err, msg("temp.failed"), msg("errors.offlineSave")) });
         return false;
       } finally {
-        setBusy(false);
+        endSave();
       }
     },
-    [data, mode, supabase, persistLocal],
+    [data, mode, supabase, persistLocal, beginSave, endSave],
   );
 
   const resetLocal = useCallback(() => {

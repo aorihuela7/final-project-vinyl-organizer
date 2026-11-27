@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installBrowser, json } from "@/test/browser-env";
 import { renderHook } from "@/test/hook-runtime";
 import type { RemoteState, CollectionRow, JobRow } from "@/lib/store/remote";
-import { demoConfig, type StoredRecord } from "@/lib/shelf/model";
+import { demoConfig, newFurniture, type StoredRecord } from "@/lib/shelf/model";
 
 /**
  * The app's state machine, run with a stand-in for React: Clerk, Supabase,
@@ -108,6 +108,8 @@ function job(over: Partial<JobRow> = {}): JobRow {
   };
 }
 
+const signedIn = (userId: string) => ({ isLoaded: true, isSignedIn: true, userId });
+
 /** Lets every pending promise, render, and effect run (no time passes). */
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
@@ -182,6 +184,112 @@ describe("a background sync in an open tab", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(browser.bodies("/api/import/start")).toEqual([{ source: "discogs", username: "alice-records", sync: true }]);
     expect(app.result().data?.collection?.discogs_username).toBe("alice-records");
+    app.unmount();
+  });
+});
+
+describe("one sync at a time", () => {
+  it("doesn't start a second sync while the first one is still being started", async () => {
+    env.account.state = account({ last_synced_at: at(-7 * HOUR) });
+    browser.answer(async (path) => {
+      if (path === "/api/import/start") {
+        await new Promise((r) => setTimeout(r, 1500));
+        return json({ job: job() });
+      }
+      if (path === "/api/import/step") return json({ job: job({ status: "done", next_page: 2, total_pages: 1 }) });
+      return undefined;
+    });
+    const app = open();
+    await settle();
+    // The boot started a sync; the window gets focus before the server answered.
+    browser.window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(browser.bodies("/api/import/start")).toHaveLength(1);
+    app.unmount();
+  });
+});
+
+describe("another account in the same tab", () => {
+  it("never resumes the previous account's lost import", async () => {
+    // Account A: an import is running and has no shelf yet, and the connection drops for good.
+    env.account.state = account(null, { config: null, activeJob: job({ source: "discogs", discogs_username: "alice-records", status: "running" }) });
+    browser.answer((path) => (path === "/api/import/step" ? Promise.reject(new TypeError("Failed to fetch")) : undefined));
+    const app = open();
+    await settle();
+    await vi.advanceTimersByTimeAsync(70_000);
+    expect(app.result().status).toMatchObject({ kind: "importing", lost: true });
+
+    // B signs in on the same tab and sees their shelf.
+    env.auth = signedIn("user_b");
+    env.account.state = account({ id: "c2" }, { records: [record(1)] });
+    app.rerender(null);
+    await settle();
+    expect(app.result().status.kind).toBe("ready");
+
+    // Back online: A's import isn't picked up under B's session.
+    browser.answer((path) => (path === "/api/import/step" ? json({ code: "not_found" }, 404) : undefined));
+    const stepsBefore = browser.bodies("/api/import/step").length;
+    browser.window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.result().status.kind).toBe("ready");
+    expect(browser.bodies("/api/import/step")).toHaveLength(stepsBefore);
+    app.unmount();
+  });
+});
+
+describe("a sync and the user's saves", () => {
+  const otherShelves = () => ({ ...demoConfig(), furniture: [newFurniture("tower_1x5", 0, "lp", "New tower")] });
+
+  it("doesn't start while a save is on its way", async () => {
+    // Over six hours old one minute after the app opened.
+    env.account.state = account({ last_synced_at: at(-6 * HOUR + 30_000) });
+    const app = open();
+    await settle();
+    await vi.advanceTimersByTimeAsync(60_000);
+    vi.mocked(remote.saveSetupRemote).mockImplementationOnce(() => new Promise((r) => setTimeout(r, 15_000)));
+    void app.result().generateMap(otherShelves());
+    await vi.advanceTimersByTimeAsync(5000);
+    // The window gets focus while Generate map saves.
+    browser.window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(browser.bodies("/api/import/start")).toEqual([]);
+    // Once it's saved, the next focus updates from Discogs.
+    await vi.advanceTimersByTimeAsync(30_000);
+    browser.window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(browser.bodies("/api/import/start")).toEqual([{ source: "demo", sync: true }]);
+    app.unmount();
+  });
+
+  it("never puts back the shelves it read before a save that landed meanwhile", async () => {
+    env.account.state = account({ last_synced_at: at(-7 * HOUR) });
+    // The sync's last page brings one new record, a second after it starts.
+    browser.answer(async (path) => {
+      if (path === "/api/import/start") return json({ job: job() });
+      if (path !== "/api/import/step") return undefined;
+      await new Promise((r) => setTimeout(r, 1000));
+      const state = env.account.state as RemoteState;
+      env.account.state = { ...state, records: [...state.records, record(99)] };
+      return json({ job: job({ status: "done", next_page: 2, total_pages: 1 }) });
+    });
+    // Saving the shelves takes two seconds; placing the new record, three.
+    vi.mocked(remote.saveSetupRemote).mockImplementation(async (_client, config, placement) => {
+      await new Promise((r) => setTimeout(r, 2000));
+      env.account.state = { ...(env.account.state as RemoteState), config, placement: new Map(placement) };
+    });
+    vi.mocked(remote.applyPlacementsRemote).mockImplementation(async (_client, placement) => {
+      await new Promise((r) => setTimeout(r, 3000));
+      env.account.state = { ...(env.account.state as RemoteState), placement: new Map(placement) };
+    });
+    const app = open();
+    await vi.advanceTimersByTimeAsync(500);
+    // The boot's sync is on its last page when the user presses Generate map with other shelves.
+    const saved = app.result().generateMap(otherShelves());
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await saved).toBe(true);
+    // The new shelves stay on screen, with the sync's new record placed on them.
+    expect(app.result().data?.config?.furniture.map((f) => f.name)).toEqual(["New tower"]);
+    expect(app.result().data?.placement.has("r99")).toBe(true);
     app.unmount();
   });
 });
