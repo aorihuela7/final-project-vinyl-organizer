@@ -111,7 +111,8 @@
     "undo": "Deshacer",
     "updatingPage": "Actualizando desde Discogs: página {page} de {pages}",
     "updatingRetrying": "Actualizando desde Discogs: se perdió la conexión, reintentando…",
-    "authUnavailable": "Iniciar sesión no está disponible en este momento, así que esta demostración se queda en este navegador. Vuelve a intentarlo más tarde para crear una cuenta o iniciar sesión."
+    "authUnavailable": "Iniciar sesión no está disponible en este momento, así que esta demostración se queda en este navegador. Vuelve a intentarlo más tarde para crear una cuenta o iniciar sesión.",
+    "demoUnavailable": "La demostración no está disponible en este momento"
   },
   "levels": {
     "genre": "género",

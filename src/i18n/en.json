@@ -111,7 +111,8 @@
     "undo": "Undo",
     "updatingPage": "Updating from Discogs: page {page} of {pages}",
     "updatingRetrying": "Updating from Discogs: connection lost, retrying…",
-    "authUnavailable": "Signing in isn't available right now, so this demo stays in this browser. Try again later to sign up or sign in."
+    "authUnavailable": "Signing in isn't available right now, so this demo stays in this browser. Try again later to sign up or sign in.",
+    "demoUnavailable": "The demo isn't available right now"
   },
   "levels": {
     "genre": "genre",

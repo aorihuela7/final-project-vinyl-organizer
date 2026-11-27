@@ -111,7 +111,8 @@
     "undo": "Desfazer",
     "updatingPage": "Atualizando do Discogs: página {page} de {pages}",
     "updatingRetrying": "Atualizando do Discogs: a conexão caiu, tentando de novo…",
-    "authUnavailable": "Entrar não está disponível agora, então esta demonstração fica neste navegador. Tente de novo mais tarde para criar uma conta ou entrar."
+    "authUnavailable": "Entrar não está disponível agora, então esta demonstração fica neste navegador. Tente de novo mais tarde para criar uma conta ou entrar.",
+    "demoUnavailable": "A demonstração não está disponível agora"
   },
   "levels": {
     "genre": "gênero",

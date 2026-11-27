@@ -91,3 +91,19 @@ test("Discogs search errors are translated, and a busy search tries again by its
   await dialog.getByRole("button", { name: "Intentar de nuevo" }).click();
   await expect(dialog.getByRole("button", { name: /Miles Davis/ })).toBeVisible({ timeout: 15_000 });
 });
+
+test("a demo that can't load says so calmly, and its Try again loads the demo", async ({ page }) => {
+  test.setTimeout(120_000);
+  let offline = true;
+  await page.route("**/api/demo", (route) => (offline ? route.abort("internetdisconnected") : route.continue()));
+  await page.goto("/app?start=demo");
+  await expect(page.getByRole("heading", { name: "The demo isn't available right now" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("No connection. Check your internet and try again.")).toBeVisible();
+  // (The dev server's own overlay lists console errors; the page itself never shows them.)
+  await expect(page.getByRole("main").getByText("Something went wrong")).toHaveCount(0);
+  await expect(page.getByRole("main").getByText("Failed to fetch", { exact: false })).toHaveCount(0);
+  // The address no longer asks for the demo, so "Try again" loads it itself (a reload would show the first screen).
+  offline = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+});

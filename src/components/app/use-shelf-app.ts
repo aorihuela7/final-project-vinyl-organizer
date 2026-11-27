@@ -229,8 +229,8 @@ function errorMsg(err: unknown, fallback: Msg, offline?: Msg): Msg {
   return errorReason(err, fallback, offline);
 }
 
-/** How many times the demo is fetched again on its own while the server is busy. */
-const DEMO_RETRIES = 5;
+/** How long the demo keeps trying on its own while the server is busy (a fair's crowd, Discogs having a moment). */
+const DEMO_RETRY_FOR_MS = 2 * 60 * 1000;
 
 /** The browser demo as saved, as the screens get it. */
 function fromSnapshot(snapshot: LocalSnapshot, cubeShelfName: string): AppData {
@@ -369,7 +369,8 @@ export function useShelfApp(startParam: string | null) {
     // Picking the demo: a collection asked for before a sign-up that was closed isn't wanted anymore.
     clearPendingImport();
     setStatus({ kind: "loading", message: msg("app.loadingDemo") });
-    for (let attempt = 0; ; attempt++) {
+    const giveUpAt = Date.now() + DEMO_RETRY_FOR_MS;
+    for (;;) {
       try {
         const payload = await api<{ records: RecordInput[]; fetchedAt: string }>("/api/demo");
         const records = demoRecords(payload);
@@ -393,9 +394,10 @@ export function useShelfApp(startParam: string | null) {
       } catch (err) {
         if (!alive.current) return;
         // Busy (many people at once, or Discogs having a moment): say so and try again on its own.
-        if (err instanceof ApiError && (err.status === 429 || err.status >= 500) && attempt < DEMO_RETRIES) {
+        const wait = retryDelay(err, 5000, 2000, 20_000);
+        if (err instanceof ApiError && (err.status === 429 || err.status >= 500) && Date.now() + wait < giveUpAt) {
           setStatus({ kind: "loading", message: msg("errors.demoBusy") });
-          await sleep(retryDelay(err, 5000, 2000, 20_000));
+          await sleep(wait);
           continue;
         }
         setStatus({ kind: "error", message: errorMsg(err, msg("notices.demoFailed")), retry: "demo" });
