@@ -284,6 +284,7 @@
     "noSinglesShelf": "Fuera del mapa hasta que agregues una repisa de singles",
     "noCdShelf": "Fuera del mapa hasta que agregues una repisa de CD",
     "noLpShelf": "Fuera del mapa hasta que agregues una repisa de LP",
+    "outsideSections": "Fuera del mapa: no hay repisa para los discos fuera de {sections}",
     "notOnShelf": "No está en la repisa: no cabe",
     "or": "o",
     "addNew": "+ Agregar un disco nuevo"
@@ -491,6 +492,11 @@
     "offMap": "Fuera del mapa",
     "otherFormat": "Una edición en {format}: este formato no va en una repisa",
     "doesntFit": "No cabe en tus repisas. Agrega una repisa o sube la capacidad.",
+    "outsideSections": {
+      "lp": "Ninguna repisa guarda LP fuera de {sections}. Pon la sección de una repisa de LP en “Todo lo demás”.",
+      "single": "Ninguna repisa guarda singles fuera de {sections}. Pon la sección de una repisa de singles en “Todo lo demás”.",
+      "cd": "Ninguna repisa guarda CD fuera de {sections}. Pon la sección de una repisa de CD en “Todo lo demás”."
+    },
     "position": "Disco {index} de {total}, a un {pct}% desde la izquierda",
     "yearUnknown": "año desconocido",
     "formatUnknown": "Formato desconocido",

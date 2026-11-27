@@ -1,6 +1,6 @@
-import { displayArtist, type Move, type Slot } from "@/lib/layout";
-import type { Translator } from "@/i18n/core";
-import type { FurnitureConfig } from "./model";
+import { displayArtist, parseSection, type Move, type Slot } from "@/lib/layout";
+import { genreName, type Locale, type Translator } from "@/i18n/core";
+import type { FurnitureConfig, OffMapReason } from "./model";
 import { rowsPerCube } from "./templates";
 
 type T = Translator["t"];
@@ -67,4 +67,28 @@ export function moveLine(move: Move, record: string, slotName: (id: string) => s
   if (move.from === null) return move.to === null ? record : t("app.moveIn", { record, to: slotName(move.to) });
   if (move.to === null) return t("app.moveOff", { record, from: slotName(move.from) });
   return t("app.moveLine", { record, from: slotName(move.from), to: slotName(move.to) });
+}
+
+/** Sections ("genre:Jazz") as the language says them: "Jazz", "Jazz and Rock", "jazz y rock". */
+export function sectionNames(sections: readonly string[], locale: Locale, list: Translator["list"]): string {
+  return list(sections.map((s) => genreName(locale, parseSection(s)?.value ?? s)));
+}
+
+/**
+ * Why a record is off the map (offMapReasons), in words: a few for a search
+ * result ("short"), or a sentence that also says what to do, for the record
+ * card ("long"). The same reasons as the map's banners.
+ */
+export function offMapText(reason: OffMapReason, tr: Pick<Translator, "t" | "locale" | "list">, length: "short" | "long"): string {
+  const { t } = tr;
+  switch (reason.kind) {
+    case "noShelf":
+      return t(reason.media === "single" ? "search.noSinglesShelf" : reason.media === "cd" ? "search.noCdShelf" : "search.noLpShelf");
+    case "outsideSections": {
+      const sections = sectionNames(reason.sections, tr.locale, tr.list);
+      return length === "short" ? t("search.outsideSections", { sections }) : t(`record.outsideSections.${reason.media}`, { sections });
+    }
+    case "noRoom":
+      return t(length === "short" ? "search.notOnShelf" : "record.doesntFit");
+  }
 }

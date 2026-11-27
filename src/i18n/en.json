@@ -284,6 +284,7 @@
     "noSinglesShelf": "Off the map until you add a singles shelf",
     "noCdShelf": "Off the map until you add a CD shelf",
     "noLpShelf": "Off the map until you add an LP shelf",
+    "outsideSections": "Off the map: no shelf for records outside {sections}",
     "notOnShelf": "Not on the shelf: it doesn't fit",
     "or": "or",
     "addNew": "+ Add a new record"
@@ -491,6 +492,11 @@
     "offMap": "Not on the map",
     "otherFormat": "A {format} release: this format doesn't go on a shelf",
     "doesntFit": "It doesn't fit on your shelves. Add a shelf or raise the capacity.",
+    "outsideSections": {
+      "lp": "No shelf holds LPs outside {sections}. Set the section of one LP shelf to “Everything else”.",
+      "single": "No shelf holds singles outside {sections}. Set the section of one singles shelf to “Everything else”.",
+      "cd": "No shelf holds CDs outside {sections}. Set the section of one CD shelf to “Everything else”."
+    },
     "position": "Record {index} of {total}, about {pct}% in from the left",
     "yearUnknown": "year unknown",
     "formatUnknown": "Format unknown",

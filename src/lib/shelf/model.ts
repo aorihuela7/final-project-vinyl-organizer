@@ -630,16 +630,55 @@ export function buildViews(records: readonly StoredRecord[], config: ShelfConfig
 export type OffMap = { media: ShelfMedia; noShelf: number; outsideSections: number; sections: string[]; noRoom: number };
 
 export function offMapCounts(records: readonly StoredRecord[], views: readonly MediaView[]): OffMap[] {
+  const reasonOf = offMapReasons(views);
   return views.map((view) => {
-    const { slots } = view.index;
-    if (slots.length === 0) {
-      return { media: view.media, noShelf: records.filter((r) => groupOf(r) === view.media).length, outsideSections: 0, sections: [], noRoom: 0 };
+    const counts: OffMap = { media: view.media, noShelf: 0, outsideSections: 0, sections: [], noRoom: 0 };
+    // Without a shelf, every record of the format is off the map; otherwise only the unplaced ones.
+    const off = view.index.slots.length === 0 ? records.filter((r) => groupOf(r) === view.media) : view.unplaced;
+    for (const r of off) {
+      const reason = reasonOf(r);
+      if (!reason) continue;
+      counts[reason.kind]++;
+      if (reason.kind === "outsideSections") counts.sections = reason.sections;
     }
-    const sections = sectionsOf(slots);
-    const restHasShelf = sections.length === 0 || slots.some((s) => !s.section);
-    const outside = restHasShelf ? 0 : view.unplaced.filter((r) => sectionKeyOf(r, sections) === null).length;
-    return { media: view.media, noShelf: 0, outsideSections: outside, sections: outside > 0 ? sections : [], noRoom: view.unplaced.length - outside };
+    return counts;
   });
+}
+
+/**
+ * Why one record isn't on the map, with the same reasons as offMapCounts (and
+ * the map's banners): its format has no shelf, every shelf of its format has
+ * a section and it matches none (`sections`), or there's no room.
+ */
+export type OffMapReason =
+  | { kind: "noShelf"; media: ShelfMedia }
+  | { kind: "outsideSections"; media: ShelfMedia; sections: string[] }
+  | { kind: "noRoom"; media: ShelfMedia };
+
+/**
+ * Tells why records are off the map: null for a record on the map (and for
+ * the formats that never go on a shelf, which the app doesn't show). Each
+ * group's sections are read once, so it can run over a whole collection.
+ */
+export function offMapReasons(views: readonly MediaView[]): (record: StoredRecord) => OffMapReason | null {
+  const groups = new Map(
+    views.map((view) => {
+      const { slots } = view.index;
+      const sections = sectionsOf(slots);
+      // Records outside every section only have a shelf if some shelf of the format has no section.
+      const restHasShelf = sections.length === 0 || slots.some((s) => !s.section);
+      return [view.media, { index: view.index, sections, restHasShelf }] as const;
+    }),
+  );
+  return (record) => {
+    const media = groupOf(record);
+    if (media === "other") return null;
+    const group = groups.get(media);
+    if (!group || group.index.slots.length === 0) return { kind: "noShelf", media };
+    if (group.index.positionOf.has(record.id)) return null;
+    if (!group.restHasShelf && sectionKeyOf(record, group.sections) === null) return { kind: "outsideSections", media, sections: group.sections };
+    return { kind: "noRoom", media };
+  };
 }
 
 export { positionKey };

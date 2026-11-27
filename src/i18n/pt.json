@@ -284,6 +284,7 @@
     "noSinglesShelf": "Fora do mapa até você adicionar uma estante de compactos",
     "noCdShelf": "Fora do mapa até você adicionar uma estante de CD",
     "noLpShelf": "Fora do mapa até você adicionar uma estante de LP",
+    "outsideSections": "Fora do mapa: não há estante para os discos fora de {sections}",
     "notOnShelf": "Não está na estante: não cabe",
     "or": "ou",
     "addNew": "+ Adicionar um disco novo"
@@ -491,6 +492,11 @@
     "offMap": "Fora do mapa",
     "otherFormat": "Uma edição em {format}: este formato não vai em uma estante",
     "doesntFit": "Não cabe nas suas estantes. Adicione uma estante ou aumente a capacidade.",
+    "outsideSections": {
+      "lp": "Nenhuma estante guarda LPs fora de {sections}. Coloque a seção de uma estante de LP em “Todo o resto”.",
+      "single": "Nenhuma estante guarda compactos fora de {sections}. Coloque a seção de uma estante de compactos em “Todo o resto”.",
+      "cd": "Nenhuma estante guarda CDs fora de {sections}. Coloque a seção de uma estante de CD em “Todo o resto”."
+    },
     "position": "Disco {index} de {total}, a cerca de {pct}% da esquerda",
     "yearUnknown": "ano desconhecido",
     "formatUnknown": "Formato desconhecido",

@@ -3,8 +3,8 @@
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { displayArtist } from "@/lib/layout";
 import { searchRecords } from "@/lib/search";
-import { slotTitle } from "@/lib/shelf/describe";
-import { groupOf, type MediaView, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
+import { offMapText, slotTitle } from "@/lib/shelf/describe";
+import { offMapReasons, type MediaView, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
 import { useI18n } from "@/i18n/client";
 import { btnSecondary } from "../ui";
 import { Cover } from "./cover";
@@ -30,14 +30,15 @@ export function SearchPanel({
   placeholder?: string;
   onPick: (id: string) => void;
 }) {
-  const { t } = useI18n();
+  const tr = useI18n();
+  const { t } = tr;
   const label = placeholder ?? t("search.placeholder");
   const id = useId();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const results = useMemo(() => searchRecords(records, query, 12), [records, query]);
   const open = query.trim().length > 0;
-  const hasShelf = (group: string) => config.furniture.some((f) => f.media === group);
+  const reasonOf = useMemo(() => offMapReasons(views), [views]);
 
   const pick = (recordId: string) => {
     onPick(recordId);
@@ -69,9 +70,9 @@ export function SearchPanel({
       if (out) return t("temp.searchOut", { location: out.name, place });
       return t("search.where", { place, pct: Math.round(loc.fraction * 100) });
     }
-    const group = groupOf(r);
-    if (!hasShelf(group)) return t(group === "single" ? "search.noSinglesShelf" : group === "cd" ? "search.noCdShelf" : "search.noLpShelf");
-    return t("search.notOnShelf");
+    // Off the map: the same reasons as the map's banners.
+    const reason = reasonOf(r);
+    return reason ? offMapText(reason, tr, "short") : t("search.notOnShelf");
   };
 
   return (

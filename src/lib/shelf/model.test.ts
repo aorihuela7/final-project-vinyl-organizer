@@ -9,6 +9,7 @@ import {
   drawingSize,
   newFurniture,
   offMapCounts,
+  offMapReasons,
   placementByPosition,
   prepareShelves,
   sameShelfConfig,
@@ -234,6 +235,36 @@ describe("offMapCounts: why records are off the map", () => {
     const [lp, , cd] = offMapCounts(collection, views);
     expect(lp).toEqual({ media: "lp", noShelf: 0, outsideSections: 5, sections: ["genre:Rock"], noRoom: 4 });
     expect(cd).toEqual({ media: "cd", noShelf: 3, outsideSections: 0, sections: [], noRoom: 0 });
+  });
+
+  it("tells each record's reason the same way, and nothing for a record on the map", () => {
+    const rock = { ...newFurniture("custom", 0, "lp", "Rock shelf"), rows: 1, cols: 1, defaultCapacity: 10, section: "genre:Rock" };
+    rock.compartments = [{ row: 0, col: 0, status: "available", capacity: null }];
+    const config: ShelfConfig = { furniture: [rock], settings: { sortLevels: ["artist"], ignoreArticles: false, slackPct: 0 } };
+    const collection = [...records(14, "lp", "Rock"), ...records(5, "lp", "Jazz"), ...records(3, "cd")];
+    const views = buildViews(collection, config, computeInitial(collection, config).layout.placement);
+    const reasonOf = offMapReasons(views);
+    const kinds = new Map<string, number>();
+    for (const r of collection) {
+      const reason = reasonOf(r);
+      const kind = reason?.kind ?? "onMap";
+      kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+    }
+    expect(Object.fromEntries(kinds)).toEqual({ onMap: 10, noRoom: 4, outsideSections: 5, noShelf: 3 });
+    expect(reasonOf(collection.find((r) => r.genre === "Jazz")!)).toEqual({ kind: "outsideSections", media: "lp", sections: ["genre:Rock"] });
+    expect(reasonOf(collection.find((r) => r.media === "cd")!)).toEqual({ kind: "noShelf", media: "cd" });
+  });
+
+  it("calls records that don't fit \"no room\" when a shelf without a section takes the rest", () => {
+    const rock = { ...newFurniture("custom", 0, "lp", "Rock shelf"), rows: 1, cols: 1, defaultCapacity: 2, section: "genre:Rock" };
+    rock.compartments = [{ row: 0, col: 0, status: "available", capacity: null }];
+    const rest = { ...newFurniture("custom", 1, "lp", "Rest"), rows: 1, cols: 1, defaultCapacity: 2, section: null };
+    rest.compartments = [{ row: 0, col: 0, status: "available", capacity: null }];
+    const config: ShelfConfig = { furniture: [rock, rest], settings: { sortLevels: ["artist"], ignoreArticles: false, slackPct: 0 } };
+    const collection = [...records(3, "lp", "Rock"), ...records(3, "lp", "Jazz")];
+    const views = buildViews(collection, config, computeInitial(collection, config).layout.placement);
+    const reasonOf = offMapReasons(views);
+    expect(collection.map((r) => reasonOf(r)?.kind ?? "onMap").filter((k) => k !== "onMap")).toEqual(["noRoom", "noRoom"]);
   });
 });
 

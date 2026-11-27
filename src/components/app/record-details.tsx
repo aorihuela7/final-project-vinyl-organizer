@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import { artistIdentity, displayArtist, locate, type Location } from "@/lib/layout";
 import { percent } from "@/lib/design";
-import { formatLine, slotTitle } from "@/lib/shelf/describe";
+import { formatLine, offMapText, slotTitle } from "@/lib/shelf/describe";
 import { releaseUrl } from "@/lib/discogs/map";
 import type { TracklistSection } from "@/lib/discogs/tracklist";
-import { discsOf, drawingSize, groupOf, type MediaView, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
+import { discsOf, drawingSize, groupOf, offMapReasons, type MediaView, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
 import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { OutBanner, TakeOutChooser } from "./temporary";
 import { genreName } from "@/i18n/core";
@@ -68,20 +68,17 @@ export function RecordCard({
   onRemove,
   fromScratch = false,
 }: CardProps) {
-  const { t, locale } = useI18n();
+  const tr = useI18n();
+  const { t, locale } = tr;
   const [choosing, setChoosing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const outside = record.temp_location_id ? (locations.find((l) => l.id === record.temp_location_id) ?? null) : null;
   const furniture = location ? config.furniture.find((f) => f.key === location.slot.shelfKey) : undefined;
   const group = groupOf(record);
-  const hasShelf = config.furniture.some((f) => f.media === group);
-
+  // Off the map: the same reasons as the map's banners (no shelf for its format, outside the sections, no room).
+  const reason = location ? null : offMapReasons(views)(record);
   const offMapReason =
-    group === "other"
-      ? t("record.otherFormat", { format: record.format_name ?? "?" })
-      : !hasShelf
-        ? t(group === "single" ? "search.noSinglesShelf" : group === "cd" ? "search.noCdShelf" : "search.noLpShelf")
-        : t("record.doesntFit");
+    group === "other" ? t("record.otherFormat", { format: record.format_name ?? "?" }) : reason ? offMapText(reason, tr, "long") : t("record.doesntFit");
 
   const genres = [record.genre ? genreName(locale, record.genre) : null, ...(record.styles ?? [])].filter(Boolean).join(", ");
   const view = location ? views.find((v) => v.index.slotById.has(location.slot.id)) : undefined;

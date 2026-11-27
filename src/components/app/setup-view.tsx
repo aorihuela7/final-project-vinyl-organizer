@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { SORT_LEVELS, parseSection, type ShelfMedia, type SortLevel } from "@/lib/layout";
+import { SORT_LEVELS, type ShelfMedia, type SortLevel } from "@/lib/layout";
 import {
   changeMedia,
   changeTemplate,
@@ -18,11 +18,11 @@ import {
   type ShelfConfig,
   type StoredRecord,
 } from "@/lib/shelf/model";
-import { slotPlace } from "@/lib/shelf/describe";
+import { sectionNames, slotPlace } from "@/lib/shelf/describe";
 import { groupFills, shelfHolds, type FillRecord } from "@/lib/shelf/capacity";
 import { MAX_COLS, MAX_CUBE_ROWS, TEMPLATES, compartmentAspect, isBoxTemplate, rowsPerCube, type TemplateId } from "@/lib/shelf/templates";
 import { useI18n } from "@/i18n/client";
-import type { Locale, Translator } from "@/i18n/core";
+import type { Translator } from "@/i18n/core";
 import { genreName } from "@/i18n/core";
 import { Banner, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, card } from "../ui";
 import { Furniture, shelfCells, type CompartmentProps } from "./furniture";
@@ -106,11 +106,6 @@ function NumberField({
       className={className}
     />
   );
-}
-
-/** Sections ("genre:Jazz") as the language says them: "Jazz", "Jazz and Rock", "jazz y rock". */
-export function sectionNames(sections: readonly string[], locale: Locale, list: Translator["list"]): string {
-  return list(sections.map((s) => genreName(locale, parseSection(s)?.value ?? s)));
 }
 
 /** A shelf's automatic name: its template's, with its size ("Cube shelf 3×2", "Tower 1×5", "Record box"). */

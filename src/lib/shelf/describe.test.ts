@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { traverse, type Slot } from "@/lib/layout";
 import { translator } from "@/i18n/core";
 import { changeMedia, newFurniture, resizeFurniture, toShelfSpecs, type FurnitureConfig } from "./model";
-import { slotPlace, slotTitle } from "./describe";
+import { offMapText, sectionNames, slotPlace, slotTitle } from "./describe";
 import type { TemplateId } from "./templates";
 
 const { t } = translator("en");
@@ -83,5 +83,30 @@ describe("CD shelves built from cubes, two rows of CDs per cube", () => {
     const f = shelf("kallax_5x5", "cd", "CD shelf 5×5");
     expect(slotPlace({ row: 3, col: 0 }, f, translator("es").t)).toBe("fila 2, columna 1, fila de CD de abajo");
     expect(slotPlace({ row: 2, col: 1 }, f, translator("pt").t)).toBe("linha 2, coluna 2, linha de CDs de cima");
+  });
+});
+
+describe("why a record is off the map", () => {
+  const en = translator("en");
+
+  it("says the same three reasons as the map's banners, short for search and with what to do for the card", () => {
+    expect(offMapText({ kind: "noShelf", media: "cd" }, en, "short")).toBe("Off the map until you add a CD shelf");
+    expect(offMapText({ kind: "noShelf", media: "single" }, en, "long")).toBe("Off the map until you add a singles shelf");
+    expect(offMapText({ kind: "outsideSections", media: "lp", sections: ["genre:Jazz", "genre:Rock"] }, en, "short")).toBe(
+      "Off the map: no shelf for records outside Jazz and Rock",
+    );
+    expect(offMapText({ kind: "outsideSections", media: "lp", sections: ["genre:Jazz"] }, en, "long")).toBe(
+      "No shelf holds LPs outside Jazz. Set the section of one LP shelf to “Everything else”.",
+    );
+    expect(offMapText({ kind: "noRoom", media: "lp" }, en, "short")).toBe("Not on the shelf: it doesn't fit");
+    expect(offMapText({ kind: "noRoom", media: "lp" }, en, "long")).toBe("It doesn't fit on your shelves. Add a shelf or raise the capacity.");
+  });
+
+  it("names sections in the language, genres translated", () => {
+    const es = translator("es");
+    expect(sectionNames(["genre:Folk, World, & Country", "genre:Jazz"], es.locale, es.list)).toBe("Folk, world y country y Jazz");
+    expect(offMapText({ kind: "outsideSections", media: "cd", sections: ["genre:Jazz"] }, translator("pt"), "short")).toBe(
+      "Fora do mapa: não há estante para os discos fora de Jazz",
+    );
   });
 });
