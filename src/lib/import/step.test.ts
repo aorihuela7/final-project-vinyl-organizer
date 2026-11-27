@@ -231,15 +231,28 @@ describe("a sync's records added by hand", () => {
     expect(db.tables.collections![0]!.last_synced_at).toBe(at(-7 * HOUR));
   });
 
-  it("refreshed less than an hour before the sync are left for the next one, and its sync time says how old they are", async () => {
-    // "Update now" half an hour after a sync that refreshed one record, and a record added ten minutes ago.
+  it("refreshed less than an hour before a sync the collection was due for are left for the next one", async () => {
+    // Over six hours old: two records were added (and fetched) in the last half hour.
     const { client, db } = account([added(1, at(-30 * 60_000)), added(2, at(-10 * 60_000)), added(3, at(-7 * HOUR))]);
     vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([1, 2], 1, 2));
     vi.mocked(discogs.getRelease).mockImplementation(async (id) => release(id));
     const steps = await run(client);
     expect(steps.at(-1)!.job.status).toBe("done");
     expect(vi.mocked(discogs.getRelease).mock.calls.map(([id]) => id)).toEqual([503]);
+    // The sync time says how old the oldest one left is, so the next sync comes in time for it.
     expect(db.tables.collections![0]!.last_synced_at).toBe(at(-30 * 60_000));
+  });
+
+  it("are all refreshed by an update asked for while the collection was still fresh (six more hours for guests)", async () => {
+    // "Update now" half an hour after a sync.
+    const { client, db } = account([added(1, at(-30 * 60_000)), added(2, at(-10 * 60_000))]);
+    db.tables.collections![0]!.last_synced_at = at(-30 * 60_000);
+    vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([1, 2], 1, 2));
+    vi.mocked(discogs.getRelease).mockImplementation(async (id) => release(id));
+    const steps = await run(client);
+    expect(steps.at(-1)!.job.status).toBe("done");
+    expect(vi.mocked(discogs.getRelease).mock.calls.map(([id]) => id)).toEqual([501, 502]);
+    expect(Date.parse(db.tables.collections![0]!.last_synced_at as string)).toBeGreaterThan(T0);
   });
 
   it("pass over a release Discogs can't serve right now, so it doesn't hold up the others", async () => {
