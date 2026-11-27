@@ -204,7 +204,7 @@
     "removed": "“{title}” is off your shelf. Nothing else moved, and nothing changed on Discogs.",
     "removedScratch": "“{title}” is off your shelf. Nothing else moved.",
     "removeFailed": "Couldn't remove the record. Try again.",
-    "syncPaused": "The connection dropped, so the update from Discogs paused. It goes on when you're back online."
+    "syncPaused": "The connection dropped, so the update from Discogs paused. It goes on by itself once the connection is back."
   },
   "demo": {
     "living": "Living room",

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncE
 import { useAuth, useClerk } from "@clerk/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO, ZERO_START, isZeroStart } from "@/lib/config";
-import { FRESHNESS_CHECK_MS, isStale } from "@/lib/freshness";
+import { FRESHNESS_CHECK_MS, createAutoRetry, isStale } from "@/lib/freshness";
 import { knownSignedOut } from "@/lib/auth-hint";
 import { useClerkFailed } from "../use-clerk-failed";
 import { NO_NOTICES, noticeSlots, type NoticeAction, type NoticeSlots } from "@/lib/notice-queue";
@@ -357,6 +357,9 @@ export function useShelfApp(startParam: string | null) {
   // Background syncs being started or followed: one at a time, counted at once (a focus event can come before
   // React has rendered the sync that just started).
   const [syncs] = useState(createActivity);
+  // After a background update fails (or ends with data still over six hours old), the next one this tab starts
+  // by itself waits: 1, 2, 4… minutes, at most half an hour. Never stuck, never asking a busy Discogs again and again.
+  const [autoRetry] = useState(createAutoRetry);
   /** A save starts: busy on screen, and no sync starts next to it, nor shows what it read before it. */
   const beginSave = useCallback(() => {
     saves.begin();
@@ -499,15 +502,17 @@ export function useShelfApp(startParam: string | null) {
         };
         persistLocal(next, placed.moves.length ? { kind: "insert", movedCount: placed.moves.length } : undefined);
         setData(next);
+        autoRetry.reset();
       } catch {
-        // Keep showing the old copy; we try again next time.
+        // Keep showing the old copy; the next check tries again, after a wait.
+        if (isCurrent(gen)) autoRetry.failed();
       } finally {
         syncs.end();
         // Only its own marker: a sync of an account that signed in meanwhile may be running.
         if (alive.current) setSyncJob((j) => (j?.id === "local" ? null : j));
       }
     },
-    [persistLocal, isCurrent, syncs],
+    [persistLocal, isCurrent, syncs, autoRetry],
   );
 
   // ------------------------------------------------------------ remote
@@ -584,10 +589,11 @@ export function useShelfApp(startParam: string | null) {
    * A save the user makes meanwhile (Generate map pressed as a sync ends) goes
    * first: what was read before it is never written back nor shown. This waits
    * for it, reads the account again, and starts over (a few times at most;
-   * after that the next sync, or the next visit, places what's new).
+   * after that the next sync, or the next visit, places what's new). Resolves
+   * with what it showed, if it got to show it.
    */
   const afterImport = useCallback(
-    async (client: SupabaseClient, sync?: { before: ReadonlySet<string> }, gen = generation.current) => {
+    async (client: SupabaseClient, sync?: { before: ReadonlySet<string> }, gen = generation.current): Promise<AppData | undefined> => {
       const notify = (n: Notice) => setNotice(sync ? { background: n } : n);
       for (let attempt = 1; ; attempt++) {
         while (saves.busy) await sleep(200);
@@ -687,7 +693,7 @@ export function useShelfApp(startParam: string | null) {
           unchanged();
           setData(next);
           setStatus({ kind: "ready" });
-          return;
+          return next;
         } catch (err) {
           if (err !== SAVED_MEANWHILE) throw err;
           if (attempt >= AFTER_IMPORT_TRIES) {
@@ -737,12 +743,17 @@ export function useShelfApp(startParam: string | null) {
             // Nothing is lost: the job is saved and goes on once back online (or on the next visit).
             console.error(err.reason);
             lostJob.current = { client, job: err.job as JobRow, options };
-            if (background) setNotice({ background: { tone: "warning", msg: msg("notices.syncPaused") } });
-            else setStatus((s) => (s.kind === "importing" ? { ...s, job: err.job as JobRow, lost: true } : s));
+            if (background) {
+              // Picked up again once back online, or by the open-tab check after its wait.
+              autoRetry.failed();
+              setNotice({ background: { tone: "warning", msg: msg("notices.syncPaused") } });
+            } else setStatus((s) => (s.kind === "importing" ? { ...s, job: err.job as JobRow, lost: true } : s));
             return;
           }
-          if (background) setNotice({ background: syncFailedNotice(username, errorMsg(err, msg("notices.discogsDown"))) });
-          else if (replacing) failReplacement(username, errorMsg(err, msg("notices.importFailed")));
+          if (background) {
+            autoRetry.failed();
+            setNotice({ background: syncFailedNotice(username, errorMsg(err, msg("notices.discogsDown"))) });
+          } else if (replacing) failReplacement(username, errorMsg(err, msg("notices.importFailed")));
           else setStatus({ kind: "onboarding", error: errorMsg(err, importError(job, null)), username: job.source === "discogs" ? retryUsername(job.discogs_username) : undefined });
           return;
         }
@@ -751,20 +762,32 @@ export function useShelfApp(startParam: string | null) {
           if (background) {
             // Retired by an import of another collection (asked for in another tab or on another device): that one is
             // what matters now, and the tab shows it once it's done. Nothing failed here, so nothing is said.
-            if (finished.last_error !== "replaced") setNotice({ background: syncFailedNotice(username, jobFailure(username, finished.last_error)) });
+            if (finished.last_error !== "replaced") {
+              autoRetry.failed();
+              setNotice({ background: syncFailedNotice(username, jobFailure(username, finished.last_error)) });
+            }
           } else if (replacing) failReplacement(username, importError(job, finished.last_error));
           else setStatus({ kind: "onboarding", error: importError(job, finished.last_error), username: job.source === "discogs" ? retryUsername(job.discogs_username) : undefined });
           return;
         }
+        let shown: AppData | undefined;
         try {
           // A sync: what's on screen now tells which records it brought.
-          await afterImport(client, background ? { before: new Set((latestData.current?.records ?? []).map((r) => r.id)) } : undefined, gen);
+          shown = await afterImport(client, background ? { before: new Set((latestData.current?.records ?? []).map((r) => r.id)) } : undefined, gen);
         } catch (err) {
           if (!isCurrent(gen)) return;
           // The import finished on the server; only loading the result here failed.
-          if (background) setNotice({ background: syncFailedNotice(username, errorMsg(err, msg("notices.loadFailed"))) });
-          else setStatus({ kind: "error", message: errorMsg(err, msg("notices.loadFailed")) });
+          if (background) {
+            autoRetry.failed();
+            setNotice({ background: syncFailedNotice(username, errorMsg(err, msg("notices.loadFailed"))) });
+          } else setStatus({ kind: "error", message: errorMsg(err, msg("notices.loadFailed")) });
           return;
+        }
+        // Done, but some Discogs data on screen is still over six hours old (Discogs refused part of the
+        // update): the next try waits, as after a failure, instead of starting again at the next check.
+        if (background && shown) {
+          if (shown.collection && isStale(shown.collection.last_synced_at)) autoRetry.failed();
+          else autoRetry.reset();
         }
         if (replacing && isCurrent(gen)) setNotice(replacedNotice(username));
       } finally {
@@ -776,7 +799,7 @@ export function useShelfApp(startParam: string | null) {
         }
       }
     },
-    [afterImport, runJob, failReplacement, isCurrent, syncs],
+    [afterImport, runJob, failReplacement, isCurrent, syncs, autoRetry],
   );
 
   /**
@@ -831,8 +854,10 @@ export function useShelfApp(startParam: string | null) {
           await showAccount(client, gen);
           return;
         }
-        if (background) setNotice({ background: syncFailedNotice(username, errorMsg(err, msg("notices.discogsDown"))) });
-        else if (replacing) failReplacement(username, errorMsg(err, msg("notices.importFailed")));
+        if (background) {
+          autoRetry.failed();
+          setNotice({ background: syncFailedNotice(username, errorMsg(err, msg("notices.discogsDown"))) });
+        } else if (replacing) failReplacement(username, errorMsg(err, msg("notices.importFailed")));
         else
           setStatus({
             kind: "onboarding",
@@ -845,7 +870,7 @@ export function useShelfApp(startParam: string | null) {
       }
       await followJob(client, job, { background, replacing }, gen);
     },
-    [followJob, failReplacement, showAccount, isCurrent, syncs],
+    [followJob, failReplacement, showAccount, isCurrent, syncs, autoRetry],
   );
 
   /**
@@ -865,15 +890,16 @@ export function useShelfApp(startParam: string | null) {
         if (plan.reload) await showAccount(client, gen);
         if (plan.input && isCurrent(gen)) await startRemoteImport(client, plan.input, true);
       } catch (err) {
-        // The account couldn't be read (no connection): nothing started, and the next check tries again.
+        // The account couldn't be read (no connection): nothing started, and the next check tries again after a wait.
         if (isCurrent(gen)) {
+          autoRetry.failed();
           setNotice({ background: syncFailedNotice(latestData.current?.collection?.discogs_username ?? undefined, errorMsg(err, msg("notices.discogsDown"))) });
         }
       } finally {
         syncs.end();
       }
     },
-    [showAccount, startRemoteImport, isCurrent, syncs],
+    [showAccount, startRemoteImport, isCurrent, syncs, autoRetry],
   );
 
   /** "Try again" after the connection dropped for good, and coming back online: the saved import goes on. */
@@ -926,10 +952,22 @@ export function useShelfApp(startParam: string | null) {
   const lastFreshnessCheck = useRef(0);
   const checkFreshness = useCallback(() => {
     const current = latestData.current;
-    // Not while a sync runs or starts, a save is on its way, or an import waits for the connection.
-    if (!current || statusRef.current.kind !== "ready" || syncs.busy || saves.busy || lostJob.current) return;
-    // At most once a minute (focus and visibility often fire together).
-    if (Date.now() - lastFreshnessCheck.current < 60_000) return;
+    // Not while a sync runs or starts, or a save is on its way.
+    if (!current || statusRef.current.kind !== "ready" || syncs.busy || saves.busy) return;
+    const now = Date.now();
+    // At most once a minute (focus and visibility often fire together), and after a failed update only once its
+    // wait is over.
+    if (now - lastFreshnessCheck.current < 60_000 || !autoRetry.due(now)) return;
+    const lost = lostJob.current;
+    if (lost) {
+      // A sync whose connection dropped goes on from the job it saved, not from page 1: the connection may be back
+      // without the browser saying so. (An import on the import screen waits for its "Try again".)
+      if (lost.options.background) {
+        lastFreshnessCheck.current = now;
+        resumeImport();
+      }
+      return;
+    }
     if (mode === "local" && isStale(current.fetchedAt)) {
       lastFreshnessCheck.current = Date.now();
       const snapshot = loadLocal();
@@ -939,7 +977,7 @@ export function useShelfApp(startParam: string | null) {
       // What the account has now: the collection on screen may have been replaced elsewhere.
       void syncAccount(supabase, false);
     }
-  }, [mode, supabase, refreshLocalDemo, syncAccount, syncs, saves]);
+  }, [mode, supabase, refreshLocalDemo, syncAccount, resumeImport, syncs, saves, autoRetry]);
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible") checkFreshness();
@@ -974,6 +1012,7 @@ export function useShelfApp(startParam: string | null) {
     generation.current++;
     const gen = generation.current;
     lostJob.current = null;
+    autoRetry.reset();
     pendingReplace.current = null;
     setSyncJob(null);
     setConnection("ok");
@@ -1093,7 +1132,7 @@ export function useShelfApp(startParam: string | null) {
         if (isCurrent(gen)) setStatus({ kind: "error", message: errorMsg(err, msg("notices.loadFailed")) });
       }
     })();
-  }, [mode, userId, supabase, isCurrent, startLocalDemo, refreshLocalDemo, reloadRemote, startRemoteImport, followJob, afterImport, demoNames]);
+  }, [mode, userId, supabase, isCurrent, startLocalDemo, refreshLocalDemo, reloadRemote, startRemoteImport, followJob, afterImport, demoNames, autoRetry]);
 
   // ------------------------------------------------------------ actions
   /** The user confirmed: the other collection replaces theirs. */

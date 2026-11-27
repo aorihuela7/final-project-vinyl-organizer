@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FRESHNESS_MS } from "@/lib/config";
-import { STORE_MAX_AGE_MS, freshEnoughToStore, isStale } from "./freshness";
+import { AUTO_RETRY_MAX_MS, STORE_MAX_AGE_MS, autoRetryDelay, createAutoRetry, freshEnoughToStore, isStale } from "./freshness";
 
 describe("the six-hour rule", () => {
   const fetched = "2026-12-01T12:00:00.000Z";
@@ -34,5 +34,29 @@ describe("a release copy fresh enough to store", () => {
     expect(freshEnoughToStore(null, at)).toBe(false);
     expect(freshEnoughToStore("soon", at)).toBe(false);
     expect(freshEnoughToStore(fetched, at - 5 * 60 * 1000)).toBe(false);
+  });
+});
+
+describe("updating again by itself after a failure", () => {
+  const MIN = 60 * 1000;
+
+  it("waits a minute, then twice as long after each failure in a row, never more than half an hour", () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 12].map(autoRetryDelay)).toEqual([0, MIN, 2 * MIN, 4 * MIN, 8 * MIN, 16 * MIN, 30 * MIN, AUTO_RETRY_MAX_MS]);
+  });
+
+  it("is due at once, waits after failures, and starts over once an update goes through", () => {
+    const retry = createAutoRetry();
+    expect(retry.due(0)).toBe(true);
+    retry.failed(0);
+    expect(retry.due(MIN - 1)).toBe(false);
+    expect(retry.due(MIN)).toBe(true);
+    retry.failed(MIN);
+    expect(retry.due(2 * MIN)).toBe(false);
+    expect(retry.due(3 * MIN)).toBe(true);
+    expect(retry.failures).toBe(2);
+    retry.reset();
+    expect(retry.due(3 * MIN)).toBe(true);
+    retry.failed(3 * MIN);
+    expect(retry.due(4 * MIN)).toBe(true);
   });
 });

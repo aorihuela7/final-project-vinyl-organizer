@@ -30,3 +30,55 @@ export function freshEnoughToStore(iso: string | null | undefined, now = Date.no
   // A time far in the future (a wrong clock) doesn't count as fresh.
   return Number.isFinite(at) && now - at <= STORE_MAX_AGE_MS && at - now <= 60_000;
 }
+
+/** How long an open tab waits after a background update failed before trying again by itself. */
+export const AUTO_RETRY_MIN_MS = 60 * 1000;
+/** The longest wait: however often an update fails, the tab tries again at least this often. */
+export const AUTO_RETRY_MAX_MS = 30 * 60 * 1000;
+
+/**
+ * The wait after `failures` failed background updates in a row: 1, 2, 4, 8,
+ * 16, then 30 minutes. Never more often than once a minute, so a busy Discogs
+ * or a server having a bad moment isn't asked again and again; never longer
+ * than half an hour, so the tab is never stuck on data over six hours old.
+ */
+export function autoRetryDelay(failures: number): number {
+  if (failures <= 0) return 0;
+  return Math.min(AUTO_RETRY_MAX_MS, AUTO_RETRY_MIN_MS * 2 ** (failures - 1));
+}
+
+/**
+ * When an open tab may update from Discogs again by itself (the owner's sync,
+ * the browser demo's refresh) after failed updates. What someone asks for
+ * (Update now, Try again, coming back online) doesn't wait.
+ */
+export type AutoRetry = {
+  /** An update failed (or ended with data still over six hours old): the next one waits longer. */
+  failed(now?: number): void;
+  /** An update went through: the next one is due whenever the data gets old. */
+  reset(): void;
+  /** The wait after the last failure is over. */
+  due(now?: number): boolean;
+  readonly failures: number;
+};
+
+export function createAutoRetry(): AutoRetry {
+  let failures = 0;
+  let next = 0;
+  return {
+    failed(now = Date.now()) {
+      failures++;
+      next = now + autoRetryDelay(failures);
+    },
+    reset() {
+      failures = 0;
+      next = 0;
+    },
+    due(now = Date.now()) {
+      return now >= next;
+    },
+    get failures() {
+      return failures;
+    },
+  };
+}

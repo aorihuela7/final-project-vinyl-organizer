@@ -204,7 +204,7 @@
     "removed": "“{title}” salió de tu repisa. Ningún otro disco se movió y nada cambió en Discogs.",
     "removedScratch": "“{title}” salió de tu repisa. Ningún otro disco se movió.",
     "removeFailed": "No se pudo quitar el disco. Vuelve a intentarlo.",
-    "syncPaused": "Se cortó la conexión, así que la actualización desde Discogs se pausó. Sigue cuando vuelvas a estar en línea."
+    "syncPaused": "Se cortó la conexión, así que la actualización desde Discogs se pausó. Sigue sola cuando vuelva la conexión."
   },
   "demo": {
     "living": "Sala",

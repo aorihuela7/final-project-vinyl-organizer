@@ -110,6 +110,8 @@ function job(over: Partial<JobRow> = {}): JobRow {
 }
 
 const signedOut = () => ({ isLoaded: true, isSignedIn: false, userId: null });
+/** Over six hours old by the test's clock. */
+const isStaleNow = (iso: string | null | undefined) => !iso || Date.now() - Date.parse(iso) > 6 * HOUR;
 const signedIn = (userId: string) => ({ isLoaded: true, isSignedIn: true, userId });
 
 /** The demo route's answer: `n` LPs. */
@@ -237,6 +239,66 @@ describe("records a sync places", () => {
     expect(remote.applyPlacementsRemote).toHaveBeenCalledTimes(1);
     expect(app.result().data?.placement.has("r5")).toBe(true);
     expect(app.result().notice?.msg).toMatchObject({ key: "notices.newPlaced", vars: { count: 1 } });
+    app.unmount();
+  });
+});
+
+describe("a background sync that fails", () => {
+  it("goes on from the job it saved once the connection is back, though the browser never says it's online", async () => {
+    const own = ownCollection();
+    env.account.state = { ...own, collection: { ...own.collection!, last_synced_at: at(-7 * HOUR) } };
+    const running = job({ source: "discogs", discogs_username: "alice-records", status: "running", total_pages: 2 });
+    let connected = false;
+    browser.answer((path) => {
+      if (path === "/api/import/start") return json({ job: running });
+      if (path !== "/api/import/step") return undefined;
+      if (!connected) return Promise.reject(new TypeError("Failed to fetch"));
+      env.account.state = { ...own, collection: { ...own.collection!, last_synced_at: new Date().toISOString() } };
+      return json({ job: { ...running, status: "done", next_page: 3 } });
+    });
+    const app = open();
+    // Every try of the boot's sync fails (about a minute): it pauses, with its job saved.
+    await vi.advanceTimersByTimeAsync(70_000);
+    expect(app.result().notice?.msg).toMatchObject({ key: "notices.syncPaused" });
+    const tries = browser.bodies("/api/import/step").length;
+
+    // A weak Wi-Fi or a server's bad minute: the connection comes back without an "online" event.
+    connected = true;
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    browser.window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(1000);
+    // The same job goes on, instead of a new one from page 1.
+    expect(browser.bodies("/api/import/start")).toHaveLength(1);
+    expect(browser.bodies("/api/import/step").length).toBeGreaterThan(tries);
+    expect(browser.bodies("/api/import/step").at(-1)).toEqual({ jobId: "job1" });
+    expect(isStaleNow(app.result().data?.collection?.last_synced_at)).toBe(false);
+    app.unmount();
+  });
+
+  it("tries again by itself after 1, 2, 4, 8 and 16 minutes, not every minute", async () => {
+    env.account.state = account({ last_synced_at: at(-7 * HOUR) });
+    browser.answer((path) => {
+      if (path === "/api/import/start") return json({ job: job() });
+      if (path === "/api/import/step") return json({ job: job({ status: "error", last_error: "discogs_busy" }) });
+      return undefined;
+    });
+    const app = open();
+    await settle();
+    expect(browser.bodies("/api/import/start")).toHaveLength(1);
+    // Half an hour of a busy Discogs, with the window getting focus every 30 seconds.
+    for (let i = 0; i < 60; i++) {
+      await vi.advanceTimersByTimeAsync(30_000);
+      browser.window.dispatchEvent(new Event("focus"));
+    }
+    await settle();
+    // The boot's sync, then one at 1, 3, 7 and 15 minutes; the next one is due at 31.
+    expect(browser.bodies("/api/import/start")).toHaveLength(5);
+    expect(app.result().notice?.msg).toMatchObject({ key: "notices.syncFailed" });
+
+    // "Update now" doesn't wait.
+    app.result().syncNow();
+    await settle();
+    expect(browser.bodies("/api/import/start")).toHaveLength(6);
     app.unmount();
   });
 });
