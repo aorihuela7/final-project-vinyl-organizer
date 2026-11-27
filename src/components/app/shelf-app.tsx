@@ -14,7 +14,7 @@ import { clearSetupDraft, loadSetupDraft, saveSetupDraft } from "@/lib/local/set
 import { hintDone, markHintDone, subscribeHints } from "@/lib/local/hints";
 import { suggestSpreading } from "@/lib/shelf/spread-hint";
 import type { ShelfMedia, Slot } from "@/lib/layout";
-import { groupOf, mediaInShelfOrder, offMapCounts, offMapReasons, prepareShelves, sameShelfConfig, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
+import { groupOf, mediaInShelfOrder, offMapCounts, offMapReasons, preparedAlready, prepareShelves, sameShelfConfig, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
 import { randomRecordId, tryArtists } from "@/lib/try-records";
 import { recordSummary, sectionNames, slotTitle } from "@/lib/shelf/describe";
 import { CompartmentSheet } from "./compartment-sheet";
@@ -386,15 +386,20 @@ export function ShelfApp() {
   /**
    * Opens Shelves & order with room for a format: a shelf added ("add") or its
    * last shelf made bigger ("grow"), sized for its records plus the one
-   * waiting, if any. It goes into the unsaved edits, on top of any already there.
+   * waiting, if any. It goes into the unsaved edits, on top of any already
+   * there; pressed again on edits that already have it, the same shelf opens.
    */
   const openPrepared = (kind: "add" | "grow", media: ShelfMedia, record: RecordInput | null) => {
     if (!setupInitial) return;
-    const base = edits?.config ?? setupInitial;
     const n = data.records.filter((r) => groupOf(r) === media).length + (record ? 1 : 0);
-    const result = prepareShelves(base.furniture, kind, media, n, suggestedNames);
-    setSetupDraft({ base: draftBase, config: { ...base, furniture: result.furniture }, removed: edits?.removed ?? [] });
-    setPrepared({ kind: result.kind, key: result.key, title: record?.title ?? null });
+    const again = edits ? preparedAlready(edits.config.furniture, savedConfig?.furniture ?? [], kind, media, n) : null;
+    if (again) setPrepared({ kind: again.kind, key: again.key, title: record?.title ?? null });
+    else {
+      const base = edits?.config ?? setupInitial;
+      const result = prepareShelves(base.furniture, kind, media, n, suggestedNames);
+      setSetupDraft({ base: draftBase, config: { ...base, furniture: result.furniture }, removed: edits?.removed ?? [] });
+      setPrepared({ kind: result.kind, key: result.key, title: record?.title ?? null });
+    }
     setPendingAdd(record);
     setAdding(false);
     setTab("setup");

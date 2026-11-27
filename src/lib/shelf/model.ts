@@ -239,6 +239,13 @@ export function uniqueShelfName(name: string, others: readonly string[]): string
   }
 }
 
+/** The records (places, with thickness by format) a format group's shelves hold: every open compartment's capacity. */
+function roomFor(furniture: readonly FurnitureConfig[], media: ShelfMedia): number {
+  return furniture
+    .filter((f) => f.media === media)
+    .reduce((sum, f) => sum + f.compartments.filter((c) => c.status === "available").reduce((n, c) => n + (c.capacity ?? f.defaultCapacity), 0), 0);
+}
+
 /**
  * Room for `n` records of a format group whose shelves are full: the group's
  * last shelf gets wider (columns added, up to 20) until the group holds n plus
@@ -254,8 +261,7 @@ export function growForRecords(
   const group = furniture.filter((f) => f.media === media).sort((a, b) => a.sortIndex - b.sortIndex);
   const last = group[group.length - 1];
   if (!last) return null;
-  const capacityOf = (f: FurnitureConfig) => f.compartments.filter((c) => c.status === "available").reduce((sum, c) => sum + (c.capacity ?? f.defaultCapacity), 0);
-  const missing = Math.ceil(n * SUGGESTED_ROOM) - group.reduce((sum, f) => sum + capacityOf(f), 0);
+  const missing = Math.ceil(n * SUGGESTED_ROOM) - roomFor(group, media);
   const perColumn = Math.max(1, last.rows * last.defaultCapacity);
   const cols = last.cols + Math.max(1, Math.ceil(missing / perColumn));
   const others = (key: string) => furniture.filter((f) => f.key !== key).map((f) => f.name);
@@ -299,6 +305,36 @@ export function prepareShelves(
   const added = suggestedShelves(media, n, base.reduce((m, f) => Math.max(m, f.sortIndex), -1) + 1, names);
   for (const f of added) f.name = uniqueShelfName(f.name, [...base, ...added.filter((x) => x !== f)].map((x) => x.name));
   return { furniture: [...base, ...added], key: added[0]!.key, kind: "add" };
+}
+
+/**
+ * A shelf the unsaved edits already prepared for a format, so that pressing
+ * "Add a … shelf" or "Make the shelf bigger" again (from the map, or from "Add
+ * a new record") opens it again instead of adding a second shelf or growing
+ * it once more. "add": a shelf of that format the edits added (one that isn't
+ * saved). "grow": the edits already give the format more room than what's
+ * saved, enough for `n` records plus about 20%; the shelf prepareShelves
+ * showed opens (the first one added, when growing needed one, or the
+ * format's last shelf). Null: nothing prepared yet, so prepareShelves does it.
+ */
+export function preparedAlready(
+  draft: readonly FurnitureConfig[],
+  saved: readonly FurnitureConfig[],
+  kind: "add" | "grow",
+  media: ShelfMedia,
+  n: number,
+): { key: string; kind: "add" | "grow" } | null {
+  const savedKeys = new Set(saved.map((f) => f.key));
+  const group = draft.filter((f) => f.media === media).sort((a, b) => a.sortIndex - b.sortIndex);
+  if (kind === "add") {
+    const added = group.find((f) => !savedKeys.has(f.key));
+    return added ? { key: added.key, kind: "add" } : null;
+  }
+  const last = group[group.length - 1];
+  const room = roomFor(draft, media);
+  if (!last || room <= roomFor(saved, media) || room < Math.ceil(n * SUGGESTED_ROOM)) return null;
+  const added = group.find((f) => !savedKeys.has(f.key));
+  return added ? { key: added.key, kind: "add" } : { key: last.key, kind: "grow" };
 }
 
 /** What a config means on the shelf, without database ids or local keys, to tell whether a draft differs from what's saved. */

@@ -13,6 +13,7 @@ import {
   offMapReasons,
   placementByPosition,
   prepareShelves,
+  preparedAlready,
   sameShelfConfig,
   relayoutMoves,
   resizeAndRename,
@@ -350,5 +351,40 @@ describe("flowOrder: the numbers in the builder's drawing", () => {
 
   it("counts a compartment missing from the list as open, as the layout does", () => {
     expect(flowOrder(shelf("rows", [])).size).toBe(4);
+  });
+});
+
+describe("preparedAlready: pressing \"Add a … shelf\" or \"Make the shelf bigger\" again", () => {
+  const names = { cube: "Cube shelf", single: "Singles", cd: "CD shelf" };
+
+  it("opens the singles shelf the edits already added instead of adding another", () => {
+    const saved = demoConfig().furniture.filter((f) => f.media !== "single");
+    expect(preparedAlready(saved, saved, "add", "single", 14)).toBeNull();
+    const first = prepareShelves(saved, "add", "single", 14, names);
+    expect(preparedAlready(first.furniture, saved, "add", "single", 14)).toEqual({ key: first.key, kind: "add" });
+    expect(first.furniture.filter((f) => f.media === "single")).toHaveLength(1);
+  });
+
+  it("opens the shelf the edits already made bigger instead of growing it again", () => {
+    const saved = demoConfig().furniture;
+    const living = saved.find((f) => f.media === "lp")!;
+    // 14 open cubes of 80: 1,120 LPs. 1,151 need about 1,382 places.
+    expect(preparedAlready(saved, saved, "grow", "lp", 1151)).toBeNull();
+    const grown = prepareShelves(saved, "grow", "lp", 1151, names);
+    expect(grown.furniture.find((f) => f.key === living.key)).toMatchObject({ cols: 5, rows: 4 });
+    expect(preparedAlready(grown.furniture, saved, "grow", "lp", 1151)).toEqual({ key: living.key, kind: "grow" });
+    // Grown by one column although the room was there (a record would fall off): it opens again too.
+    const once = prepareShelves(saved, "grow", "lp", 500, names);
+    expect(preparedAlready(once.furniture, saved, "grow", "lp", 500)).toEqual({ key: living.key, kind: "grow" });
+    // Edits that took room away need it grown for real.
+    const smaller = structuredClone(grown.furniture);
+    smaller.find((f) => f.key === living.key)!.defaultCapacity = 40;
+    expect(preparedAlready(smaller, saved, "grow", "lp", 1151)).toBeNull();
+  });
+
+  it("says a shelf was added when growing needed one past 20 columns", () => {
+    const tower = { ...newFurniture("tower_1x5", 0, "cd", "Studio"), key: "studio" };
+    const huge = prepareShelves([tower], "grow", "cd", 20_000, names);
+    expect(preparedAlready(huge.furniture, [tower], "grow", "cd", 20_000)).toEqual({ key: huge.key, kind: "add" });
   });
 });
