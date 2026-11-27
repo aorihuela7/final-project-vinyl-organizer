@@ -45,6 +45,29 @@ export function slotTitle(slot: Slot, furniture: FurnitureConfig | undefined, t:
   return t("place.title", { shelf: slot.shelfName, place: slotPlace(slot, furniture, t) });
 }
 
+/**
+ * A compartment's name on the map, where the whole compartment (plate
+ * included) is one button: where it is, its plate as shown (the text on
+ * screen is part of the name) with the full range it stands for, how full it
+ * is, and what pressing it does. An empty compartment says so, with its count
+ * ("0 of 80"), as its plate and badge do.
+ */
+export function compartmentLabel(c: { place: string; plate: string | null; range: string | null; count: number; capacity: number }, t: T): string {
+  const holds = t("map.compartmentHolds", { held: c.count, count: c.capacity }) + (c.count > c.capacity ? `, ${t("map.overCapacity")}` : "");
+  if (c.range === null) return t("map.openEmpty", { place: c.place, holds });
+  // Years read the same on the plate and in full ("1972 – 1979"): said once.
+  if (c.plate === null || c.plate === c.range) return t("map.openCompartmentRange", { place: c.place, range: c.range, holds });
+  return t("map.openCompartment", { place: c.place, plate: c.plate, range: c.range, holds });
+}
+
+/** A compartment in the builder's drawing: where it is, open or blocked, its own capacity, and the number it shows (its place in the order records flow). */
+export function builderCellLabel(c: { place: string; blocked: boolean; capacity: number | null; order: number | null }, t: T): string {
+  let label = `${c.place}: ${c.blocked ? t("builder.blocked") : t("builder.available")}`;
+  if (c.capacity) label += `, ${t("builder.capacityN", { count: c.capacity })}`;
+  if (c.order !== null) label += `, ${t("builder.flowNumber", { n: c.order })}`;
+  return label;
+}
+
 /** "2 × Vinyl, LP, Album": the format as Discogs describes it, joined with commas. */
 export function formatLine(r: { format_name: string | null; format_qty: number | null; format_descriptions: string[] }): string {
   const parts: string[] = [];

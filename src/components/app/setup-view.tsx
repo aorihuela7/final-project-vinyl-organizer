@@ -19,7 +19,7 @@ import {
   type ShelfConfig,
   type StoredRecord,
 } from "@/lib/shelf/model";
-import { sectionNames, slotPlace } from "@/lib/shelf/describe";
+import { builderCellLabel, sectionNames, slotPlace } from "@/lib/shelf/describe";
 import { groupFills, openUnits, shelfHolds, type FillRecord, type GroupFill } from "@/lib/shelf/capacity";
 import { MAX_COLS, MAX_CUBE_ROWS, TEMPLATES, compartmentAspect, isBoxTemplate, rowsPerCube, type TemplateId } from "@/lib/shelf/templates";
 import { suggestTitleLevel } from "@/lib/shelf/sort-hint";
@@ -1023,8 +1023,7 @@ function PreviewFurniture({
   const compartment = (row: number, col: number): CompartmentProps => {
     const c = byPosition.get(`${row}:${col}`) ?? { row, col, status: "available" as const, capacity: null };
     const blocked = c.status === "blocked";
-    const place = slotPlace(c, f, t);
-    const label = `${place}: ${blocked ? t("builder.blocked") : t("builder.available")}${c.capacity ? `, ${t("builder.capacityN", { count: c.capacity })}` : ""}`;
+    const label = builderCellLabel({ place: slotPlace(c, f, t), blocked, capacity: c.capacity, order: order.get(`${c.row}:${c.col}`) ?? null }, t);
     const common = { aspect, interactive: true, ariaLabel: label, onActivate: () => onTap(c.row, c.col), plate: null, dataSlot: `b:${c.row}:${c.col}` };
     if (blocked) return { ...common, blocked: t("map.blocked"), ariaPressed: tapMode === "block" ? true : undefined };
     return {

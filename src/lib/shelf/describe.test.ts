@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { traverse, type Slot } from "@/lib/layout";
 import { translator } from "@/i18n/core";
 import { changeMedia, newFurniture, resizeFurniture, toShelfSpecs, type FurnitureConfig } from "./model";
-import { offMapText, recordSummary, sectionNames, slotPlace, slotTitle } from "./describe";
+import { builderCellLabel, compartmentLabel, offMapText, recordSummary, sectionNames, slotPlace, slotTitle } from "./describe";
 import type { TemplateId } from "./templates";
 
 const { t } = translator("en");
@@ -116,6 +116,49 @@ describe("why a record is off the map, and the line said when it's picked", () =
     expect(recordSummary({ title: "The Best Of Bread" }, location, f, null, en)).toBe("The Best Of Bread: Living room, row 1, column 2, record 37 of 67");
     expect(recordSummary({ title: "Ghost Town" }, null, undefined, { kind: "noShelf", media: "single" }, en)).toBe(
       "Ghost Town: Off the map until you add a singles shelf",
+    );
+  });
+});
+
+describe("the names of compartments as buttons", () => {
+  it("say the plate as it reads, the range it stands for, and how full the compartment is", () => {
+    expect(compartmentLabel({ place: "row 1, column 1", plate: "A – Ba", range: "a-ha – Babasonicos", count: 67, capacity: 80 }, t)).toBe(
+      "row 1, column 1: A – Ba (a-ha – Babasonicos), 67 of 80 records. Open the compartment",
+    );
+  });
+
+  it("say a range once when the plate reads it in full, and over capacity before what pressing does", () => {
+    expect(compartmentLabel({ place: "row 2, column 1", plate: "1972 – 1979", range: "1972 – 1979", count: 85, capacity: 80 }, t)).toBe(
+      "row 2, column 1: 1972 – 1979, 85 of 80 records, over capacity. Open the compartment",
+    );
+  });
+
+  it("give an empty compartment its count, as its badge shows it, and word one record right", () => {
+    expect(compartmentLabel({ place: "row 4, column 4", plate: null, range: null, count: 0, capacity: 80 }, t)).toBe(
+      "row 4, column 4, empty, 0 of 80 records. Open the compartment",
+    );
+    expect(compartmentLabel({ place: "box 1", plate: null, range: null, count: 0, capacity: 1 }, t)).toBe("box 1, empty, 0 of 1 record. Open the compartment");
+  });
+
+  it("read the same way in Spanish and Portuguese", () => {
+    const es = translator("es").t;
+    const pt = translator("pt").t;
+    expect(compartmentLabel({ place: "fila 1, columna 2", plate: "Ba – Ch", range: "Babasonicos – Charly García", count: 1, capacity: 1 }, es)).toBe(
+      "fila 1, columna 2: Ba – Ch (Babasonicos – Charly García), 1 de 1 disco. Abrir el compartimiento",
+    );
+    expect(compartmentLabel({ place: "linha 4, coluna 4", plate: null, range: null, count: 0, capacity: 80 }, pt)).toBe(
+      "linha 4, coluna 4, vazio, 0 de 80 discos. Abrir o nicho",
+    );
+  });
+
+  it("number the builder's compartments in the order records flow, and leave blocked ones out of it", () => {
+    expect(builderCellLabel({ place: "row 2, column 1", blocked: false, capacity: null, order: 5 }, t)).toBe("row 2, column 1: available, number 5 in the order");
+    expect(builderCellLabel({ place: "row 4, column 1", blocked: false, capacity: 5, order: 13 }, t)).toBe(
+      "row 4, column 1: available, capacity 5, number 13 in the order",
+    );
+    expect(builderCellLabel({ place: "row 2, column 2", blocked: true, capacity: null, order: null }, t)).toBe("row 2, column 2: blocked");
+    expect(builderCellLabel({ place: "fila 2, columna 1", blocked: false, capacity: null, order: 5 }, translator("es").t)).toBe(
+      "fila 2, columna 1: disponible, número 5 en el orden",
     );
   });
 });

@@ -255,8 +255,13 @@
     "blocked": "Blocked",
     "empty": "Empty",
     "badge": "{count} of {capacity}",
-    "openCompartment": "{range}, {count} of {capacity} records. Open the compartment",
-    "openEmpty": "{place}, empty. Open the compartment",
+    "openCompartment": "{place}: {plate} ({range}), {holds}. Open the compartment",
+    "openCompartmentRange": "{place}: {range}, {holds}. Open the compartment",
+    "openEmpty": "{place}, empty, {holds}. Open the compartment",
+    "compartmentHolds": {
+      "one": "{held} of {count} record",
+      "other": "{held} of {count} records"
+    },
     "overCapacity": "over capacity",
     "genresCount": {
       "one": "{count} genre",
@@ -530,6 +535,7 @@
     "blocked": "blocked",
     "available": "available",
     "capacityN": "capacity {count}",
+    "flowNumber": "number {n} in the order",
     "addShelf": "Add a shelf",
     "sortOrder": "Sort order",
     "firstBy": "First by",

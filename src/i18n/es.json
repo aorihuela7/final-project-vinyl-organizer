@@ -255,8 +255,13 @@
     "blocked": "Bloqueado",
     "empty": "Vacío",
     "badge": "{count} de {capacity}",
-    "openCompartment": "{range}, {count} de {capacity} discos. Abrir el compartimiento",
-    "openEmpty": "{place}, vacío. Abrir el compartimiento",
+    "openCompartment": "{place}: {plate} ({range}), {holds}. Abrir el compartimiento",
+    "openCompartmentRange": "{place}: {range}, {holds}. Abrir el compartimiento",
+    "openEmpty": "{place}, vacío, {holds}. Abrir el compartimiento",
+    "compartmentHolds": {
+      "one": "{held} de {count} disco",
+      "other": "{held} de {count} discos"
+    },
     "overCapacity": "por encima de su capacidad",
     "genresCount": {
       "one": "{count} género",
@@ -530,6 +535,7 @@
     "blocked": "bloqueado",
     "available": "disponible",
     "capacityN": "capacidad {count}",
+    "flowNumber": "número {n} en el orden",
     "addShelf": "Agregar una repisa",
     "sortOrder": "Orden",
     "firstBy": "Primero por",

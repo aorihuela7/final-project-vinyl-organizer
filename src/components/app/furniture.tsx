@@ -100,9 +100,11 @@ export type CompartmentProps = {
  */
 export function Compartment(props: CompartmentProps) {
   return (
-    <div className="@container grid min-w-0 content-start gap-1.5" data-slot={props.dataSlot}>
-      <Interior {...props} />
-      <PlateSpot plate={props.plate} />
+    <div className="@container grid min-w-0 content-start" data-slot={props.dataSlot}>
+      <Cell of={props} className="gap-1.5">
+        <Interior {...props} />
+        <PlateSpot plate={props.plate} />
+      </Cell>
     </div>
   );
 }
@@ -112,23 +114,27 @@ export function Compartment(props: CompartmentProps) {
  * opening with the insert's board across the middle, so the map and the
  * builder show cubes the way they're counted at the shelf. The top row's plate
  * is fixed to the board; the bottom row's sits under the cube, like any other.
- * Without plates (the builder) the board is a thin line.
+ * Without plates (the builder) the board is a thin line. Each row's button
+ * takes its own plate: the top row the board under it, the bottom row the
+ * plate under the cube.
  */
 export function CdCube({ top, bottom }: { top: CompartmentProps; bottom: CompartmentProps }) {
   return (
-    <div className="@container grid min-w-0 content-start gap-1.5" data-cube>
-      <div className="grid">
-        <div className="grid" data-slot={top.dataSlot}>
+    <div className="@container grid min-w-0 content-start" data-cube>
+      <div className="grid" data-slot={top.dataSlot}>
+        <Cell of={top}>
           <Interior {...top} />
-        </div>
-        <div className={`grid bg-walnut shadow-[inset_0_1px_0_rgb(255_255_255/0.14),inset_0_-1px_0_rgb(0_0_0/0.3)] ${top.plate === null ? "h-[3px]" : "py-[3px]"}`}>
-          {top.plate !== null && <PlateSpot plate={top.plate} />}
-        </div>
-        <div className="grid" data-slot={bottom.dataSlot}>
-          <Interior {...bottom} />
-        </div>
+          <div className={`grid bg-walnut shadow-[inset_0_1px_0_rgb(255_255_255/0.14),inset_0_-1px_0_rgb(0_0_0/0.3)] ${top.plate === null ? "h-[3px]" : "py-[3px]"}`}>
+            {top.plate !== null && <PlateSpot plate={top.plate} />}
+          </div>
+        </Cell>
       </div>
-      <PlateSpot plate={bottom.plate} />
+      <div className="grid" data-slot={bottom.dataSlot}>
+        <Cell of={bottom} className="gap-1.5">
+          <Interior {...bottom} />
+          <PlateSpot plate={bottom.plate} />
+        </Cell>
+      </div>
     </div>
   );
 }
@@ -160,26 +166,45 @@ function PlateSpot({ plate }: { plate: ReactNode }) {
   return plate !== undefined ? plate : <span aria-hidden className="invisible block h-[23px]" />;
 }
 
-/** The part of a compartment you tap: its interior, or the panel of a blocked one. */
-function Interior({ children, blocked, found, aspect = 1, interactive, ariaLabel, ariaPressed, onActivate }: CompartmentProps) {
+/**
+ * The part of a compartment you tap: all of it, its plate included, so a
+ * finger has more than the interior to aim at (a row of CDs on a phone is
+ * about 38 px tall; with its plate, over 60). The plate keeps its look of
+ * engraved brass: no hover, the default cursor (surface-plate). Its text is
+ * part of the button's name (compartmentLabel). Not interactive: just a box.
+ */
+function Cell({ of: c, className = "", children }: { of: CompartmentProps; className?: string; children: ReactNode }) {
+  if (!c.interactive) return <div className={`grid ${className}`}>{children}</div>;
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!onActivate) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      onActivate();
+      c.onActivate?.();
     }
   };
+  return (
+    // From 900 px up the brass rail stays at the top of the screen: a compartment that gets focus scrolls in below it, not under it.
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={c.ariaLabel}
+      aria-pressed={c.ariaPressed}
+      onClick={c.onActivate}
+      onKeyDown={onKeyDown}
+      // Focused, it's drawn over its neighbors, so its ring isn't hidden under the row below (a CD cube's two rows touch).
+      className={`relative grid focus-visible:z-[1] min-[900px]:scroll-mt-[72px] ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A compartment's interior (with the found record's outline), or the dark panel of a blocked one. */
+function Interior({ children, blocked, found, aspect = 1, interactive }: CompartmentProps) {
   if (blocked !== undefined) {
     return (
       <div
-        className="grid place-items-center bg-walnut-blocked px-1 text-center text-[13px] text-on-walnut @max-[80px]:text-2xs"
+        className={`grid place-items-center bg-walnut-blocked px-1 text-center text-[13px] text-on-walnut @max-[80px]:text-2xs ${interactive ? "cursor-pointer" : ""}`}
         style={{ aspectRatio: aspect }}
-        role={interactive ? "button" : undefined}
-        tabIndex={interactive ? 0 : undefined}
-        aria-label={ariaLabel}
-        aria-pressed={ariaPressed}
-        onClick={interactive ? onActivate : undefined}
-        onKeyDown={interactive ? onKeyDown : undefined}
       >
         {/* Too narrow for the word (a wide shelf on a phone): the dark panel says it, and screen readers still get it. */}
         <span className="@max-[40px]:sr-only">{blocked}</span>
@@ -187,17 +212,10 @@ function Interior({ children, blocked, found, aspect = 1, interactive, ariaLabel
     );
   }
   return (
-    // From 900 px up the brass rail stays at the top of the screen: a compartment that gets focus scrolls in below it, not under it.
     <div
-      className={`surface-interior relative overflow-hidden min-[900px]:scroll-mt-[72px] ${interactive ? "cursor-pointer" : ""} ${found ? "outline-3 -outline-offset-1 outline-mustard" : ""}`}
+      className={`surface-interior relative overflow-hidden ${interactive ? "cursor-pointer" : ""} ${found ? "outline-3 -outline-offset-1 outline-mustard" : ""}`}
       style={{ aspectRatio: aspect }}
-      role={interactive ? "button" : undefined}
-      tabIndex={interactive ? 0 : undefined}
-      aria-label={ariaLabel}
-      aria-pressed={ariaPressed}
       data-found={found ? "true" : undefined}
-      onClick={interactive ? onActivate : undefined}
-      onKeyDown={interactive ? onKeyDown : undefined}
     >
       {children}
     </div>

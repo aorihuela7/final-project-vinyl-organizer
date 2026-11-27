@@ -3,9 +3,9 @@
 import { useMemo, type ReactNode } from "react";
 import type { ShelfMedia, Slot } from "@/lib/layout";
 import { discsOf, drawingSize, mediaInShelfOrder, toSortSettings, type FurnitureConfig, type MediaView, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
-import { slotPlace } from "@/lib/shelf/describe";
+import { compartmentLabel, slotPlace } from "@/lib/shelf/describe";
 import { compartmentAspect, rowsPerCube } from "@/lib/shelf/templates";
-import { plateLabels, plateLines, type Plate as PlateData } from "@/lib/visual/plates";
+import { plateLabels, plateLines, plateText, type Plate as PlateData } from "@/lib/visual/plates";
 import { genreName } from "@/i18n/core";
 import { useI18n } from "@/i18n/client";
 import { CompartmentDrawing, type DrawingRecord } from "./compartment-drawing";
@@ -109,6 +109,7 @@ export function MapView({ config, views, byId, foundId, foundSlot, onOpen, flash
                   flashSlot={flashSlot}
                   onOpen={onOpen}
                   plateLines={(p) => plateLines(p, genre, genresCount)}
+                  plateText={(p) => plateText(p, genre, genresCount).join(", ")}
                   cell={cell}
                   underHeading={multipleGroups}
                   slackPct={config.settings.slackPct}
@@ -135,6 +136,7 @@ function ShelfFurniture({
   flashSlot,
   onOpen,
   plateLines,
+  plateText,
   cell,
   underHeading,
   slackPct,
@@ -150,6 +152,8 @@ function ShelfFurniture({
   flashSlot: string | null;
   onOpen: (slot: Slot) => void;
   plateLines: (p: PlateData) => PlateLineText[];
+  /** The plate as it reads on screen, for the compartment's name. */
+  plateText: (p: PlateData) => string;
   /** Compartment width shared by every shelf on the map (sharedCell). */
   cell: string;
   /** The group's heading already names what it holds. */
@@ -182,10 +186,11 @@ function ShelfFurniture({
     // With thickness by format the count is in places (a double album takes 2).
     const count = records.reduce((n, r) => n + (r.places ?? 1), 0);
     const isFound = foundSlot === slot.id;
-    const place = slotPlace(slot, f, t);
-    const label = plate
-      ? `${place}: ${t("map.openCompartment", { range: plate.full, count, capacity: slot.capacity })}${count > slot.capacity ? `, ${t("map.overCapacity")}` : ""}`
-      : t("map.openEmpty", { place });
+    // The whole compartment is the button, plate included: its name says the plate as it reads.
+    const label = compartmentLabel(
+      { place: slotPlace(slot, f, t), plate: plate ? plateText(plate) : null, range: plate?.full ?? null, count, capacity: slot.capacity },
+      t,
+    );
     return {
       aspect,
       interactive: true,
