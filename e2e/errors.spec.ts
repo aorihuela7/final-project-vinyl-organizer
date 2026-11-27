@@ -56,6 +56,8 @@ test("a busy demo says so in the visitor's language and loads on its own", async
   expect(calls).toBeGreaterThanOrEqual(2);
   await expect(page.getByText("Algo salió mal")).toHaveCount(0);
   await expect(page.getByText("Too many", { exact: false })).toHaveCount(0);
+  // ?start=demo was answered: it's gone from the address.
+  expect(new URL(page.url()).search).toBe("");
 });
 
 test("Discogs search errors are translated, and a busy search tries again by itself", async ({ page, context }) => {

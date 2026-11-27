@@ -111,11 +111,34 @@ test("start from scratch: an empty collection, and records added by hand stay in
 
   // Choosing the demo from the landing page asks before replacing what they built.
   await a.goto("/app?start=demo");
-  await expect(a.getByRole("heading", { name: "Replace your collection with the demo collection?" })).toBeVisible({ timeout: 60_000 });
-  await expect(a.getByText("Your 1 record and your shelves are replaced")).toBeVisible();
+  const demoQuestion = a.getByRole("heading", { name: "Replace your collection with the demo collection?" });
+  await expect(demoQuestion).toBeVisible({ timeout: 60_000 });
+  await expect(
+    a.getByText("Your 1 record added by hand and your shelves are deleted, and this can't be undone. The demo comes with its own shelves."),
+  ).toBeVisible();
+  await expect(a.getByText("Nothing changes on Discogs", { exact: false })).toHaveCount(0);
+  // ?start=demo is answered once: it leaves the address, so a reload doesn't ask again.
+  expect(new URL(a.url()).search).toBe("");
   await a.getByRole("button", { name: "Keep my collection" }).click();
   await expect(a.locator("[data-map]")).toBeVisible();
   await expect(a.getByText("1 record, sorted by artist")).toBeVisible();
+  await a.reload();
+  await expect(a.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await expect(demoQuestion).toHaveCount(0);
+
+  // Another collection asked for on the landing page, confirmed, but mistyped: the shelf comes back, with the reason.
+  await a.goto("/");
+  await a.getByLabel("Your Discogs username").fill("no-such-user-zz9x");
+  await a.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(a.getByRole("heading", { name: "Replace your collection with the one of “no-such-user-zz9x”?" })).toBeVisible({ timeout: 60_000 });
+  await expect(a.getByText("Nothing changes on Discogs", { exact: false })).toHaveCount(0);
+  await a.getByRole("button", { name: "Replace my collection" }).click();
+  await expect(a.getByText(/Couldn't import .no-such-user-zz9x.: We couldn't find the Discogs user .no-such-user-zz9x.\. Check the spelling\. Your current collection didn't change\./)).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(a.locator("[data-map]")).toBeVisible();
+  await expect(a.getByText("1 record, sorted by artist")).toBeVisible();
+
   await a.goto("/app?start=demo");
   await a.getByRole("button", { name: "Replace my collection" }).click();
   await expect(a.getByRole("region", { name: "Living room" })).toBeVisible({ timeout: 120_000 });
@@ -126,6 +149,23 @@ test("start from scratch: an empty collection, and records added by hand stay in
   await skipTour(second);
   const b = await second.newPage();
   await signInAndStartFromScratch(b, "scratch-b");
+
+  // An empty map started from scratch is a collection too: a mistyped import replaces nothing and says why,
+  // and the empty shelf stays on screen after a reload (not the first screen).
+  await b.getByRole("button", { name: "Generate map" }).click();
+  const generate = b.getByRole("dialog").getByRole("button", { name: "Generate" });
+  if (await generate.isVisible().catch(() => false)) await generate.click();
+  await expect(b.getByText("Your shelf is empty.", { exact: false })).toBeVisible({ timeout: 60_000 });
+  await b.getByRole("button", { name: "Shelves & order" }).click();
+  await b.getByLabel("Import a different Discogs collection").fill("no-such-user-zz9y");
+  await b.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(b.getByText("Your shelves are replaced. You'll set up your shelves again for the new collection.")).toBeVisible();
+  await b.getByRole("button", { name: "Replace my collection" }).click();
+  await expect(b.getByText(/Couldn't import .no-such-user-zz9y.*Your current collection didn't change\./)).toBeVisible({ timeout: 60_000 });
+  await expect(b.getByText("Couldn't update from Discogs", { exact: false })).toHaveCount(0);
+  await b.reload();
+  await expect(b.getByText("Your shelf is empty.", { exact: false })).toBeVisible({ timeout: 60_000 });
+  await expect(b.getByRole("heading", { name: "Let's map your shelf" })).toHaveCount(0);
 
   await first.close();
   await second.close();

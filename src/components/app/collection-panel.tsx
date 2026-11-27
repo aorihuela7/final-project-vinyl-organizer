@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { replacesCollection } from "@/lib/import/replace";
+import { replaceConfirmText } from "@/lib/import/confirm";
 import { ZERO_START, isZeroStart } from "@/lib/config";
 import { UsernameField } from "../sample-collections";
 import { usernameIssue } from "@/lib/validation";
 import { useI18n } from "@/i18n/client";
-import { Banner, btnPrimary, btnPrimarySm, btnSecondarySm, btnText, card } from "../ui";
+import { Banner, btnDangerSm, btnPrimary, btnSecondarySm, btnText, card } from "../ui";
 import type { ShelfApp } from "./use-shelf-app";
 
 /**
@@ -95,17 +96,18 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
       ) : (
         <Banner tone="warning" role="alert" className="mt-3">
           <p className="font-semibold">{isZeroStart(confirming) ? t("collection.confirmZeroTitle") : t("collection.confirmTitle", { username: confirming })}</p>
-          <p className="mt-1">{t("collection.confirmText", { count })}</p>
+          <p className="mt-1">{replaceConfirmText(t, isZeroStart(confirming) ? "zero" : "discogs", isDemo ? "demo" : fromScratch ? "zero" : "discogs", count)}</p>
           {app.mode === "local" && <p className="mt-1">{t("collection.accountFirst")}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => {
-                app.importDiscogs(confirming);
+                // Confirmed here: after signing up, the app doesn't ask again.
+                app.importDiscogs(confirming, { confirmed: true });
                 setConfirming(null);
                 setUsername("");
               }}
-              className={btnPrimarySm}
+              className={btnDangerSm}
             >
               {t("collection.replace")}
             </button>

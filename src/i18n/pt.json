@@ -518,10 +518,6 @@
     "placeholder": "Usuário do Discogs",
     "waitSync": "Espere a atualização do Discogs terminar.",
     "confirmTitle": "Substituir a sua coleção pela de “{username}”?",
-    "confirmText": {
-      "one": "Seu {count} disco e suas estantes são substituídos, inclusive os discos que você adicionou à mão. Você vai montar as estantes de novo para a nova coleção. Nada muda no Discogs.",
-      "other": "Seus {count} discos e suas estantes são substituídos, inclusive os discos que você adicionou à mão. Você vai montar as estantes de novo para a nova coleção. Nada muda no Discogs."
-    },
     "accountFirst": "Primeiro você vai criar uma conta grátis.",
     "replace": "Substituir minha coleção",
     "zero": {
@@ -531,7 +527,20 @@
     "startZero": "Começar do zero em vez disso",
     "confirmZeroTitle": "Começar do zero, com uma coleção vazia?",
     "confirmDemoTitle": "Substituir a sua coleção pela coleção demo?",
-    "keep": "Manter minha coleção"
+    "keep": "Manter minha coleção",
+    "confirmLoseShelves": "Suas estantes são substituídas.",
+    "confirmLoseAdded": {
+      "one": "Seu {count} disco adicionado à mão e suas estantes são apagados, e isso não pode ser desfeito.",
+      "other": "Seus {count} discos adicionados à mão e suas estantes são apagados, e isso não pode ser desfeito."
+    },
+    "confirmLoseAll": {
+      "one": "Seu {count} disco e suas estantes são substituídos, inclusive os discos que você adicionou à mão.",
+      "other": "Seus {count} discos e suas estantes são substituídos, inclusive os discos que você adicionou à mão."
+    },
+    "confirmNextDiscogs": "Você vai montar as estantes de novo para a nova coleção.",
+    "confirmNextDemo": "A coleção demo vem com estantes próprias.",
+    "confirmNextZero": "Você vai começar com uma estante vazia.",
+    "confirmDiscogs": "Nada muda no Discogs."
   },
   "cover": {
     "none": "{artist}, {title} (sem capa)"

@@ -10,12 +10,18 @@ import { useI18n } from "@/i18n/client";
 import { UsernameField } from "./sample-collections";
 import { btnPrimary, btnSecondary } from "./ui";
 
-/** Saves what to import and goes to the app, asking to sign up first if needed (the import job lives in the database). */
+/**
+ * Saves what to import and goes to the app, asking to sign up first if needed
+ * (the import job lives in the database). `ready` stays false until Clerk
+ * knows whether the visitor is signed in: before that, a tap would only store
+ * the choice and show nothing.
+ */
 function useStartImport() {
   const router = useRouter();
-  const { isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useAuth();
   const clerk = useClerk();
-  return (username: string) => {
+  const start = (username: string) => {
+    if (!isLoaded) return;
     setPendingImport(username);
     if (isSignedIn) {
       router.push("/app");
@@ -23,6 +29,7 @@ function useStartImport() {
       clerk.openSignUp({ forceRedirectUrl: "/app", signInForceRedirectUrl: "/app" });
     }
   };
+  return { start, ready: isLoaded };
 }
 
 /**
@@ -31,7 +38,7 @@ function useStartImport() {
  * resumable import job lives in the database.
  */
 export function ImportForm() {
-  const startImport = useStartImport();
+  const { start: startImport, ready } = useStartImport();
   const { t } = useI18n();
   const [value, setValue] = useState("");
   const [error, setError] = useState<UsernameIssue | null>(null);
@@ -62,7 +69,7 @@ export function ImportForm() {
           placeholder={t("importForm.placeholder")}
           className="flex-1"
         />
-        <button type="submit" className={`${btnPrimary} shrink-0`}>
+        <button type="submit" disabled={!ready} className={`${btnPrimary} shrink-0`}>
           {t("common.import")}
         </button>
       </div>
@@ -79,10 +86,10 @@ export function ImportForm() {
  * same as for everyone else; the user then adds records one by one.
  */
 export function StartFromScratch() {
-  const startImport = useStartImport();
+  const { start: startImport, ready } = useStartImport();
   const { t } = useI18n();
   return (
-    <button type="button" onClick={() => startImport(ZERO_START.username)} className={btnSecondary}>
+    <button type="button" disabled={!ready} onClick={() => startImport(ZERO_START.username)} className={btnSecondary}>
       {t("zero.button")}
     </button>
   );

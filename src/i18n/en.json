@@ -518,10 +518,6 @@
     "placeholder": "Discogs username",
     "waitSync": "Wait for the update from Discogs to finish.",
     "confirmTitle": "Replace your collection with the one of “{username}”?",
-    "confirmText": {
-      "one": "Your {count} record and your shelves are replaced, including records you added by hand. You'll set up your shelves again for the new collection. Nothing changes on Discogs.",
-      "other": "Your {count} records and your shelves are replaced, including records you added by hand. You'll set up your shelves again for the new collection. Nothing changes on Discogs."
-    },
     "accountFirst": "You'll create a free account first.",
     "replace": "Replace my collection",
     "zero": {
@@ -531,7 +527,20 @@
     "startZero": "Start from scratch instead",
     "confirmZeroTitle": "Start from scratch, with an empty collection?",
     "confirmDemoTitle": "Replace your collection with the demo collection?",
-    "keep": "Keep my collection"
+    "keep": "Keep my collection",
+    "confirmLoseShelves": "Your shelves are replaced.",
+    "confirmLoseAdded": {
+      "one": "Your {count} record added by hand and your shelves are deleted, and this can't be undone.",
+      "other": "Your {count} records added by hand and your shelves are deleted, and this can't be undone."
+    },
+    "confirmLoseAll": {
+      "one": "Your {count} record and your shelves are replaced, including records you added by hand.",
+      "other": "Your {count} records and your shelves are replaced, including records you added by hand."
+    },
+    "confirmNextDiscogs": "You'll set up your shelves again for the new collection.",
+    "confirmNextDemo": "The demo comes with its own shelves.",
+    "confirmNextZero": "You'll start with an empty shelf.",
+    "confirmDiscogs": "Nothing changes on Discogs."
   },
   "cover": {
     "none": "{artist}, {title} (no cover)"

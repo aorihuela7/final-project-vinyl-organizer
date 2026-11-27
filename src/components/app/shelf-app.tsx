@@ -7,6 +7,8 @@ import { START_TOUR_EVENT, TourOffer, TourOverlay, TourWaiting, useTourState, ty
 import { useSearchParams } from "next/navigation";
 import { SignUpButton } from "@clerk/nextjs";
 import { isZeroStart } from "@/lib/config";
+import { replaceConfirmText } from "@/lib/import/confirm";
+import { clearPendingImport } from "@/lib/local/pending";
 import { displayArtist, type ShelfMedia, type Slot } from "@/lib/layout";
 import { groupOf, offMapCounts, prepareShelves, sameShelfConfig, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
 import { slotTitle } from "@/lib/shelf/describe";
@@ -30,7 +32,7 @@ import { CollectionPanel } from "./collection-panel";
 import { useShelfApp, type Notice } from "./use-shelf-app";
 import { useI18n } from "@/i18n/client";
 import { renderMsg } from "@/i18n/core";
-import { Banner, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, btnText, card } from "../ui";
+import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, btnText, card } from "../ui";
 import { collectionSummary } from "./summary";
 
 export function ShelfApp() {
@@ -206,7 +208,8 @@ export function ShelfApp() {
       </div>
     );
   if (app.status.kind === "confirmReplace") {
-    const { target, count } = app.status;
+    const { target, count, current } = app.status;
+    const kind = target.source === "demo" ? "demo" : isZeroStart(target.username) ? "zero" : "discogs";
     const title =
       target.source === "demo"
         ? t("collection.confirmDemoTitle")
@@ -219,9 +222,10 @@ export function ShelfApp() {
           <h1 id="replace-title" className="font-display text-xl text-ink">
             {title}
           </h1>
-          <p className="mt-1">{t("collection.confirmText", { count })}</p>
+          <p className="mt-1">{replaceConfirmText(t, kind, current, count)}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={() => void app.confirmReplace()} className={btnPrimarySm}>
+            {/* Replacing deletes what they have: a danger action, not the main button. */}
+            <button type="button" onClick={() => void app.confirmReplace()} className={btnDangerSm}>
               {t("collection.replace")}
             </button>
             <button type="button" onClick={() => void app.keepCollection()} className={btnSecondarySm}>
@@ -241,22 +245,26 @@ export function ShelfApp() {
     );
   if (app.status.kind === "error" || !app.data) {
     return (
-      <div className={`${card} mx-auto flex max-w-md flex-col gap-3 p-5`} role="alert">
-        <h1 className="font-display text-lg text-ink">{t("app.errorTitle")}</h1>
-        <p className="text-sm text-muted">{app.status.kind === "error" ? renderMsg(t, app.status.message) : t("app.nothingYet")}</p>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => (app.status.kind === "error" && app.status.retry === "demo" ? app.startDemo() : window.location.reload())}
-            className={btnPrimary}
-          >
-            {t("common.tryAgain")}
-          </button>
-          {app.mode === "local" && (
-            <button type="button" onClick={app.resetLocal} className={btnSecondary}>
-              {t("app.startOver")}
+      <div className="mx-auto flex max-w-md flex-col gap-3">
+        {/* A notice (why something failed) is never lost behind this card. */}
+        {app.notice && <NoticeBar notice={app.notice} busy={app.busy} byId={byId} slotName={() => ""} onDismiss={app.dismissNotice} onUndo={() => {}} />}
+        <div className={`${card} flex flex-col gap-3 p-5`} role="alert">
+          <h1 className="font-display text-lg text-ink">{t("app.errorTitle")}</h1>
+          <p className="text-sm text-muted">{app.status.kind === "error" ? renderMsg(t, app.status.message) : t("app.nothingYet")}</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => (app.status.kind === "error" && app.status.retry === "demo" ? app.startDemo() : window.location.reload())}
+              className={btnPrimary}
+            >
+              {t("common.tryAgain")}
             </button>
-          )}
+            {app.mode === "local" && (
+              <button type="button" onClick={app.resetLocal} className={btnSecondary}>
+                {t("app.startOver")}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -315,7 +323,8 @@ export function ShelfApp() {
         <Banner className="flex flex-wrap items-center justify-between gap-2">
           <span>{t("app.demoBanner")}</span>
           <SignUpButton mode="modal" forceRedirectUrl="/app">
-            <button type="button" className={btnPrimarySm}>
+            {/* Signing up saves this demo: a collection asked for earlier (a closed sign-up) doesn't replace it. */}
+            <button type="button" onClick={clearPendingImport} className={btnPrimarySm}>
               {t("app.signUpToSave")}
             </button>
           </SignUpButton>

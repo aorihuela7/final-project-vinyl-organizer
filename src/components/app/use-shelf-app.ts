@@ -25,7 +25,7 @@ import {
   type ShelfMedia,
 } from "@/lib/layout";
 import { clearLocal, loadLocal, loadLocalWithMigration, saveLocal, type LocalSnapshot } from "@/lib/store/local";
-import { peekPendingImport, setPendingImport, takePendingImport } from "@/lib/local/pending";
+import { clearPendingImport, dropPendingImportBefore, peekPendingImport, setPendingImport, takePendingImport } from "@/lib/local/pending";
 import {
   addRecordRemote,
   applyPlacementsRemote,
@@ -38,6 +38,7 @@ import {
   type LayoutEvent,
 } from "@/lib/store/remote";
 import { replacesCollection } from "@/lib/import/replace";
+import type { CollectionKind } from "@/lib/import/confirm";
 import { withTimeout } from "@/lib/timeout";
 import { localizeShelfNames } from "@/lib/shelf/localize";
 import {
@@ -77,7 +78,7 @@ export type Status =
   /** scratch: starting from scratch (an import behind the scenes that the screen never calls one). */
   | { kind: "importing"; job: JobRow | null; message: Msg; scratch?: boolean }
   /** Another collection was asked for (from the landing page) while the user has one: confirm before replacing it. */
-  | { kind: "confirmReplace"; target: ReplaceTarget; count: number }
+  | { kind: "confirmReplace"; target: ReplaceTarget; count: number; current: CollectionKind }
   | { kind: "ready" }
   /** retry "demo": "Try again" loads the demo again (the address no longer asks for it). */
   | { kind: "error"; message: Msg; retry?: "demo" };
@@ -155,6 +156,17 @@ const replacedNotice = (username: string): Notice => ({
 
 /** What would replace the collection the user has, waiting for them to confirm. */
 export type ReplaceTarget = { source: "demo" } | { source: "discogs"; username: string };
+
+/** A target as the collection it would become (to compare with the one they have). */
+const asCollection = (target: ReplaceTarget) =>
+  target.source === "demo" ? { source: "demo", discogs_username: DEMO.username } : { source: "discogs", discogs_username: target.username };
+
+/** Where a saved collection comes from, for the replacement question. */
+const kindOf = (collection: CollectionRow | null): CollectionKind =>
+  !collection || collection.source === "demo" ? "demo" : isZeroStart(collection.discogs_username) ? "zero" : "discogs";
+
+/** Something on screen to lose: records, or shelves (an empty collection started from scratch can have a map). */
+const hasContent = (d: AppData | null | undefined) => !!d && (d.records.length > 0 || !!d.config);
 
 // "Start from zero" is an import of an empty Discogs collection behind the
 // scenes: its username and its Discogs errors never reach the screen.
@@ -245,6 +257,12 @@ async function removeMisplaced(client: SupabaseClient, data: AppData): Promise<A
 
 export function useShelfApp(startParam: string | null) {
   const { isLoaded, isSignedIn, userId } = useAuth();
+  // ?start=demo asks for the demo once: read when the app opens and dropped from
+  // the address right away, so a reload (pull to refresh, "Try again") never asks again.
+  const [startRequest] = useState(() => (startParam === "demo" ? ("demo" as const) : null));
+  useEffect(() => {
+    dropStartParam();
+  }, []);
   const { t, locale } = useI18n();
   const tRef = useRef(t);
   useEffect(() => {
@@ -293,6 +311,8 @@ export function useShelfApp(startParam: string | null) {
   }, [demoNames]);
 
   const startLocalDemo = useCallback(async () => {
+    // Picking the demo: a collection asked for before a sign-up that was closed isn't wanted anymore.
+    clearPendingImport();
     setStatus({ kind: "loading", message: msg("app.loadingDemo") });
     for (let attempt = 0; ; attempt++) {
       try {
@@ -559,6 +579,11 @@ export function useShelfApp(startParam: string | null) {
   );
 
   // ------------------------------------------------------------ boot
+  // Signed out once Clerk knows: a pending import from an earlier page had its sign-up closed without an account.
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) dropPendingImportBefore(performance.timeOrigin);
+  }, [isLoaded, isSignedIn]);
+
   useEffect(() => {
     if (!mode) return;
     const key = mode === "remote" ? `remote:${userId}` : "local";
@@ -581,7 +606,7 @@ export function useShelfApp(startParam: string | null) {
           });
           setStatus({ kind: "ready" });
           if (isStale(snapshot.fetchedAt)) await refreshLocalDemo(snapshot);
-        } else if (startParam === "demo") {
+        } else if (startRequest === "demo") {
           await startLocalDemo();
         } else {
           setStatus({ kind: "onboarding" });
@@ -595,45 +620,45 @@ export function useShelfApp(startParam: string | null) {
       try {
         const { state, next } = await reloadRemote(client);
         if (!alive.current) return;
+        const pending = peekPendingImport();
         // Another collection was asked for while they have one (or a demo in this browser): ask first.
-        const pendingTarget: ReplaceTarget | null = peekPendingImport()
-          ? { source: "discogs", username: peekPendingImport()! }
-          : startParam === "demo"
-            ? { source: "demo" }
-            : null;
+        const pendingTarget: ReplaceTarget | null = pending ? { source: "discogs", username: pending.username } : startRequest === "demo" ? { source: "demo" } : null;
         const local = !state.collection ? loadLocal() : null;
         const hasShelf = state.records.length > 0 || !!state.config;
-        const differs =
-          pendingTarget !== null &&
-          !!state.collection &&
-          replacesCollection(state.collection, pendingTarget.source === "demo" ? { source: "demo", discogs_username: DEMO.username } : { source: "discogs", discogs_username: pendingTarget.username });
-        if (pendingTarget && ((differs && hasShelf) || (local && pendingTarget.source === "discogs"))) {
+        const differs = pendingTarget !== null && replacesCollection(state.collection, asCollection(pendingTarget));
+        // Replacing the demo in this browser was already confirmed in the Collection panel: it isn't asked again.
+        const askAboutLocal = !!local && pendingTarget?.source === "discogs" && !pending?.confirmed;
+        if (pendingTarget && ((differs && hasShelf) || askAboutLocal)) {
           takePendingImport();
           pendingReplace.current = { target: pendingTarget, next, local: !!local };
-          setStatus({ kind: "confirmReplace", target: pendingTarget, count: local ? withoutOtherFormats(local.records).length : state.records.length });
+          setStatus({
+            kind: "confirmReplace",
+            target: pendingTarget,
+            count: local ? withoutOtherFormats(local.records).length : state.records.length,
+            current: local ? "demo" : kindOf(state.collection),
+          });
           return;
         }
         if (pendingTarget?.source === "demo" && differs) {
           // Nothing on their shelf yet (an empty collection without shelves): nothing to lose, so no question.
-          dropStartParam();
           await startRemoteImport(client, { source: "demo" }, false);
           return;
         }
-        const pending = takePendingImport();
         if (pending) {
-          // A different collection than the one they have replaces it: show it as a full import, not a quiet re-sync.
-          const replacing = state.records.length > 0 && replacesCollection(state.collection, { source: "discogs", discogs_username: pending });
-          if (state.records.length > 0) {
+          takePendingImport();
+          // Their own collection again (another one, with a shelf to lose, was asked about above): a quiet update.
+          if (hasShelf) {
             setData(next);
             setStatus({ kind: "ready" });
           }
-          await startRemoteImport(client, { source: "discogs", username: pending }, state.records.length > 0 && !replacing, replacing);
+          await startRemoteImport(client, { source: "discogs", username: pending.username }, hasShelf);
           return;
         }
         if (state.activeJob) {
-          const replacing = state.records.length > 0 && replacesCollection(state.collection, state.activeJob);
-          const background = state.records.length > 0 && !!state.config && !replacing;
-          if (state.records.length > 0) setData(next);
+          // A different collection than the one they have replaces it: show it as a full import, not a quiet re-sync.
+          const replacing = hasShelf && replacesCollection(state.collection, state.activeJob);
+          const background = !!state.config && !replacing;
+          if (hasShelf) setData(next);
           if (background) {
             setStatus({ kind: "ready" });
             setSyncJob(state.activeJob);
@@ -655,13 +680,14 @@ export function useShelfApp(startParam: string | null) {
           }
           return;
         }
-        if (state.records.length === 0 && state.lastJob?.status === "error") {
-          // The last import failed (a typo, a private collection): let them fix it.
+        if (!hasShelf && state.lastJob?.status === "error") {
+          // The last import failed (a typo, a private collection) and there's nothing to show: let them fix it.
+          // With shelves (an empty collection started from scratch), the shelf shows instead.
           setStatus({ kind: "onboarding", error: importError(state.lastJob.discogs_username, state.lastJob.last_error), username: retryUsername(state.lastJob.discogs_username) });
           return;
         }
         if (!state.collection) {
-          if (loadLocal() || startParam === "demo") {
+          if (loadLocal() || startRequest === "demo") {
             await startRemoteImport(client, { source: "demo" }, false);
           } else {
             setStatus({ kind: "onboarding" });
@@ -692,7 +718,7 @@ export function useShelfApp(startParam: string | null) {
         if (alive.current) setStatus({ kind: "error", message: errorMsg(err, msg("notices.loadFailed")) });
       }
     })();
-  }, [mode, userId, supabase, startParam, startLocalDemo, refreshLocalDemo, reloadRemote, startRemoteImport, runJob, afterImport, failReplacement, demoNames]);
+  }, [mode, userId, supabase, startRequest, startLocalDemo, refreshLocalDemo, reloadRemote, startRemoteImport, runJob, afterImport, failReplacement, demoNames]);
 
   // ------------------------------------------------------------ actions
   /** The user confirmed: the other collection replaces theirs. */
@@ -700,9 +726,11 @@ export function useShelfApp(startParam: string | null) {
     const waiting = pendingReplace.current;
     if (!waiting || !supabase) return;
     pendingReplace.current = null;
-    dropStartParam();
     // A demo in this browser isn't a saved collection: importing simply leaves it behind.
-    await startRemoteImport(supabase, waiting.target, false, !waiting.local);
+    if (waiting.local) return void (await startRemoteImport(supabase, waiting.target, false));
+    // Their shelf stays underneath, so a failed import (a typo, a private collection) lands back on it, with the reason.
+    setData(waiting.next);
+    await startRemoteImport(supabase, waiting.target, false, true);
   }, [supabase, startRemoteImport]);
 
   /** The user kept their collection. */
@@ -710,7 +738,6 @@ export function useShelfApp(startParam: string | null) {
     const waiting = pendingReplace.current;
     if (!waiting || !supabase) return;
     pendingReplace.current = null;
-    dropStartParam();
     // The demo in this browser goes to the new account, as it would have without the detour.
     if (waiting.local) return void (await startRemoteImport(supabase, { source: "demo" }, false));
     setData(waiting.next);
@@ -729,21 +756,33 @@ export function useShelfApp(startParam: string | null) {
   }, [mode, supabase, data?.collection, syncJob, startRemoteImport]);
 
   const startDemo = useCallback(() => {
-    if (mode === "remote" && supabase) void startRemoteImport(supabase, { source: "demo" }, false);
-    else void startLocalDemo();
+    if (mode === "remote" && supabase) {
+      clearPendingImport();
+      // With something on screen, a failure lands back on it with the reason.
+      const current = latestData.current;
+      const replacing = hasContent(current) && replacesCollection(current?.collection, asCollection({ source: "demo" }));
+      void startRemoteImport(supabase, { source: "demo" }, false, replacing);
+    } else void startLocalDemo();
   }, [mode, supabase, startLocalDemo, startRemoteImport]);
 
+  /**
+   * Imports a Discogs collection (or starts from scratch). Without an account it
+   * waits for the sign-up; `confirmed` says the user already agreed to replace
+   * the demo in this browser, so they aren't asked again after signing up.
+   */
   const importDiscogs = useCallback(
-    (username: string) => {
+    (username: string, options: { confirmed?: boolean } = {}) => {
       if (mode === "remote" && supabase) {
-        const replacing = (data?.records.length ?? 0) > 0 && replacesCollection(data?.collection, { source: "discogs", discogs_username: username });
-        void startRemoteImport(supabase, { source: "discogs", username }, !!data?.config && !replacing, replacing);
+        // Another collection replaces theirs whenever they have something to lose (records, or shelves started from scratch).
+        const current = latestData.current;
+        const replacing = hasContent(current) && replacesCollection(current?.collection, { source: "discogs", discogs_username: username });
+        void startRemoteImport(supabase, { source: "discogs", username }, !!current?.config && !replacing, replacing);
       } else {
-        setPendingImport(username);
+        setPendingImport(username, options);
         clerk.openSignUp({ forceRedirectUrl: "/app", signInForceRedirectUrl: "/app" });
       }
     },
-    [mode, supabase, startRemoteImport, data, clerk],
+    [mode, supabase, startRemoteImport, clerk],
   );
 
   // What the screens get: automatic shelf names in the current language (saved shelves keep what they were saved with).
@@ -1059,7 +1098,7 @@ export function useShelfApp(startParam: string | null) {
     syncJob,
     notice,
     busy,
-    pendingImport: typeof window === "undefined" ? null : (retryUsername(peekPendingImport() ?? undefined) ?? null),
+    pendingImport: typeof window === "undefined" ? null : (retryUsername(peekPendingImport()?.username) ?? null),
     dismissNotice: () => setNotice(null),
     startDemo,
     importDiscogs,

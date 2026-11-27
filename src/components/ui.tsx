@@ -19,6 +19,10 @@ export const btnPrimarySm =
 export const btnSecondarySm =
   "inline-flex items-center justify-center gap-1.5 rounded-pill border border-ink bg-transparent px-4 py-1.5 text-sm text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-50";
 
+/** Destructive actions (replace a collection): an outlined danger pill, never the ink primary. */
+export const btnDangerSm =
+  "inline-flex items-center justify-center gap-1.5 rounded-pill border border-danger bg-transparent px-4 py-1.5 text-sm font-semibold text-danger hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50";
+
 /** A quiet text button. */
 export const btnText = "rounded-pill px-2 py-1 text-sm font-semibold text-ink underline-offset-2 hover:underline disabled:opacity-50";
 
