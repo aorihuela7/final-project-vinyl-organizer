@@ -1,13 +1,25 @@
 /**
- * The guided tour, without React: which steps run, and which record the tour
- * shows as its example. Type imports only, so the header can use it without
- * loading the shelf code.
+ * The guided tour and Help, without React: where Help goes from each page,
+ * which steps run, and which record the tour shows as its example. Type
+ * imports only, so the header can use it without loading the shelf code.
  */
 import type { ShelfMedia } from "@/lib/layout";
 import type { MediaView } from "@/lib/shelf/model";
 
 /** Help in the header asks the page it's on to run the tour (the app, or a shared shelf). */
 export const START_TOUR_EVENT = "ro:start-tour";
+
+/**
+ * Where Help goes from a page, or null to run the tour right there: on the
+ * app, and on a shared shelf (a guest never leaves the shelf they were sent).
+ * From anywhere else the tour runs on the app; a visitor who is signed out
+ * and has no demo in this browser gets it on the demo at once, instead of a
+ * first screen that says the tour comes later.
+ */
+export function helpHref(pathname: string, visitor: { signedOut: boolean; hasLocalDemo: boolean }): string | null {
+  if (pathname === "/app" || pathname.startsWith("/s/")) return null;
+  return visitor.signedOut && !visitor.hasLocalDemo ? "/app?start=demo&tour=1" : "/app?tour=1";
+}
 
 export type TourStepId = "search" | "record" | "rail" | "compartment" | "add" | "setup" | "done";
 

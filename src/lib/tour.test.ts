@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildIndex, initialLayout, traverse, type LayoutRecord, type ShelfMedia, type SortSettings } from "@/lib/layout";
 import { numbered, rec, shelf } from "@/lib/layout/test-helpers";
 import type { MediaView } from "@/lib/shelf/model";
-import { tourSample, tourSelection, tourStepIds } from "./tour";
+import { helpHref, tourSample, tourSelection, tourStepIds } from "./tour";
 
 const settings: SortSettings = { levels: ["artist"], ignoreArticles: false };
 
@@ -14,6 +14,25 @@ function view(media: ShelfMedia, records: LayoutRecord[], capacity = 10): MediaV
 }
 
 const cds = (n: number) => Array.from({ length: n }, (_, i) => rec(`C${i}`, { id: `cd-${i}`, media: "cd" }));
+
+describe("helpHref", () => {
+  it("runs the tour in place on the app and on a shared shelf, so a guest never leaves it", () => {
+    expect(helpHref("/app", { signedOut: true, hasLocalDemo: false })).toBeNull();
+    expect(helpHref("/s/7Xrh-25Yejesq3C-XTKORA", { signedOut: true, hasLocalDemo: false })).toBeNull();
+    expect(helpHref("/s/7Xrh-25Yejesq3C-XTKORA", { signedOut: false, hasLocalDemo: true })).toBeNull();
+  });
+
+  it("sends a signed-out visitor with nothing in this browser to the tour on the demo", () => {
+    expect(helpHref("/", { signedOut: true, hasLocalDemo: false })).toBe("/app?start=demo&tour=1");
+    expect(helpHref("/sign-in", { signedOut: true, hasLocalDemo: false })).toBe("/app?start=demo&tour=1");
+  });
+
+  it("opens the app with the tour for a visitor with a demo, or anyone signed in (never asking to replace a collection)", () => {
+    expect(helpHref("/", { signedOut: true, hasLocalDemo: true })).toBe("/app?tour=1");
+    expect(helpHref("/", { signedOut: false, hasLocalDemo: false })).toBe("/app?tour=1");
+    expect(helpHref("/", { signedOut: false, hasLocalDemo: true })).toBe("/app?tour=1");
+  });
+});
 
 describe("tourStepIds", () => {
   it("opens the record right after search, so the rail's marker is there when the rail is explained", () => {

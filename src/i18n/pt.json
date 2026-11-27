@@ -41,7 +41,6 @@
   "onboarding": {
     "title": "Vamos mapear a sua estante",
     "demoText": "Cerca de 1.000 discos reais em estantes já montadas.",
-    "demoButton": "Carregar a demonstração",
     "importTitle": "Importe sua coleção do Discogs",
     "importLabel": "Seu usuário do Discogs (a coleção precisa ser pública)",
     "importAccount": "Primeiro você vai criar uma conta grátis, assim sua estante fica salva."

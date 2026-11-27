@@ -36,6 +36,14 @@ import { renderMsg } from "@/i18n/core";
 import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, btnText, card } from "../ui";
 import { collectionSummary } from "./summary";
 
+/** Drops ?tour=1 from the address once the tour it asked for has started (like ?start=demo). */
+function dropTourParam() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("tour")) return;
+  url.searchParams.delete("tour");
+  window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+}
+
 export function ShelfApp() {
   const params = useSearchParams();
   const app = useShelfApp(params.get("start"));
@@ -164,6 +172,8 @@ export function ShelfApp() {
     const timer = setTimeout(() => {
       tourParamHandled.current = true;
       startTourOnMap();
+      // Asked for once: a reload doesn't start it again.
+      dropTourParam();
     }, 500);
     return () => clearTimeout(timer);
   }, [wantsTour, tourReady, startTourOnMap]);
@@ -179,7 +189,8 @@ export function ShelfApp() {
     setTourStep(null);
     tour.end(finished);
   };
-  const tourOffer = tour.offer ? <TourOffer onAccept={tour.accept} onDecline={tour.decline} /> : null;
+  // With ?tour=1 the tour starts by itself, so the offer doesn't flash first.
+  const tourOffer = tour.offer && !wantsTour ? <TourOffer onAccept={tour.accept} onDecline={tour.decline} /> : null;
   // Clerk couldn't load: the demo still works here, and the visitor knows why signing up does nothing.
   const authUnavailable = app.authUnavailable ? <Banner tone="warning">{t("app.authUnavailable")}</Banner> : null;
   const tourWaiting = tour.waiting ? <TourWaiting /> : null;

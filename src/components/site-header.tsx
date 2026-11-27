@@ -5,7 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { SignInButton, SignUpButton, UserButton, useAuth } from "@clerk/nextjs";
 import { APP_NAME } from "@/lib/config";
-import { START_TOUR_EVENT } from "@/lib/tour";
+import { knownSignedOut } from "@/lib/auth-hint";
+import { hasLocalDemo } from "@/lib/local/demo";
+import { START_TOUR_EVENT, helpHref } from "@/lib/tour";
 import { useI18n } from "@/i18n/client";
 import { LanguageSelect, LocaleSync } from "./language-select";
 
@@ -37,10 +39,13 @@ export function SiteHeader() {
   const { t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
-  // The tour runs where the person is: on the app, and on a shared shelf (a guest never leaves the shelf they were sent).
+  // The tour runs where the person is (the app, a shared shelf); from the landing page it runs on the app.
   const showHelp = () => {
-    if (pathname === "/app" || pathname.startsWith("/s/")) window.dispatchEvent(new Event(START_TOUR_EVENT));
-    else router.push("/app?tour=1");
+    // Before Clerk loads, Clerk's cookie can already tell a visitor who isn't signed in.
+    const signedOut = isLoaded ? !isSignedIn : knownSignedOut(document.cookie);
+    const href = helpHref(pathname, { signedOut, hasLocalDemo: hasLocalDemo() });
+    if (href) router.push(href);
+    else window.dispatchEvent(new Event(START_TOUR_EVENT));
   };
 
   return (

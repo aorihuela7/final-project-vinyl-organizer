@@ -3,6 +3,7 @@
  * Signing up saves it to the account.
  */
 import { initialLayout } from "@/lib/layout";
+import { LOCAL_DEMO_KEY } from "@/lib/local/demo";
 import {
   groupOf,
   newFurniture,
@@ -17,7 +18,7 @@ import {
 } from "@/lib/shelf/model";
 
 /** Where the browser demo is kept (other tabs listen for changes to it). */
-export const LOCAL_KEY = "ro:local-v1";
+export const LOCAL_KEY = LOCAL_DEMO_KEY;
 const KEY = LOCAL_KEY;
 
 export type LocalSnapshot = {

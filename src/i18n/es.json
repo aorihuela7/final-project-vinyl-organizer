@@ -41,7 +41,6 @@
   "onboarding": {
     "title": "Armemos el mapa de tu repisa",
     "demoText": "Unos 1.000 discos reales en repisas ya armadas.",
-    "demoButton": "Cargar la demostración",
     "importTitle": "Importa tu colección de Discogs",
     "importLabel": "Tu usuario de Discogs (la colección tiene que ser pública)",
     "importAccount": "Primero vas a crear una cuenta gratis, así tu repisa queda guardada."

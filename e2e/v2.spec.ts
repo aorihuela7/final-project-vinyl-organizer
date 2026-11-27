@@ -318,3 +318,25 @@ test("Help on a shared shelf runs a short tour right there, and never leaves the
   await expect(help).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`${link}$`));
 });
+
+test("Help on the landing page runs the tour on the demo right away", async ({ page }) => {
+  test.setTimeout(120_000);
+  await noTracklist(page);
+  // The app's first screen offers the demo with the landing page's words.
+  await page.goto("/app");
+  await expect(page.getByRole("button", { name: "Try the demo collection" })).toBeVisible({ timeout: 60_000 });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Help/ }).click();
+  // No "we'll show you around later" screen and no offer first: the demo loads and the tour starts.
+  await expect(page.getByRole("dialog").filter({ hasText: "1 of 7" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("dialog", { name: "Want a quick tour?" })).toHaveCount(0);
+  await expect(page.getByText("We'll show you around as soon as your shelf is ready.")).toHaveCount(0);
+  // Asked for once: the address forgets it, so a reload doesn't start the tour again.
+  await expect(page).toHaveURL(/\/app$/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

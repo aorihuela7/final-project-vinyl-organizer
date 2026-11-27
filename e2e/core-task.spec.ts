@@ -79,7 +79,7 @@ test("signs up, loads the demo into the account, and adds a new purchase", async
   await fillSignUp(page, account.email, account.password);
   await page.waitForURL("**/app", { timeout: 60_000 });
 
-  await page.getByRole("button", { name: "Load the demo" }).click();
+  await page.getByRole("button", { name: "Try the demo collection" }).click();
   await expect(page.getByRole("region", { name: "Living room" })).toBeVisible({ timeout: 120_000 });
   await expect(page.getByRole("region", { name: "Studio" })).toBeVisible();
   await expect(page.getByText(/lives only in this browser/)).toHaveCount(0);

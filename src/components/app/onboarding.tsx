@@ -27,10 +27,10 @@ export function Onboarding({ app }: { app: ShelfApp }) {
           {renderMsg(t, previous.error)}
         </Banner>
       )}
-      {/* As on the landing page: the demo and starting from scratch side by side. */}
+      {/* As on the landing page, with the same words: the demo and starting from scratch side by side. */}
       <div className="flex flex-col gap-3 sm:flex-row">
         <button type="button" onClick={app.startDemo} className={btnPrimary}>
-          {t("onboarding.demoButton")}
+          {t("landing.tryDemo")}
         </button>
         <button type="button" onClick={app.startFromZero} className={btnSecondary}>
           {t("zero.button")}

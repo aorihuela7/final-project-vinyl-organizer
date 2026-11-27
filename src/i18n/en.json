@@ -41,7 +41,6 @@
   "onboarding": {
     "title": "Let's map your shelf",
     "demoText": "About 1,000 real records on prebuilt shelves.",
-    "demoButton": "Load the demo",
     "importTitle": "Import your collection from Discogs",
     "importLabel": "Your Discogs username (the collection must be public)",
     "importAccount": "You'll create a free account first, so your shelf is saved."
