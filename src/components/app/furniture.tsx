@@ -73,23 +73,7 @@ function Leg({ side }: { side: "left" | "right" }) {
   return <span aria-hidden className="absolute -bottom-[32px] h-[34px] w-3 rounded-b-[6px]" style={style} />;
 }
 
-/**
- * One compartment: the interior (walnut, with inset shadows from the top and
- * the left) and its brass plate centered below. A container, so the plate and
- * the count shrink in narrow compartments.
- */
-export function Compartment({
-  children,
-  plate,
-  blocked,
-  found,
-  aspect = 1,
-  interactive,
-  ariaLabel,
-  ariaPressed,
-  onActivate,
-  dataSlot,
-}: {
+export type CompartmentProps = {
   children?: ReactNode;
   plate?: ReactNode;
   blocked?: ReactNode;
@@ -100,7 +84,77 @@ export function Compartment({
   ariaPressed?: boolean;
   onActivate?: () => void;
   dataSlot?: string;
-}) {
+};
+
+/**
+ * One compartment: the interior (walnut, with inset shadows from the top and
+ * the left) and its brass plate centered below. A container, so the plate and
+ * the count shrink in narrow compartments.
+ */
+export function Compartment(props: CompartmentProps) {
+  return (
+    <div className="@container grid min-w-0 content-start gap-1.5" data-slot={props.dataSlot}>
+      <Interior {...props} />
+      <PlateSpot plate={props.plate} />
+    </div>
+  );
+}
+
+/**
+ * A cube with a CD insert: two rows of CDs, each its own compartment, in one
+ * opening with the insert's board across the middle, so the map and the
+ * builder show cubes the way they're counted at the shelf. The top row's plate
+ * is fixed to the board; the bottom row's sits under the cube, like any other.
+ * Without plates (the builder) the board is a thin line.
+ */
+export function CdCube({ top, bottom }: { top: CompartmentProps; bottom: CompartmentProps }) {
+  return (
+    <div className="@container grid min-w-0 content-start gap-1.5">
+      <div className="grid">
+        <div className="grid" data-slot={top.dataSlot}>
+          <Interior {...top} />
+        </div>
+        <div className={`grid bg-walnut shadow-[inset_0_1px_0_rgb(255_255_255/0.14),inset_0_-1px_0_rgb(0_0_0/0.3)] ${top.plate === null ? "h-[3px]" : "py-[3px]"}`}>
+          {top.plate !== null && <PlateSpot plate={top.plate} />}
+        </div>
+        <div className="grid" data-slot={bottom.dataSlot}>
+          <Interior {...bottom} />
+        </div>
+      </div>
+      <PlateSpot plate={bottom.plate} />
+    </div>
+  );
+}
+
+/**
+ * The cells of a shelf's grid, row by row: one per compartment, or one per
+ * cube on CD shelves built from cubes (`perCube` 2), with a lone row of CDs
+ * left at the bottom when the shelf has an odd number of them.
+ */
+export function shelfCells(rows: number, cols: number, perCube: 1 | 2, compartment: (row: number, col: number) => CompartmentProps): ReactNode[] {
+  const cells: ReactNode[] = [];
+  for (let row = 0; row < rows; row += perCube) {
+    for (let col = 0; col < cols; col++) {
+      const key = `${row}:${col}`;
+      cells.push(
+        perCube === 2 && row + 1 < rows ? (
+          <CdCube key={key} top={compartment(row, col)} bottom={compartment(row + 1, col)} />
+        ) : (
+          <Compartment key={key} {...compartment(row, col)} />
+        ),
+      );
+    }
+  }
+  return cells;
+}
+
+/** Blocked compartments have no plate; an invisible one keeps the rows aligned. `null` means no plate at all (the builder). */
+function PlateSpot({ plate }: { plate: ReactNode }) {
+  return plate !== undefined ? plate : <span aria-hidden className="invisible block h-[23px]" />;
+}
+
+/** The part of a compartment you tap: its interior, or the panel of a blocked one. */
+function Interior({ children, blocked, found, aspect = 1, interactive, ariaLabel, ariaPressed, onActivate }: CompartmentProps) {
   const onKeyDown = (e: KeyboardEvent) => {
     if (!onActivate) return;
     if (e.key === "Enter" || e.key === " ") {
@@ -108,38 +162,35 @@ export function Compartment({
       onActivate();
     }
   };
+  if (blocked !== undefined) {
+    return (
+      <div
+        className="grid place-items-center bg-walnut-blocked px-1 text-center text-[13px] text-on-walnut @max-[80px]:text-2xs"
+        style={{ aspectRatio: aspect }}
+        role={interactive ? "button" : undefined}
+        tabIndex={interactive ? 0 : undefined}
+        aria-label={ariaLabel}
+        aria-pressed={ariaPressed}
+        onClick={interactive ? onActivate : undefined}
+        onKeyDown={interactive ? onKeyDown : undefined}
+      >
+        {blocked}
+      </div>
+    );
+  }
   return (
-    <div className="@container grid min-w-0 content-start gap-1.5" data-slot={dataSlot}>
-      {blocked !== undefined ? (
-        <div
-          className="grid place-items-center bg-walnut-blocked px-1 text-center text-[13px] text-on-walnut @max-[80px]:text-2xs"
-          style={{ aspectRatio: aspect }}
-          role={interactive ? "button" : undefined}
-          tabIndex={interactive ? 0 : undefined}
-          aria-label={ariaLabel}
-          aria-pressed={ariaPressed}
-          onClick={interactive ? onActivate : undefined}
-          onKeyDown={interactive ? onKeyDown : undefined}
-        >
-          {blocked}
-        </div>
-      ) : (
-        <div
-          className={`surface-interior relative overflow-hidden ${interactive ? "cursor-pointer" : ""} ${found ? "outline-3 -outline-offset-1 outline-mustard" : ""}`}
-          style={{ aspectRatio: aspect }}
-          role={interactive ? "button" : undefined}
-          tabIndex={interactive ? 0 : undefined}
-          aria-label={ariaLabel}
-          aria-pressed={ariaPressed}
-          data-found={found ? "true" : undefined}
-          onClick={interactive ? onActivate : undefined}
-          onKeyDown={interactive ? onKeyDown : undefined}
-        >
-          {children}
-        </div>
-      )}
-      {/* Blocked compartments have no plate; an invisible one keeps the rows aligned. */}
-      {plate !== undefined ? plate : <span aria-hidden className="invisible block h-[23px]" />}
+    <div
+      className={`surface-interior relative overflow-hidden ${interactive ? "cursor-pointer" : ""} ${found ? "outline-3 -outline-offset-1 outline-mustard" : ""}`}
+      style={{ aspectRatio: aspect }}
+      role={interactive ? "button" : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-label={ariaLabel}
+      aria-pressed={ariaPressed}
+      data-found={found ? "true" : undefined}
+      onClick={interactive ? onActivate : undefined}
+      onKeyDown={interactive ? onKeyDown : undefined}
+    >
+      {children}
     </div>
   );
 }

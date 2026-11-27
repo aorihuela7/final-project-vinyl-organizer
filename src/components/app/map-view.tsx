@@ -4,12 +4,12 @@ import { useMemo, type ReactNode } from "react";
 import type { ShelfMedia, Slot } from "@/lib/layout";
 import { discsOf, drawingSize, toSortSettings, type FurnitureConfig, type MediaView, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
 import { slotPlace } from "@/lib/shelf/describe";
-import { compartmentAspect } from "@/lib/shelf/templates";
+import { compartmentAspect, rowsPerCube } from "@/lib/shelf/templates";
 import { plateLabels, plateLines, type Plate as PlateData } from "@/lib/visual/plates";
 import { genreName } from "@/i18n/core";
 import { useI18n } from "@/i18n/client";
 import { CompartmentDrawing, type DrawingRecord } from "./compartment-drawing";
-import { Compartment, CountBadge, Furniture, Plate, sharedCell, type PlateLineText } from "./furniture";
+import { CountBadge, Furniture, Plate, sharedCell, shelfCells, type CompartmentProps, type PlateLineText } from "./furniture";
 import { DiscogsAttribution } from "./discogs-attribution";
 
 type Props = {
@@ -161,6 +161,35 @@ function ShelfFurniture({
     }
   const aspect = aspectOf(f);
 
+  const compartment = (row: number, col: number): CompartmentProps => {
+    const slot = group.slotAt.get(`${f.key}:${row}:${col}`);
+    if (!slot) return { aspect, blocked: t("map.blocked") };
+    const records = group.drawings.get(slot.id) ?? EMPTY;
+    const plate = group.plates.get(slot.id);
+    // With thickness by format the count is in places (a double album takes 2).
+    const count = records.reduce((n, r) => n + (r.places ?? 1), 0);
+    const isFound = foundSlot === slot.id;
+    const place = slotPlace(slot, f, t);
+    const label = plate
+      ? `${place}: ${t("map.openCompartment", { range: plate.full, count, capacity: slot.capacity })}${count > slot.capacity ? `, ${t("map.overCapacity")}` : ""}`
+      : t("map.openEmpty", { place });
+    return {
+      aspect,
+      interactive: true,
+      found: isFound || flashSlot === slot.id,
+      ariaLabel: label,
+      onActivate: () => onOpen(slot),
+      dataSlot: slot.id,
+      plate: plate ? <Plate lines={plateLines(plate)} title={plate.full} /> : <Plate lines={[t("map.empty")]} />,
+      children: (
+        <>
+          <CompartmentDrawing records={records} capacity={slot.capacity} width={100 * aspect} height={100} foundId={isFound ? foundId : null} />
+          <CountBadge count={count} capacity={slot.capacity} long={t("map.badge", { count, capacity: slot.capacity })} short={n(count)} />
+        </>
+      ),
+    };
+  };
+
   return (
     <Furniture
       cols={f.cols}
@@ -173,42 +202,8 @@ function ShelfFurniture({
       }
       aside={t("map.holdsOf", { count: total, capacity })}
     >
-      {Array.from({ length: f.rows * f.cols }, (_, i) => {
-        const row = Math.floor(i / f.cols);
-        const col = i % f.cols;
-        const slot = group.slotAt.get(`${f.key}:${row}:${col}`);
-        if (!slot) return <Compartment key={i} aspect={aspect} blocked={t("map.blocked")} />;
-        const records = group.drawings.get(slot.id) ?? EMPTY;
-        const plate = group.plates.get(slot.id);
-        // With thickness by format the count is in places (a double album takes 2).
-        const count = records.reduce((n, r) => n + (r.places ?? 1), 0);
-        const isFound = foundSlot === slot.id;
-        const place = slotPlace(slot, f, t);
-        const label = plate
-          ? `${place}: ${t("map.openCompartment", { range: plate.full, count, capacity: slot.capacity })}${count > slot.capacity ? `, ${t("map.overCapacity")}` : ""}`
-          : t("map.openEmpty", { place });
-        return (
-          <Compartment
-            key={i}
-            aspect={aspect}
-            interactive
-            found={isFound || flashSlot === slot.id}
-            ariaLabel={label}
-            onActivate={() => onOpen(slot)}
-            dataSlot={slot.id}
-            plate={plate ? <Plate lines={plateLines(plate)} title={plate.full} /> : <Plate lines={[t("map.empty")]} />}
-          >
-            <CompartmentDrawing
-              records={records}
-              capacity={slot.capacity}
-              width={100 * aspect}
-              height={100}
-              foundId={isFound ? foundId : null}
-            />
-            <CountBadge count={count} capacity={slot.capacity} long={t("map.badge", { count, capacity: slot.capacity })} short={n(count)} />
-          </Compartment>
-        );
-      })}
+      {/* On CD shelves built from cubes, each cube's two rows of CDs are drawn together, so cubes can be counted as at the shelf. */}
+      {shelfCells(f.rows, f.cols, rowsPerCube(f.template, f.media), compartment)}
     </Furniture>
   );
 }

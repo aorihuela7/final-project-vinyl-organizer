@@ -262,6 +262,9 @@
     "box": "box {n}",
     "column": "column {n}",
     "fromTop": "shelf {n} from the top",
+    "topRow": "top row of CDs",
+    "bottomRow": "bottom row of CDs",
+    "inCube": "{place}, {which}",
     "title": "{shelf}, {place}"
   },
   "search": {
@@ -392,6 +395,7 @@
     "template": "Template",
     "holdsLabel": "Holds",
     "rows": "Rows",
+    "cubeRows": "Rows of cubes",
     "cdRows": "CDs stand in two rows per cube (a CD insert in the middle), so each row of CDs is a compartment with its own plate.",
     "cols": "Columns",
     "perCompartment": "Records per compartment",

@@ -20,12 +20,12 @@ import {
 } from "@/lib/shelf/model";
 import { slotPlace } from "@/lib/shelf/describe";
 import { groupFills, shelfHolds, type FillRecord } from "@/lib/shelf/capacity";
-import { MAX_COLS, TEMPLATES, compartmentAspect, isBoxTemplate, maxRows, rowsPerCube, type TemplateId } from "@/lib/shelf/templates";
+import { MAX_COLS, MAX_CUBE_ROWS, TEMPLATES, compartmentAspect, isBoxTemplate, rowsPerCube, type TemplateId } from "@/lib/shelf/templates";
 import { useI18n } from "@/i18n/client";
 import type { Locale, Translator } from "@/i18n/core";
 import { genreName } from "@/i18n/core";
 import { Banner, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, card } from "../ui";
-import { Compartment, Furniture } from "./furniture";
+import { Furniture, shelfCells, type CompartmentProps } from "./furniture";
 import { Sheet } from "./sheet";
 import type { MapPreview, ShelfApp } from "./use-shelf-app";
 
@@ -516,6 +516,7 @@ function ShelfCard({
         cols={f.cols}
         blocked={f.compartments.filter((c) => c.status === "blocked").map((c) => `${c.row}:${c.col}`)}
         box={isBoxTemplate(f.template)}
+        perCube={rowsPerCube(f.template, f.media)}
       />
       <div className="min-w-0 flex-1">
         {f.name.trim() ? (
@@ -579,6 +580,7 @@ function ShelfBuilder({
   // This shelf has a section, and records of its format outside the sections have nowhere to go.
   const noRest = !!f.section && (fills.find((g) => g.media === f.media)?.noShelf ?? 0) > 0;
   const editingCell = editing ? f.compartments.find((c) => c.row === editing.row && c.col === editing.col) : undefined;
+  const perCube = rowsPerCube(f.template, f.media);
 
   const tap = (row: number, col: number) => {
     if (tapMode === "capacity") {
@@ -675,14 +677,21 @@ function ShelfBuilder({
             </select>
           </label>
           <label className={field}>
-            {t("builder.rows")}
-            <NumberField value={f.rows} min={1} max={maxRows(f.template, f.media)} onTyping={onTyping} onCommit={(rows) => rows !== null && resize(rows, f.cols)} />
+            {/* On CD shelves built from cubes, rows are counted in cubes, as at the shelf; each cube holds two rows of CDs. */}
+            {perCube === 2 ? t("builder.cubeRows") : t("builder.rows")}
+            <NumberField
+              value={Math.ceil(f.rows / perCube)}
+              min={1}
+              max={MAX_CUBE_ROWS}
+              onTyping={onTyping}
+              onCommit={(rows) => rows !== null && resize(rows * perCube, f.cols)}
+            />
           </label>
           <label className={field}>
             {t("builder.cols")}
             <NumberField value={f.cols} min={1} max={MAX_COLS} onTyping={onTyping} onCommit={(cols) => cols !== null && resize(f.rows, cols)} />
           </label>
-          {rowsPerCube(f.template, f.media) === 2 && <p className="col-span-2 -mt-1 text-xs text-muted">{t("builder.cdRows")}</p>}
+          {perCube === 2 && <p className="col-span-2 -mt-1 text-xs text-muted">{t("builder.cdRows")}</p>}
           <label className={field}>
             {t("builder.perCompartment")}
             <NumberField
@@ -840,58 +849,61 @@ function PreviewFurniture({
   if (f.traversal === "columns") for (let col = 0; col < f.cols; col++) for (let row = 0; row < f.rows; row++) visit(row, col);
   else for (let row = 0; row < f.rows; row++) for (let col = 0; col < f.cols; col++) visit(row, col);
   const aspect = compartmentAspect(f.template, f.media);
+  const byPosition = new Map(f.compartments.map((c) => [`${c.row}:${c.col}`, c]));
+
+  const compartment = (row: number, col: number): CompartmentProps => {
+    const c = byPosition.get(`${row}:${col}`) ?? { row, col, status: "available" as const, capacity: null };
+    const blocked = c.status === "blocked";
+    const place = slotPlace(c, f, t);
+    const label = `${place}: ${blocked ? t("builder.blocked") : t("builder.available")}${c.capacity ? `, ${t("builder.capacityN", { count: c.capacity })}` : ""}`;
+    const common = { aspect, interactive: true, ariaLabel: label, onActivate: () => onTap(c.row, c.col), plate: null };
+    if (blocked) return { ...common, blocked: t("map.blocked"), ariaPressed: tapMode === "block" ? true : undefined };
+    return {
+      ...common,
+      found: editing?.row === c.row && editing?.col === c.col,
+      ariaPressed: tapMode === "block" ? false : undefined,
+      children: (
+        <>
+          <span className="absolute top-1 left-1.5 text-2xs text-on-walnut/80 tabular-nums">{order.get(`${c.row}:${c.col}`)}</span>
+          {c.capacity !== null && (
+            <span className="absolute right-1 bottom-1 rounded-[3px] bg-(--color-badge) px-1 text-2xs text-on-walnut tabular-nums">{c.capacity}</span>
+          )}
+        </>
+      ),
+    };
+  };
 
   return (
     <Furniture cols={f.cols} title={t("builder.preview")} aside={t("map.places", { count: places })} maxCell={110}>
-      {f.compartments.map((c) => {
-        const blocked = c.status === "blocked";
-        const isEditing = editing?.row === c.row && editing?.col === c.col;
-        const place = slotPlace(c, f, t);
-        const label = `${place}: ${blocked ? t("builder.blocked") : t("builder.available")}${c.capacity ? `, ${t("builder.capacityN", { count: c.capacity })}` : ""}`;
-        return blocked ? (
-          <Compartment
-            key={`${c.row}:${c.col}`}
-            aspect={aspect}
-            blocked={t("map.blocked")}
-            interactive
-            ariaLabel={label}
-            ariaPressed={tapMode === "block" ? true : undefined}
-            onActivate={() => onTap(c.row, c.col)}
-            plate={null}
-          />
-        ) : (
-          <Compartment
-            key={`${c.row}:${c.col}`}
-            aspect={aspect}
-            interactive
-            found={isEditing}
-            ariaLabel={label}
-            ariaPressed={tapMode === "block" ? false : undefined}
-            onActivate={() => onTap(c.row, c.col)}
-            plate={null}
-          >
-            <span className="absolute top-1 left-1.5 text-2xs text-on-walnut/80 tabular-nums">{order.get(`${c.row}:${c.col}`)}</span>
-            {c.capacity !== null && (
-              <span className="absolute right-1 bottom-1 rounded-[3px] bg-(--color-badge) px-1 text-2xs text-on-walnut tabular-nums">{c.capacity}</span>
-            )}
-          </Compartment>
-        );
-      })}
+      {shelfCells(f.rows, f.cols, rowsPerCube(f.template, f.media), compartment)}
     </Furniture>
   );
 }
 
-/** A tiny walnut drawing of a template: its grid, blocked cells, and legs. */
-function MiniFurniture({ rows, cols, blocked = [], box = false }: { rows: number; cols: number; blocked?: string[]; box?: boolean }) {
-  const cell = Math.max(5, Math.min(12, Math.floor(56 / Math.max(rows, cols))));
+/**
+ * A tiny walnut drawing of a template: its grid, blocked cells, and legs. On
+ * CD shelves built from cubes (`perCube` 2) it draws the cubes, each split by
+ * the insert's board into its two rows of CDs.
+ */
+function MiniFurniture({ rows, cols, blocked = [], box = false, perCube = 1 }: { rows: number; cols: number; blocked?: string[]; box?: boolean; perCube?: 1 | 2 }) {
+  const cubeRows = Math.ceil(rows / perCube);
+  const cell = Math.max(5, Math.min(12, Math.floor(56 / Math.max(cubeRows, cols))));
   const w = cols * cell * (box ? 1.25 : 1) + (cols - 1) * 2 + 8;
-  const h = rows * cell + (rows - 1) * 2 + 8;
+  const h = cubeRows * cell + (cubeRows - 1) * 2 + 8;
+  const part = (row: number, col: number) => (blocked.includes(`${row}:${col}`) ? "bg-walnut-blocked" : "surface-interior");
   return (
     <span aria-hidden className="relative inline-block shrink-0 pb-2" style={{ width: w }}>
       <span className="surface-walnut grid gap-[2px] rounded-[2px] p-1" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, height: h }}>
-        {Array.from({ length: rows * cols }, (_, i) => {
-          const key = `${Math.floor(i / cols)}:${i % cols}`;
-          return <span key={i} className={blocked.includes(key) ? "bg-walnut-blocked" : "surface-interior"} />;
+        {Array.from({ length: cubeRows * cols }, (_, i) => {
+          const row = Math.floor(i / cols) * perCube;
+          const col = i % cols;
+          if (perCube === 1) return <span key={i} className={part(row, col)} />;
+          return (
+            <span key={i} className="grid grid-rows-2 gap-px">
+              <span className={part(row, col)} />
+              {row + 1 < rows ? <span className={part(row + 1, col)} /> : <span />}
+            </span>
+          );
         })}
       </span>
       <span className="absolute bottom-0 left-1.5 h-2 w-1 -skew-x-[8deg] rounded-b-sm" style={{ background: "var(--gradient-leg)" }} />

@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { traverse, type Slot } from "@/lib/layout";
+import { translator } from "@/i18n/core";
+import { changeMedia, newFurniture, resizeFurniture, toShelfSpecs, type FurnitureConfig } from "./model";
+import { slotPlace, slotTitle } from "./describe";
+import type { TemplateId } from "./templates";
+
+const { t } = translator("en");
+
+/** A shelf of a template for a format group, resized when rows and columns are given (stored rows: two per cube on CD cube shelves). */
+function shelf(template: TemplateId, media: FurnitureConfig["media"], name: string, size?: { rows: number; cols: number }): FurnitureConfig {
+  const f = newFurniture(template, 0, media, name);
+  return size ? resizeFurniture(f, size.rows, size.cols) : f;
+}
+
+/** Every compartment of a shelf as the app describes it, in traversal order. */
+function places(f: FurnitureConfig): string[] {
+  return traverse(toShelfSpecs([f]), f.media).map((s) => slotPlace(s, f, t));
+}
+
+function slotAt(f: FurnitureConfig, row: number, col: number): Slot {
+  const slot = traverse(toShelfSpecs([f]), f.media).find((s) => s.row === row && s.col === col);
+  if (!slot) throw new Error(`No compartment at ${row}:${col}`);
+  return slot;
+}
+
+describe("where a compartment is", () => {
+  it("names rows and columns from 1 on a shelf of cubes", () => {
+    const f = shelf("kallax_4x4", "lp", "Living room");
+    expect(slotPlace({ row: 1, col: 2 }, f, t)).toBe("row 2, column 3");
+    expect(slotTitle(slotAt(f, 1, 2), f, t)).toBe("Living room, row 2, column 3");
+  });
+
+  it("drops what doesn't apply: towers, single rows, crates, boxes, and a lone cube", () => {
+    expect(places(shelf("tower_1x5", "lp", "Tower 1×5")).slice(0, 2)).toEqual(["shelf 1 from the top", "shelf 2 from the top"]);
+    expect(places(shelf("custom", "lp", "Bench", { rows: 1, cols: 3 }))).toEqual(["column 1", "column 2", "column 3"]);
+    expect(places(shelf("crates", "lp", "Crates in a row"))[3]).toBe("crate 4");
+    expect(places(shelf("record_box", "single", "Singles box"))).toEqual(["box 1", "box 2", "box 3"]);
+    const cube = shelf("custom", "lp", "Cube shelf 1×1", { rows: 1, cols: 1 });
+    expect(slotTitle(slotAt(cube, 0, 0), cube, t)).toBe("Cube shelf 1×1");
+  });
+});
+
+describe("CD shelves built from cubes, two rows of CDs per cube", () => {
+  it("counts cubes, not rows of CDs, and says which of the cube's two rows", () => {
+    // A 5×5 for CDs is stored as 10 rows of CDs: the fourth one is the bottom row of the second row of cubes.
+    const f = shelf("kallax_5x5", "cd", "CD shelf 5×5");
+    expect(f.rows).toBe(10);
+    expect(slotPlace({ row: 3, col: 0 }, f, t)).toBe("row 2, column 1, bottom row of CDs");
+    expect(slotPlace({ row: 0, col: 4 }, f, t)).toBe("row 1, column 5, top row of CDs");
+    expect(slotTitle(slotAt(f, 9, 4), f, t)).toBe("CD shelf 5×5, row 5, column 5, bottom row of CDs");
+  });
+
+  it("says shelf from the top in a tower, column in a single row of cubes, and only the row in a lone cube", () => {
+    const tower = shelf("tower_1x5", "cd", "Studio");
+    expect(tower.rows).toBe(10);
+    expect(places(tower).slice(0, 4)).toEqual([
+      "shelf 1 from the top, top row of CDs",
+      "shelf 1 from the top, bottom row of CDs",
+      "shelf 2 from the top, top row of CDs",
+      "shelf 2 from the top, bottom row of CDs",
+    ]);
+    const low = shelf("custom", "cd", "CD shelf 3×1", { rows: 2, cols: 3 });
+    expect(slotPlace({ row: 1, col: 2 }, low, t)).toBe("column 3, bottom row of CDs");
+    // One cube holds two compartments, so the title names the row.
+    const cube = shelf("custom", "cd", "CD shelf 1×1", { rows: 2, cols: 1 });
+    expect(places(cube)).toEqual(["top row of CDs", "bottom row of CDs"]);
+    expect(slotTitle(slotAt(cube, 1, 0), cube, t)).toBe("CD shelf 1×1, bottom row of CDs");
+  });
+
+  it("describes a half cube at the bottom (an odd number of rows of CDs) as its top row", () => {
+    const f = shelf("tower_1x5", "cd", "Studio", { rows: 3, cols: 1 });
+    expect(places(f)).toEqual(["shelf 1 from the top, top row of CDs", "shelf 1 from the top, bottom row of CDs", "shelf 2 from the top, top row of CDs"]);
+  });
+
+  it("keeps rows of CDs as they are in crates and boxes, which hold a single row each", () => {
+    expect(places(shelf("crates", "cd", "Crates in a row"))[0]).toBe("crate 1");
+    // Back to LPs, the rows of cubes are joined again and described as before.
+    expect(places(changeMedia(shelf("kallax_4x4", "cd", "Cube shelf 4×4"), "lp"))[5]).toBe("row 2, column 2");
+  });
+
+  it("speaks Spanish and Portuguese too", () => {
+    const f = shelf("kallax_5x5", "cd", "CD shelf 5×5");
+    expect(slotPlace({ row: 3, col: 0 }, f, translator("es").t)).toBe("fila 2, columna 1, fila de CD de abajo");
+    expect(slotPlace({ row: 2, col: 1 }, f, translator("pt").t)).toBe("linha 2, coluna 2, linha de CDs de cima");
+  });
+});

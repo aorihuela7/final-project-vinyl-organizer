@@ -262,6 +262,9 @@
     "box": "caja {n}",
     "column": "columna {n}",
     "fromTop": "estante {n} desde arriba",
+    "topRow": "fila de CD de arriba",
+    "bottomRow": "fila de CD de abajo",
+    "inCube": "{place}, {which}",
     "title": "{shelf}, {place}"
   },
   "search": {
@@ -392,6 +395,7 @@
     "template": "Modelo",
     "holdsLabel": "Guarda",
     "rows": "Filas",
+    "cubeRows": "Filas de cubos",
     "cdRows": "Los CD van en dos filas por cubo (con un separador al medio), así que cada fila de CD es un compartimiento con su propia placa.",
     "cols": "Columnas",
     "perCompartment": "Discos por compartimiento",

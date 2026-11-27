@@ -262,6 +262,9 @@
     "box": "caixa {n}",
     "column": "coluna {n}",
     "fromTop": "prateleira {n} de cima para baixo",
+    "topRow": "linha de CDs de cima",
+    "bottomRow": "linha de CDs de baixo",
+    "inCube": "{place}, {which}",
     "title": "{shelf}, {place}"
   },
   "search": {
@@ -392,6 +395,7 @@
     "template": "Modelo",
     "holdsLabel": "Guarda",
     "rows": "Linhas",
+    "cubeRows": "Linhas de cubos",
     "cdRows": "Os CDs ficam em duas linhas por cubo (com uma divisória no meio), então cada linha de CDs é um nicho com a sua própria placa.",
     "cols": "Colunas",
     "perCompartment": "Discos por nicho",
