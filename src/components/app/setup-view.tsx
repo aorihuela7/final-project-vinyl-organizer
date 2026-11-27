@@ -29,7 +29,7 @@ import { scrollBehavior } from "@/lib/motion";
 import { useI18n } from "@/i18n/client";
 import type { Translator } from "@/i18n/core";
 import { genreName } from "@/i18n/core";
-import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, card } from "../ui";
+import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, card, hitArea } from "../ui";
 import { Furniture, shelfCells, type CompartmentProps } from "./furniture";
 import { Sheet } from "./sheet";
 import type { MapPreview, ShelfApp } from "./use-shelf-app";
@@ -901,7 +901,7 @@ function ShelfBuilder({
                   setTapMode(m);
                   setEditing(null);
                 }}
-                className={`rounded-pill px-3.5 py-2.5 font-semibold ${tapMode === m ? "bg-ink text-paper" : "text-muted"}`}
+                className={`rounded-pill px-3.5 py-2.5 font-semibold ${hitArea} ${tapMode === m ? "bg-ink text-paper" : "text-muted"}`}
               >
                 {t(m === "block" ? "builder.tapBlock" : "builder.tapCapacity")}
               </button>
