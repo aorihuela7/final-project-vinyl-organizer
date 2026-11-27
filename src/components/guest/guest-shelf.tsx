@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Slot } from "@/lib/layout";
-import { buildViews, offMapReasons, toSortSettings } from "@/lib/shelf/model";
+import { buildViews, mediaInShelfOrder, offMapReasons, toSortSettings } from "@/lib/shelf/model";
+import { randomRecordId, tryArtists } from "@/lib/try-records";
 import { recordSummary } from "@/lib/shelf/describe";
 import { localizeShelfNames } from "@/lib/shelf/localize";
 import { loadSharedShelf, type SharedShelf } from "@/lib/store/shared";
@@ -18,6 +19,7 @@ import { RecordCard, RecordCardEmpty, findLocation } from "../app/record-details
 import { SearchPanel } from "../app/search-panel";
 import { Sheet } from "../app/sheet";
 import { TourOverlay, useTourSteps } from "../app/tour";
+import { TryRecords } from "../app/try-records";
 import { useMediaQuery } from "../app/use-media-query";
 
 type State = { status: "loading" } | { status: "missing" } | { status: "stale" } | { status: "error" } | { status: "ready"; shelf: SharedShelf };
@@ -81,6 +83,12 @@ export function GuestShelf({ token }: { token: string }) {
   const shownConfig = useMemo(() => (shelf?.config ? localizeShelfNames(shelf.config, locale) : null), [shelf, locale]);
   const views = useMemo(() => (shelf && shownConfig ? buildViews(shelf.records, shownConfig, shelf.placement) : []), [shelf, shownConfig]);
   const byId = useMemo(() => new Map((shelf?.records ?? []).map((r) => [r.id, r])), [shelf]);
+  // The records on the map in shelf order: "Try:" offers the artists with the most of them.
+  const placed = useMemo(
+    () => (shownConfig ? mediaInShelfOrder(shownConfig.furniture).flatMap((media) => views.find((v) => v.media === media)?.index.sorted ?? []) : []),
+    [shownConfig, views],
+  );
+  const tryArtistList = useMemo(() => tryArtists(placed), [placed]);
 
   const showFound = useCallback((id: string) => {
     setFound(id);
@@ -132,6 +140,13 @@ export function GuestShelf({ token }: { token: string }) {
 
   const config = shownConfig ?? shelf.config;
   const record = shownOpen ? byId.get(shownOpen) : undefined;
+  /** A record picked from the search or "Try:": its card and the outline on the map. */
+  const pick = (id: string, keyboard: boolean) => {
+    setOpenRecord(id);
+    showFound(id);
+    if (keyboard) focusRecordCard();
+  };
+  const tryRow = tryArtistList.length > 0 ? <TryRecords artists={tryArtistList} onPick={pick} pickRandom={() => randomRecordId(placed)} /> : null;
   const location = shownOpen ? findLocation(views, shownOpen) : null;
   const card_ = record ? (
     <RecordCard
@@ -171,12 +186,10 @@ export function GuestShelf({ token }: { token: string }) {
           locations={shelf.locations}
           // It's the owner's collection, not the guest's.
           placeholder={t("guest.searchPlaceholder")}
-          onPick={(id, keyboard) => {
-            setOpenRecord(id);
-            showFound(id);
-            if (keyboard) focusRecordCard();
-          }}
+          onPick={pick}
         />
+        {/* Phones show no empty card: what to try goes under the search until a record is chosen. */}
+        {!wide && !shownFound && !shownOpen && tryRow && <div className="mt-3">{tryRow}</div>}
       </div>
       {/* Said aloud when a record is picked next to the map: one line, not the whole card. */}
       <p role="status" className="sr-only">
@@ -216,7 +229,7 @@ export function GuestShelf({ token }: { token: string }) {
               focusSearch();
             }}
           >
-            {card_ ?? <RecordCardEmpty />}
+            {card_ ?? <RecordCardEmpty tryRecords={tryRow} />}
           </aside>
         )}
       </div>

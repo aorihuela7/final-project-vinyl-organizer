@@ -49,8 +49,8 @@ function stored(artist: string, title: string, i: number) {
 const LONG_TITLE = "Fito Páez 4: Standing On The Shoulder Of Giants, The Deluxe Edition";
 
 /** Saves the collection and Bench, 8 records in each compartment (sort order: artist, then title), then opens the map. */
-async function seed(page: Page, { locale = "en" }: { locale?: string } = {}) {
-  const list = ARTISTS.flatMap(([artist, count]) =>
+async function seed(page: Page, { locale = "en", artists = ARTISTS }: { locale?: string; artists?: typeof ARTISTS } = {}) {
+  const list = artists.flatMap(([artist, count]) =>
     Array.from({ length: count }, (_, n): [string, string] => {
       const title = `${artist} ${n + 1}`;
       return [artist, title === "Fito Páez 4" ? LONG_TITLE : title];
@@ -251,4 +251,48 @@ test("tracklists: only where the card stays, once per record, and a busy minute 
   await expect(card.getByText("Song 1", { exact: true })).toBeVisible();
   await expect(card.getByText("Too many tracklists in a minute; this one loads in a few seconds.")).toHaveCount(0);
   expect(calls).toEqual([600_000, 600_004, 600_012, 600_012]);
+});
+
+test("before a record is chosen, it offers the artists with the most records and a random one", async ({ page }, testInfo) => {
+  await seed(page);
+  await tracklists(page);
+  await open(page);
+  // On larger screens in the empty card; on phones (no empty card) under the search.
+  const where = testInfo.project.name === "desktop" ? page.locator("article").filter({ hasText: "Find a record" }) : page.locator("[data-tour=search]");
+  const tryRow = where.getByRole("group", { name: "Try:" });
+  await expect(tryRow.getByRole("button")).toHaveText(["Fito Páez", "Charly García", "Soda Stereo", "Show me a random record"]);
+  await expect(where.getByRole("link", { name: "Data provided by Discogs" })).toBeVisible();
+
+  // An artist opens where it starts on the shelf, as a search would.
+  await press(tryRow.getByRole("button", { name: "Fito Páez" }));
+  const card = recordCard(page);
+  await expect(card.getByRole("heading", { name: "Fito Páez 1", exact: true })).toBeVisible();
+  // Pressed with the keyboard: focus goes to the card, as after a search with Enter.
+  if (testInfo.project.name === "desktop") await expect(card.locator("[data-card-heading]")).toBeFocused();
+  await closeSheet(page);
+  // Something is chosen: no more suggestions under the search.
+  await expect(page.locator("[data-tour=search]").getByRole("group", { name: "Try:" })).toHaveCount(0);
+
+  // A random record, after a reload (nothing chosen again).
+  await page.reload();
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await press(tryRow.getByRole("button", { name: "Show me a random record" }));
+  await expect(card.getByText(/^Record \d+ of 8, about \d+% in from the left$/)).toBeVisible();
+});
+
+test("an empty shelf offers nothing to try", async ({ page }) => {
+  await seed(page, { artists: [] });
+  await open(page);
+  await expect(page.getByText("Try:")).toHaveCount(0);
+});
+
+test("the position in a compartment with room matches its drawing", async ({ page }) => {
+  await seed(page);
+  await tracklists(page);
+  await open(page);
+  // The last of 8 in a compartment for 20 is drawn 7.5 places of 20 in: 38%, not 94%.
+  await page.getByLabel("Search for an artist or a title in your collection").fill("zoe");
+  await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("Bench, column 2, about 38% in from the left");
+  await page.getByRole("listbox").getByRole("option").first().click();
+  await expect(recordCard(page).getByText("Record 8 of 8, about 38% in from the left")).toBeVisible();
 });

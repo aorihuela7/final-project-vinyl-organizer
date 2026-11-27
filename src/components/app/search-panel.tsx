@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { displayArtist } from "@/lib/layout";
 import { SEARCH_LIMIT, searchRecords, shelfRank } from "@/lib/search";
 import { offMapText, slotTitle } from "@/lib/shelf/describe";
@@ -219,7 +219,8 @@ export function SearchPanel({
 
 /**
  * The search row: the search, the word "or", and "+ Add a new record". One row
- * on larger screens; stacked and centered on phones.
+ * on larger screens; stacked and centered on phones. `below` goes right under
+ * the search on phones, and under the whole row from 700 px.
  */
 export function SearchRow({
   records,
@@ -228,6 +229,7 @@ export function SearchRow({
   locations,
   onPick,
   onAdd,
+  below,
 }: {
   records: StoredRecord[];
   views: MediaView[];
@@ -235,11 +237,13 @@ export function SearchRow({
   locations?: TempLocation[];
   onPick: (id: string, keyboard: boolean) => void;
   onAdd: () => void;
+  below?: ReactNode;
 }) {
   const { t } = useI18n();
   return (
     <div className="grid grid-cols-1 items-center gap-3 text-center min-[700px]:grid-cols-[minmax(0,1fr)_auto_auto] min-[700px]:text-left" data-tour="search">
       <SearchPanel records={records} views={views} config={config} locations={locations} onPick={onPick} />
+      {below && <div className="min-[700px]:order-last min-[700px]:col-span-3">{below}</div>}
       <span className="text-sm text-muted">{t("search.or")}</span>
       <button type="button" onClick={onAdd} className={`${btnSecondary} py-[11px]`} data-tour="add">
         {t("search.addNew")}

@@ -527,6 +527,8 @@
     "disc": "Disc {n}",
     "emptyTitle": "Find a record",
     "emptyText": "Search for an artist or a title to see where a record is, the records on each side, and its tracklist. Tap or click a compartment to see what's inside.",
+    "try": "Try:",
+    "random": "Show me a random record",
     "remove": "Remove from my collection",
     "removeConfirm": "Remove “{title}” from your collection? Its place on the shelf is left free. Nothing changes on Discogs.",
     "removeConfirmScratch": "Remove “{title}” from your collection? Its place on the shelf is left free.",

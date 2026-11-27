@@ -527,6 +527,8 @@
     "disc": "Disco {n}",
     "emptyTitle": "Encontre um disco",
     "emptyText": "Busque um artista ou um título para ver onde está um disco, os discos de cada lado e a lista de faixas. Toque ou clique em um nicho para ver o que tem dentro.",
+    "try": "Experimente:",
+    "random": "Mostrar um disco aleatório",
     "remove": "Remover da minha coleção",
     "removeConfirm": "Remover “{title}” da sua coleção? O lugar dele na estante fica livre. Nada muda no Discogs.",
     "removeConfirmScratch": "Remover “{title}” da sua coleção? O lugar dele na estante fica livre.",

@@ -13,7 +13,8 @@ import { clearPendingImport } from "@/lib/local/pending";
 import { hintDone, markHintDone, subscribeHints } from "@/lib/local/hints";
 import { suggestSpreading } from "@/lib/shelf/spread-hint";
 import type { ShelfMedia, Slot } from "@/lib/layout";
-import { groupOf, offMapCounts, offMapReasons, prepareShelves, sameShelfConfig, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
+import { groupOf, mediaInShelfOrder, offMapCounts, offMapReasons, prepareShelves, sameShelfConfig, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
+import { randomRecordId, tryArtists } from "@/lib/try-records";
 import { recordSummary, sectionNames, slotTitle } from "@/lib/shelf/describe";
 import { CompartmentSheet } from "./compartment-sheet";
 import { ImportProgress } from "./import-progress";
@@ -25,6 +26,7 @@ import { ShareCard } from "./share-card";
 import { toSortSettings } from "@/lib/shelf/model";
 import { Onboarding } from "./onboarding";
 import { RecordCard, RecordCardEmpty, findLocation } from "./record-details";
+import { TryRecords } from "./try-records";
 import { useMediaQuery } from "./use-media-query";
 import { SearchRow } from "./search-panel";
 import { SetupView, type PreparedShelf, type SetupDraft } from "./setup-view";
@@ -131,6 +133,12 @@ export function ShelfApp() {
   }, [dirty]);
 
   const byId = useMemo(() => new Map((app.data?.records ?? []).map((r) => [r.id, r])), [app.data?.records]);
+  // The records on the map in shelf order (the map's order of format groups): "Try:" offers the artists with the most of them.
+  const placed = useMemo(() => {
+    const furniture = app.data?.config?.furniture;
+    return furniture ? mediaInShelfOrder(furniture).flatMap((media) => app.views.find((v) => v.media === media)?.index.sorted ?? []) : [];
+  }, [app.data?.config?.furniture, app.views]);
+  const tryArtistList = useMemo(() => tryArtists(placed), [placed]);
   /** Removes a record added by hand, closing its card and clearing the map's mark first. */
   const removeOpen = async (id: string) => {
     const ok = await app.removeRecord(id);
@@ -359,6 +367,17 @@ export function ShelfApp() {
     setAdding(false);
     setTab("setup");
   };
+  /** A record picked from the search (or "Try:"): its card, the outline on the map, and focus on the card after a pick made with the keyboard. */
+  const pick = (id: string, keyboard: boolean) => {
+    setOpenRecord(id);
+    showFound(id);
+    // Picked with Enter: the card's heading gets focus, instead of leaving the card dozens of Tabs away.
+    if (keyboard) focusRecordCard();
+  };
+  const tryRecords = (centered: boolean) => (
+    <TryRecords artists={tryArtistList} onPick={pick} pickRandom={() => randomRecordId(placed)} centered={centered} />
+  );
+
   /** Leaving Shelves & order without generating: the edits stay for later, but a record waiting for a shelf doesn't come back. */
   const leaveSetup = () => {
     setPendingAdd(null);
@@ -513,13 +532,10 @@ export function ShelfApp() {
                 views={views}
                 config={config}
                 locations={data.locations ?? []}
-                onPick={(id, keyboard) => {
-                  setOpenRecord(id);
-                  showFound(id);
-                  // Picked with Enter: the card's heading gets focus, instead of leaving the card dozens of Tabs away.
-                  if (keyboard) focusRecordCard();
-                }}
+                onPick={pick}
                 onAdd={() => setAdding(true)}
+                // Phones show no empty card: what to try goes under the search until a record is chosen.
+                below={!wide && !shownFound && !shownOpen && tryArtistList.length > 0 ? tryRecords(true) : undefined}
               />
 
               <p className="text-sm text-muted">{collectionSummary(t, data.records.length, config.settings)}</p>
@@ -652,7 +668,7 @@ export function ShelfApp() {
                         fromScratch={fromScratch}
                       />
                     ) : (
-                      <RecordCardEmpty />
+                      <RecordCardEmpty tryRecords={tryRecords(false)} />
                     )}
                   </aside>
                 )}

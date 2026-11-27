@@ -295,6 +295,8 @@ test("Help on a shared shelf runs a short tour right there, and never leaves the
   await expect(page.getByRole("heading", { name: "A shared shelf" })).toBeVisible({ timeout: 60_000 });
   // It's the owner's collection the guest searches, not their own.
   await expect(page.getByPlaceholder("Search for an artist or a title on this shelf")).toBeVisible();
+  // A stranger's shelf: artists to try (the empty card on larger screens, under the search on phones).
+  await expect(page.getByRole("group", { name: "Try:" }).getByRole("button")).toHaveCount(4);
 
   await page.getByRole("button", { name: /^Help/ }).click();
   const titles = ["Search", "The record detail", "The brass rail", "A compartment", "Done"];

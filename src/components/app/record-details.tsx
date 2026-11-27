@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { artistIdentity, displayArtist, locate, type Location } from "@/lib/layout";
 import { percent } from "@/lib/design";
 import { formatLine, offMapText, slotTitle } from "@/lib/shelf/describe";
@@ -489,15 +489,18 @@ function TrackRow({ track }: { track: { position: string; title: string; duratio
   );
 }
 
-/** The detail column's resting state on larger screens, before a record is chosen. */
-export function RecordCardEmpty() {
+/** The detail column's resting state on larger screens, before a record is chosen: what to do, and records to try. */
+export function RecordCardEmpty({ tryRecords }: { tryRecords?: ReactNode }) {
   const { t } = useI18n();
   return (
     <article className={`${card} overflow-hidden`}>
       <header className="surface-walnut px-[18px] py-3">
         <h2 className="font-display text-xl">{t("record.emptyTitle")}</h2>
       </header>
-      <p className="px-[18px] py-4 text-sm text-muted">{t("record.emptyText")}</p>
+      <div className="grid gap-3 px-[18px] py-4">
+        <p className="text-sm text-muted">{t("record.emptyText")}</p>
+        {tryRecords}
+      </div>
     </article>
   );
 }
