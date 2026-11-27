@@ -6,7 +6,7 @@ import { percent } from "@/lib/design";
 import { formatLine, offMapText, slotTitle } from "@/lib/shelf/describe";
 import { releaseUrl } from "@/lib/discogs/map";
 import type { TracklistSection } from "@/lib/discogs/tracklist";
-import { readTracklist, rememberTracklist, tracklistExpiry } from "@/lib/discogs/tracklist-cache";
+import { readTracklist, rememberTracklist, tracklistExpiry, tracklistShownUntil } from "@/lib/discogs/tracklist-cache";
 import { ApiError, apiError, retryDelay } from "@/lib/errors";
 import { scrollBehavior } from "@/lib/motion";
 import { drawnRecord, groupOf, offMapReasons, type MediaView, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
@@ -374,9 +374,9 @@ function Neighbors({
 /** How long the card stays on a record before asking for its tracklist: records passed on the way (the rail's arrow keys, "Just to the right") ask nothing. */
 const TRACKLIST_DELAY_MS = 300;
 
-/** For one release and attempt (`key`): shown (until `expiresAt`, when known), waiting to try again by itself, or failed. */
+/** For one release and attempt (`key`): shown (until `expiresAt`), waiting to try again by itself, or failed. */
 type TracklistState =
-  | { key: string; status: "ready"; sections: TracklistSection[]; expiresAt: number | null }
+  | { key: string; status: "ready"; sections: TracklistSection[]; expiresAt: number }
   | { key: string; status: "waiting" }
   | { key: string; status: "error" };
 
@@ -412,7 +412,10 @@ export function Tracklist({ releaseId }: { releaseId: number }) {
         const now = Date.now();
         const until = tracklistExpiry(json.fetchedAt, res.headers.get("date"), now);
         if (until !== null) rememberTracklist(releaseId, sections, until, now);
-        setResult({ key, status: "ready", sections, expiresAt: until !== null && until > now ? until : null });
+        const shownUntil = tracklistShownUntil(until, now);
+        // Already six hours old by the time it got here: not shown ("Try again" asks for it again).
+        if (shownUntil === null) return setResult({ key, status: "error" });
+        setResult({ key, status: "ready", sections, expiresAt: shownUntil });
       } catch (err) {
         if (controller.signal.aborted) return;
         // Too many tracklists in a minute, here or on the app's Discogs token: wait as long as the server says, then try once more.
@@ -434,11 +437,28 @@ export function Tracklist({ releaseId }: { releaseId: number }) {
     };
   }, [releaseId, key]);
 
-  // Discogs data is never shown more than six hours after Discogs sent it: then it's asked for again.
+  // Discogs data is never shown more than six hours after Discogs sent it: then it's asked for again. A timer only
+  // counts the time the device is awake (after a laptop sleeps it fires hours late), so the clock is also checked
+  // when the page comes back into view or gets focus, and every minute.
   useEffect(() => {
     if (expiresAt === null) return;
-    const timer = setTimeout(() => setAttempt((a) => a + 1), Math.max(0, expiresAt - Date.now()));
-    return () => clearTimeout(timer);
+    const expire = () => setAttempt((a) => a + 1);
+    const check = () => {
+      if (Date.now() >= expiresAt) expire();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    const timer = setTimeout(expire, Math.max(0, expiresAt - Date.now()));
+    const minute = setInterval(check, 60_000);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", check);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(minute);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", check);
+    };
   }, [expiresAt]);
 
   const state = current ?? { status: "loading" as const };

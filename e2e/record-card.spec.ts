@@ -82,8 +82,11 @@ async function seed(
   }, JSON.stringify(snapshot));
 }
 
-/** Answers the tracklist route with `tracks` tracks and lists the releases asked for; busy() makes the next answer "too many". */
-async function tracklists(page: Page, tracks = 12) {
+/**
+ * Answers the tracklist route with `tracks` tracks and lists the releases asked for; busy() makes the next answer
+ * "too many". `serverNow`: the server's clock, which says when Discogs sent each tracklist.
+ */
+async function tracklists(page: Page, tracks = 12, serverNow = () => Date.now()) {
   const calls: number[] = [];
   let busy = 0;
   const items = Array.from({ length: tracks }, (_, i) => ({ kind: "track", position: `A${i + 1}`, title: `Song ${i + 1}`, duration: "3:00" }));
@@ -93,7 +96,7 @@ async function tracklists(page: Page, tracks = 12) {
       busy--;
       return route.fulfill({ status: 429, json: { code: "too_many", retryAfterMs: 1500 } });
     }
-    return route.fulfill({ json: { tracklist: [{ side: null, items }], fetchedAt: new Date().toISOString() } });
+    return route.fulfill({ json: { tracklist: [{ side: null, items }], fetchedAt: new Date(serverNow()).toISOString() } });
   });
   return { calls, busy: () => void busy++ };
 }
@@ -260,6 +263,39 @@ test("tracklists: only where the card stays, once per record, and a busy minute 
   await expect(card.getByText("Song 1", { exact: true })).toBeVisible();
   await expect(card.getByText("Too many tracklists in a minute; this one loads in a few seconds.")).toHaveCount(0);
   expect(calls).toEqual([600_000, 600_004, 600_012, 600_012]);
+});
+
+test("a tracklist on screen goes six hours after Discogs sent it, even when the computer slept meanwhile", async ({ page }) => {
+  const HOURS = 60 * 60 * 1000;
+  await page.clock.install();
+  await seed(page);
+  // The server's clock moves with the page's (the computer that slept is the visitor's, not the server).
+  let slept = 0;
+  const { calls } = await tracklists(page, 12, () => Date.now() + slept);
+  // The jump in time also asks for the demo again: it answers busy, so the seeded shelf stays.
+  await page.route("**/api/demo", (route) => route.fulfill({ status: 503, json: { code: "discogs_busy", retryAfterMs: 60_000 } }));
+  await open(page);
+  await pick(page, "Search for an artist or a title in your collection", "abba");
+  const card = recordCard(page);
+  await expect(card.getByText("Song 1", { exact: true })).toBeVisible();
+  expect(calls).toEqual([600_000]);
+
+  // The laptop sleeps for six hours and a minute: its clock jumps, but no timer fires. Back in view, the tracklist
+  // is asked for again instead of staying on screen until its timer catches up.
+  slept = 6 * HOURS + 60_000;
+  await page.clock.setSystemTime(new Date(Date.now() + slept));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => calls.length).toBe(2);
+  expect(calls).toEqual([600_000, 600_000]);
+  await expect(card.getByText("Song 1", { exact: true })).toBeVisible();
+
+  // One already six hours old when it arrives (the server's copy aged on its way): not shown, with Try again.
+  slept -= 6 * HOURS + 5 * 60_000;
+  await closeSheet(page);
+  await pick(page, "Search for an artist or a title in your collection", "bjork");
+  await expect(card.getByText("Couldn't load the tracklist.")).toBeVisible();
+  await expect(card.getByText("Song 1", { exact: true })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
 test("before a record is chosen, it offers the artists with the most records and a random one", async ({ page }, testInfo) => {

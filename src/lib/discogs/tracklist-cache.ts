@@ -22,8 +22,8 @@ const entries = new Map<number, CachedTracklist>();
  * go, by this browser's clock. The response's Date header gives the server's
  * clock, so a device whose clock is off still keeps it no longer than six
  * hours; without it, `fetchedAt` is read as is. Null when there's no valid
- * `fetchedAt`: its age is unknown, so it's shown (the server's cache keeps
- * nothing past six hours) but never kept.
+ * `fetchedAt`: its age is unknown, so it's shown for six hours at most (the
+ * server's cache keeps nothing past six hours) but never kept.
  */
 export function tracklistExpiry(fetchedAt: unknown, serverDate: string | null, now: number): number | null {
   const fetched = typeof fetchedAt === "string" ? Date.parse(fetchedAt) : NaN;
@@ -32,6 +32,16 @@ export function tracklistExpiry(fetchedAt: unknown, serverDate: string | null, n
   // How old it already is, never negative (the Date header only has whole seconds).
   const age = Math.max(0, (Number.isFinite(serverNow) ? serverNow : now) - fetched);
   return now + Math.max(0, TRACKLIST_MAX_AGE_MS - age);
+}
+
+/**
+ * Until when a tracklist just received may stay on screen: until it must go
+ * (`until`, from tracklistExpiry), or six hours from now when its age is
+ * unknown. Null when it's already too old to show: it isn't shown at all.
+ */
+export function tracklistShownUntil(until: number | null, now: number): number | null {
+  if (until === null) return now + TRACKLIST_MAX_AGE_MS;
+  return until > now ? until : null;
 }
 
 /** The tracklist of `releaseId` if it's still fresh enough to show, else nothing (and it's forgotten). */

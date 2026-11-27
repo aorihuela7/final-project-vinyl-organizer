@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { TRACKLIST_MAX_AGE_MS, forgetTracklists, readTracklist, rememberTracklist, tracklistExpiry } from "./tracklist-cache";
+import { TRACKLIST_MAX_AGE_MS, forgetTracklists, readTracklist, rememberTracklist, tracklistExpiry, tracklistShownUntil } from "./tracklist-cache";
 import type { TracklistSection } from "./tracklist";
 
 const HOUR = 60 * 60 * 1000;
@@ -31,6 +31,23 @@ describe("when a tracklist must go (six hours after Discogs sent it)", () => {
     expect(tracklistExpiry(new Date(server - 7 * HOUR).toISOString(), null, server)).toBe(server);
     expect(tracklistExpiry(undefined, null, server)).toBeNull();
     expect(tracklistExpiry("yesterday-ish", null, server)).toBeNull();
+  });
+});
+
+describe("how long a tracklist just received stays on screen", () => {
+  const now = Date.parse("2026-11-26T12:00:00Z");
+
+  it("until it must go", () => {
+    expect(tracklistShownUntil(now + 4 * HOUR, now)).toBe(now + 4 * HOUR);
+  });
+
+  it("six hours at most when its age is unknown, never for good", () => {
+    expect(tracklistShownUntil(null, now)).toBe(now + TRACKLIST_MAX_AGE_MS);
+  });
+
+  it("not at all when it's already six hours old", () => {
+    expect(tracklistShownUntil(now, now)).toBeNull();
+    expect(tracklistShownUntil(now - HOUR, now)).toBeNull();
   });
 });
 
