@@ -3,6 +3,7 @@ import { installBrowser, json } from "@/test/browser-env";
 import { renderHook } from "@/test/hook-runtime";
 import type { RemoteState, CollectionRow, JobRow } from "@/lib/store/remote";
 import { demoConfig, newFurniture, type StoredRecord } from "@/lib/shelf/model";
+import { setPendingImport } from "@/lib/local/pending";
 
 /**
  * The app's state machine, run with a stand-in for React: Clerk, Supabase,
@@ -358,6 +359,57 @@ describe("?start=demo", () => {
     await settle();
     expect(app.result().status.kind).toBe("ready");
     expect(app.result().data?.collection?.discogs_username).toBe("alice-records");
+    app.unmount();
+  });
+});
+
+describe("a collection asked for before signing up", () => {
+  /** An account without a collection opens the app at `href`; the import it starts finds no such Discogs user. */
+  const signUpReturn = async (href: string) => {
+    browser.window.location.href = href;
+    env.account.state = account(null, { config: null });
+    browser.answer((path) => (path === "/api/import/start" ? json({ job: job({ source: "discogs", discogs_username: "xuser", status: "error", last_error: "user_not_found" }) }) : undefined));
+    const app = open();
+    await vi.advanceTimersByTimeAsync(1000);
+    return app;
+  };
+
+  it("is imported when its sign-up comes back with its nonce", async () => {
+    const nonce = setPendingImport("xuser");
+    const app = await signUpReturn(`http://localhost:3000/app?pending=${nonce}`);
+    expect(browser.bodies("/api/import/start")).toEqual([{ source: "discogs", username: "xuser" }]);
+    expect(app.result().status).toMatchObject({ kind: "onboarding", username: "xuser" });
+    // Answered: a reload doesn't start it again.
+    expect(browser.window.location.href).toBe("http://localhost:3000/app");
+    expect(browser.storage.has("ro:pending-import")).toBe(false);
+    app.unmount();
+  });
+
+  it("is never imported into an account that signed in some other way, and is dropped", async () => {
+    // Someone typed “xuser”, then closed the sign-up; the next person signs up from the header.
+    setPendingImport("xuser");
+    const app = await signUpReturn("http://localhost:3000/app");
+    expect(browser.bodies("/api/import/start")).toEqual([]);
+    expect(app.result().status).toEqual({ kind: "onboarding" });
+    expect(browser.storage.has("ro:pending-import")).toBe(false);
+    app.unmount();
+  });
+
+  it("waits for the account when Clerk reports it after the page opened as the browser demo", async () => {
+    const nonce = setPendingImport("xuser");
+    browser.window.location.href = `http://localhost:3000/app?pending=${nonce}`;
+    // Clerk is still loading, and the cookie says nobody was signed in yet: the app opens as the browser demo.
+    env.auth = { isLoaded: false, isSignedIn: undefined, userId: undefined };
+    const app = open();
+    await settle();
+    expect(app.result().mode).toBe("local");
+    // Then Clerk says who signed up: the account imports what was asked for.
+    env.auth = signedIn("user_a");
+    env.account.state = account(null, { config: null });
+    browser.answer((path) => (path === "/api/import/start" ? json({ job: job({ source: "discogs", discogs_username: "xuser", status: "error", last_error: "user_not_found" }) }) : undefined));
+    app.rerender(null);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(browser.bodies("/api/import/start")).toEqual([{ source: "discogs", username: "xuser" }]);
     app.unmount();
   });
 });

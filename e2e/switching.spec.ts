@@ -1,4 +1,6 @@
 import type { Page } from "@playwright/test";
+import { clerk, setupClerkTestingToken } from "@clerk/testing/playwright";
+import { ensureTestUser } from "../scripts/lib/clerk-test";
 import { expect, recordCard, skipTour, test } from "./fixtures";
 
 /**
@@ -40,7 +42,7 @@ test("a sign-up closed after “Start from scratch” is forgotten once the visi
 test("an old pending import expires, and one from an earlier page is dropped while signed out", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/");
-  await page.evaluate(() => localStorage.setItem("ro:pending-import", JSON.stringify({ username: "wooda", at: Date.now() - 31 * 60_000, confirmed: false })));
+  await page.evaluate(() => localStorage.setItem("ro:pending-import", JSON.stringify({ username: "wooda", at: Date.now() - 31 * 60_000, confirmed: false, nonce: "n1" })));
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: "Let's map your shelf" })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByLabel("Your Discogs username")).toHaveValue("");
@@ -48,10 +50,80 @@ test("an old pending import expires, and one from an earlier page is dropped whi
 
   // Asked for on the landing page a moment ago, then the sign-up was closed: the next page drops it.
   await page.goto("/");
-  await page.evaluate(() => localStorage.setItem("ro:pending-import", JSON.stringify({ username: "wooda", at: Date.now(), confirmed: false })));
+  await page.evaluate(() => localStorage.setItem("ro:pending-import", JSON.stringify({ username: "wooda", at: Date.now(), confirmed: false, nonce: "n1" })));
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: "Let's map your shelf" })).toBeVisible({ timeout: 60_000 });
   await expect.poll(() => page.evaluate(pending), { timeout: 30_000 }).toBeNull();
+});
+
+test("an import asked for before a sign-up that was closed never starts in the next account that signs in", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Runs once.");
+  test.setTimeout(120_000);
+  // Someone types a username on a shared computer, then closes the sign-up.
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Your Discogs username" }).fill("wooda");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(page.locator("input[name=emailAddress]")).toBeVisible({ timeout: 30_000 });
+  expect(JSON.parse((await page.evaluate(pending)) ?? "null")).toMatchObject({ username: "wooda" });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("input[name=emailAddress]")).toHaveCount(0);
+
+  // The next person signs in some other way, and opens the app: their account doesn't import “wooda”.
+  const starts: unknown[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/import/start") starts.push(request.postDataJSON());
+  });
+  const email = `e2e-pending-${Date.now().toString(36)}+clerk_test@example.com`;
+  await ensureTestUser(email);
+  await clerk.signIn({ page, emailAddress: email });
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "Let's map your shelf" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("combobox", { name: "Your Discogs username" })).toHaveValue("");
+  expect(await page.evaluate(pending)).toBeNull();
+  expect(starts).toEqual([]);
+});
+
+test("importing from the app's first screen signs up, then imports what was typed", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Runs once.");
+  test.setTimeout(150_000);
+  await setupClerkTestingToken({ page });
+  // The import's answer comes from here, so Discogs isn't called: the user doesn't exist.
+  const starts: unknown[] = [];
+  await page.route("**/api/import/start", async (route) => {
+    starts.push(route.request().postDataJSON());
+    const now = new Date().toISOString();
+    await route.fulfill({
+      json: {
+        job: {
+          id: "00000000-0000-4000-8000-000000000001",
+          status: "error",
+          source: "discogs",
+          discogs_username: "no-such-user-zz9q",
+          next_page: 1,
+          total_pages: null,
+          items_total: null,
+          items_done: 0,
+          last_error: "user_not_found",
+          created_at: now,
+          finished_at: now,
+        },
+      },
+    });
+  });
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "Let's map your shelf" })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("combobox", { name: "Your Discogs username" }).fill("no-such-user-zz9q");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  await page.locator("input[name=emailAddress]").fill(`e2e-samepage-${id}+clerk_test@example.com`);
+  await page.locator("input[name=password]").fill(`Shelf-${id}-Vinyl!42`);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  // The sign-up came back to this page with its nonce: the import it was opened for starts.
+  await expect(page.getByText("We couldn't find the Discogs user “no-such-user-zz9q”. Check the spelling.")).toBeVisible({ timeout: 90_000 });
+  expect(starts).toEqual([{ source: "discogs", username: "no-such-user-zz9q" }]);
+  await expect(page.getByRole("combobox", { name: "Your Discogs username" })).toHaveValue("no-such-user-zz9q");
+  // Answered: the address doesn't ask again on a reload.
+  expect(new URL(page.url()).search).toBe("");
 });
 
 async function takeOut(page: Page, nth: number) {

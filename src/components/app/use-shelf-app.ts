@@ -20,7 +20,15 @@ import { useI18n } from "@/i18n/client";
 import type { RecordInput } from "@/lib/discogs/map";
 import { insertRecord, restrictToSection, sectionsOf, SHELF_MEDIA, type Move, type Placement, type ShelfMedia } from "@/lib/layout";
 import { LOCAL_KEY, clearLocal, loadLocal, loadLocalWithMigration, saveLocal, type LocalSnapshot } from "@/lib/store/local";
-import { clearPendingImport, dropPendingImportBefore, peekPendingImport, setPendingImport, takePendingImport } from "@/lib/local/pending";
+import {
+  PENDING_PARAM,
+  claimPendingImport,
+  clearPendingImport,
+  dropPendingImportBefore,
+  peekPendingImport,
+  pendingImportUrl,
+  setPendingImport,
+} from "@/lib/local/pending";
 import {
   addRecordRemote,
   applyPlacementsRemote,
@@ -150,13 +158,21 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** How long saving the shelves may take before it's given up (a phone losing signal mid-save). */
 const SAVE_TIMEOUT_MS = 20_000;
 
-/** Drops ?start=demo from the address once it's been answered, so a reload doesn't ask again. */
-function dropStartParam() {
+/** Drops a parameter from the address once it's been answered (?start=demo, ?pending=…), so a reload doesn't ask again. */
+function dropParam(name: string) {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
-  if (!url.searchParams.has("start")) return;
-  url.searchParams.delete("start");
+  if (!url.searchParams.has(name)) return;
+  url.searchParams.delete(name);
   window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+}
+
+/** The nonce a sign-up's redirect brought back (?pending=…), dropped from the address once read. */
+function takePendingParam(): string | null {
+  if (typeof window === "undefined") return null;
+  const nonce = new URL(window.location.href).searchParams.get(PENDING_PARAM);
+  dropParam(PENDING_PARAM);
+  return nonce;
 }
 
 /** Stands for the demo where a username is expected (no Discogs username has parentheses). */
@@ -309,7 +325,7 @@ export function useShelfApp(startParam: string | null) {
   // browser demo, or the question in an account), so signing in afterwards doesn't ask about the demo again.
   const startRequest = useRef(startParam === "demo" ? ("demo" as const) : null);
   useEffect(() => {
-    dropStartParam();
+    dropParam("start");
   }, []);
   const { t, locale } = useI18n();
   const tRef = useRef(t);
@@ -971,7 +987,8 @@ export function useShelfApp(startParam: string | null) {
     setConnection("ok");
 
     if (mode === "local") {
-      // ?start=demo is answered here, once.
+      // ?start=demo is answered here, once. (A sign-up's ?pending stays in the address: it waits for the
+      // account, which Clerk may report only after this boot.)
       const wantsDemo = startRequest.current === "demo";
       startRequest.current = null;
       void (async () => {
@@ -998,10 +1015,11 @@ export function useShelfApp(startParam: string | null) {
       try {
         const { state, next } = await reloadRemote(client);
         if (!isCurrent(gen)) return;
-        // ?start=demo is answered here, once, unless the browser demo already did.
+        // Each asked for once, here: the demo (?start=demo, unless the browser demo already answered it), and the
+        // collection a sign-up was opened for (only when this is that sign-up coming back with its nonce).
         const requested = startRequest.current;
         startRequest.current = null;
-        const pending = peekPendingImport();
+        const pending = claimPendingImport(takePendingParam());
         // Another collection was asked for while they have one (or a demo in this browser): ask first.
         const pendingTarget: ReplaceTarget | null = pending ? { source: "discogs", username: pending.username } : requested === "demo" ? { source: "demo" } : null;
         const local = !state.collection ? loadLocal() : null;
@@ -1010,7 +1028,6 @@ export function useShelfApp(startParam: string | null) {
         // Replacing the demo in this browser was already confirmed in the Collection panel: it isn't asked again.
         const askAboutLocal = !!local && pendingTarget?.source === "discogs" && !pending?.confirmed;
         if (pendingTarget && ((differs && hasShelf) || askAboutLocal)) {
-          takePendingImport();
           pendingReplace.current = { target: pendingTarget, next, local: !!local };
           setStatus({
             kind: "confirmReplace",
@@ -1026,7 +1043,6 @@ export function useShelfApp(startParam: string | null) {
           return;
         }
         if (pending) {
-          takePendingImport();
           // Their own collection again (another one, with a shelf to lose, was asked about above): a quiet update.
           if (hasShelf) {
             setData(next);
@@ -1158,8 +1174,9 @@ export function useShelfApp(startParam: string | null) {
         const replacing = hasContent(current) && replacesCollection(current?.collection, { source: "discogs", discogs_username: username });
         void startRemoteImport(supabase, { source: "discogs", username }, !!current?.config && !replacing, replacing);
       } else {
-        setPendingImport(username, options);
-        clerk.openSignUp({ forceRedirectUrl: "/app", signInForceRedirectUrl: "/app" });
+        // Kept for this sign-up only: its redirect brings the nonce back (any other sign-in leaves it behind).
+        const url = pendingImportUrl(setPendingImport(username, options));
+        clerk.openSignUp({ forceRedirectUrl: url, signInForceRedirectUrl: url });
       }
     },
     [mode, supabase, startRemoteImport, clerk],

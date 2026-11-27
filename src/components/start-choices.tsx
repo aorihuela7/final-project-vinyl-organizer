@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth, useClerk } from "@clerk/nextjs";
 import { usernameIssue, type UsernameIssue } from "@/lib/validation";
-import { setPendingImport } from "@/lib/local/pending";
+import { pendingImportUrl, setPendingImport } from "@/lib/local/pending";
 import { ZERO_START } from "@/lib/config";
 import { useI18n } from "@/i18n/client";
 import { AboutDiscogs } from "./about-discogs";
@@ -129,9 +129,10 @@ export function LandingStartChoices() {
   const clerk = useClerk();
   const start = (username: string) => {
     if (!isLoaded) return;
-    setPendingImport(username);
-    if (isSignedIn) router.push("/app");
-    else clerk.openSignUp({ forceRedirectUrl: "/app", signInForceRedirectUrl: "/app" });
+    // Kept for the sign-up this opens (or this visit, signed in): only the app opened with its nonce imports it.
+    const url = pendingImportUrl(setPendingImport(username));
+    if (isSignedIn) router.push(url);
+    else clerk.openSignUp({ forceRedirectUrl: url, signInForceRedirectUrl: url });
   };
   return (
     <StartChoices
