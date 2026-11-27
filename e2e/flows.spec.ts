@@ -116,7 +116,8 @@ test("a typo in the Discogs username explains the problem and lets you fix it", 
   await page.locator("input[name=password]").fill(account.password);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByText(`We couldn't find the Discogs user “no-such-user-zz9x”. Check the spelling.`)).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByLabel("Your Discogs username")).toHaveValue("no-such-user-zz9x");
+  // By role: the landing page, kept hidden after the move to the app, has a field with the same name.
+  await expect(page.getByRole("combobox", { name: "Your Discogs username" })).toHaveValue("no-such-user-zz9x");
   // After a reload it still explains it, instead of showing an empty shelf.
   await page.reload();
   await expect(page.getByText(/couldn't find the Discogs user/)).toBeVisible({ timeout: 60_000 });
