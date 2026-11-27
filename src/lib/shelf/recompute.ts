@@ -6,6 +6,7 @@
 import type { Move, Placement } from "@/lib/layout";
 import { withTimeout } from "@/lib/timeout";
 import { computeInitial, relayoutMoves, sameShelfConfig, type ShelfConfig, type StoredRecord } from "./model";
+import { placeNewRecords } from "./place-new";
 
 /** A map: the collection, its shelves, and where each record is (record → compartment). */
 export type MapState = { records: StoredRecord[]; config: ShelfConfig | null; placement: Placement };
@@ -131,15 +132,42 @@ export function recomputeLocal<D extends MapState>(data: D, config: ShelfConfig,
   return save(next, { kind: plan.event.kind, movedCount: plan.event.movedCount }) ? { next, plan } : null;
 }
 
+export type RestoredMap = {
+  placement: Placement;
+  /** Moves for the records placed since the recompute, put back into the restored layout. */
+  moves: Move[];
+  /** How many of them found a place. */
+  placed: number;
+};
+
+/**
+ * The placement an Undo restores: every record still in the collection where
+ * it was before the recompute. Records placed since (new ones a sync brought;
+ * not ones the recompute itself placed, which were off the map before it) go
+ * back in through insertion into the restored layout, instead of falling off the map.
+ */
+export function restoredPlacement(records: StoredRecord[], now: Placement, undo: MapUndo): RestoredMap {
+  const ids = new Set(records.map((r) => r.id));
+  const kept: Placement = new Map([...undo.placement].filter(([id]) => ids.has(id)));
+  const placedByRecompute = new Set(undo.moves.filter((m) => m.from === null).map((m) => m.recordId));
+  const since = new Set(records.filter((r) => now.has(r.id) && !undo.placement.has(r.id) && !placedByRecompute.has(r.id)).map((r) => r.id));
+  if (since.size === 0) return { placement: kept, moves: [], placed: 0 };
+  const result = placeNewRecords(records, undo.config, kept, since);
+  return { placement: result.placement, moves: result.moves, placed: result.placed };
+}
+
+/** The moves an Undo writes to the layout log: the recompute's, backwards, then those of the records placed since. */
+export function undoMoves(undo: MapUndo, restored: RestoredMap): Move[] {
+  return [...undo.moves.map((m) => ({ recordId: m.recordId, from: m.to, to: m.from })), ...restored.moves];
+}
+
 /**
  * The Undo of a recompute in the browser demo: the map before it, once this
  * browser has saved it. Null when it couldn't: nothing changes, and the Undo stays.
  */
-export function undoLocal<D extends MapState>(data: D, undo: MapUndo, save: (next: D, event: LocalEvent) => boolean): { next: D; moves: Move[] } | null {
-  // Only records still in the collection: a sync may have removed some since.
-  const ids = new Set(data.records.map((r) => r.id));
-  const placement: Placement = new Map([...undo.placement].filter(([id]) => ids.has(id)));
-  const moves = undo.moves.map((m) => ({ recordId: m.recordId, from: m.to, to: m.from }));
-  const next = { ...data, config: undo.config, placement } as D;
-  return save(next, { kind: "relayout", movedCount: moves.length }) ? { next, moves } : null;
+export function undoLocal<D extends MapState>(data: D, undo: MapUndo, save: (next: D, event: LocalEvent) => boolean): { next: D; restored: RestoredMap; moves: Move[] } | null {
+  const restored = restoredPlacement(data.records, data.placement, undo);
+  const moves = undoMoves(undo, restored);
+  const next = { ...data, config: undo.config, placement: restored.placement } as D;
+  return save(next, { kind: "relayout", movedCount: moves.length }) ? { next, restored, moves } : null;
 }

@@ -36,7 +36,7 @@ import { replacesCollection } from "@/lib/import/replace";
 import type { CollectionKind } from "@/lib/import/confirm";
 import { ConnectionLost, SESSION_RETRIES, onStepFailure } from "@/lib/import/retry";
 import { localizeShelfNames, placeSuggestionOf, samePlaceName } from "@/lib/shelf/localize";
-import { recomputeLocal, recomputeRemote, saveShelves, shelfKeys, undoLocal, type MapUndo, type RecomputePlan } from "@/lib/shelf/recompute";
+import { recomputeLocal, recomputeRemote, restoredPlacement, saveShelves, shelfKeys, undoLocal, undoMoves, type MapUndo, type RecomputePlan, type RestoredMap } from "@/lib/shelf/recompute";
 import {
   buildViews,
   computeInitial,
@@ -1058,19 +1058,22 @@ export function useShelfApp(startParam: string | null) {
         const hasMap = !!plan.before;
         const changed = plan.moves.length;
         const undo: LayoutUndo | null = plan.before ? { ...plan.before, moves: plan.moves, owner: started.current } : null;
+        // A whole new layout: a sync's list of moves still waiting named compartments of the old one.
         setNotice({
-          tone: preview.leftover > 0 ? "warning" : "success",
-          msg:
-            preview.leftover > 0
-              ? msg("notices.mapLeftover", { count: preview.leftover })
-              : hasMap
-                ? changed === 0
-                  ? msg("notices.mapUpdatedNone")
-                  : msg("notices.mapUpdated", { count: changed })
-                : preview.placed === 0 && data.records.length === 0
-                  ? msg("notices.mapGeneratedEmpty")
-                  : msg("notices.mapGenerated", { count: preview.placed }),
-          ...(undo ? { undoLayout: undo } : {}),
+          newLayout: {
+            tone: preview.leftover > 0 ? "warning" : "success",
+            msg:
+              preview.leftover > 0
+                ? msg("notices.mapLeftover", { count: preview.leftover })
+                : hasMap
+                  ? changed === 0
+                    ? msg("notices.mapUpdatedNone")
+                    : msg("notices.mapUpdated", { count: changed })
+                  : preview.placed === 0 && data.records.length === 0
+                    ? msg("notices.mapGeneratedEmpty")
+                    : msg("notices.mapGenerated", { count: preview.placed }),
+            ...(undo ? { undoLayout: undo } : {}),
+          },
         });
         return true;
       } catch {
@@ -1082,7 +1085,10 @@ export function useShelfApp(startParam: string | null) {
     [data, mode, supabase, previewMap, reloadRemote, persistLocal],
   );
 
-  /** "Undo" on "Map updated": the shelves, the settings, and every record go back to where they were before the recompute. */
+  /**
+   * "Undo" on "Map updated": the shelves, the settings, and every record go back to where they were before the
+   * recompute. Records placed since (a sync's new ones) go back in through insertion, into the restored layout.
+   */
   const undoLayout = useCallback(
     async (undo: LayoutUndo) => {
       const current = latestData.current;
@@ -1090,17 +1096,16 @@ export function useShelfApp(startParam: string | null) {
       // Made for another account, or for the browser demo before signing in: it never touches the shelves here.
       if (undo.owner !== started.current) return void setNotice({ dismiss: true });
       setBusy(true);
-      const back: Move[] = undo.moves.map((m) => ({ recordId: m.recordId, from: m.to, to: m.from }));
-      // Only records still in the collection: a sync may have removed some since.
-      const ids = new Set(current.records.map((r) => r.id));
-      const placement: Placement = new Map([...undo.placement].filter(([id]) => ids.has(id)));
       try {
+        let restored: RestoredMap;
         if (mode === "remote" && supabase) {
-          const event: LayoutEvent = { kind: "relayout", moves: back, movedCount: back.length };
+          restored = restoredPlacement(current.records, current.placement, undo);
+          const moves = undoMoves(undo, restored);
+          const event: LayoutEvent = { kind: "relayout", moves, movedCount: moves.length };
           // Each step within its own time limit; an answer that never came counts once the shelves on the server are these.
           const result = await saveShelves(
             {
-              save: (signal) => saveSetupRemote(supabase, undo.config, placementByPosition(placement, undo.config.furniture), event, signal),
+              save: (signal) => saveSetupRemote(supabase, undo.config, placementByPosition(restored.placement, undo.config.furniture), event, signal),
               load: async () => (await reloadRemote(supabase)).next,
             },
             undo.config,
@@ -1113,9 +1118,21 @@ export function useShelfApp(startParam: string | null) {
           const result = undoLocal(current, undo, persistLocal);
           // This browser couldn't save it: nothing changed, and its warning stays with the Undo, to try again.
           if (!result) return void setNotice({ tone: "warning", msg: msg("notices.localSaveFailed"), undoLayout: undo });
+          restored = result.restored;
           setData(result.next);
         }
-        setNotice({ tone: "info", msg: msg("notices.mapUndone") });
+        setNotice({
+          newLayout: {
+            tone: "info",
+            msg:
+              restored.placed > 0
+                ? msg("notices.mapUndoneWithNew", {
+                    placed: msg("notices.newPlaced", { count: restored.placed, moves: msg("notices.moves", { count: restored.moves.length }) }),
+                  })
+                : msg("notices.mapUndone"),
+            ...(restored.moves.length > 0 ? { moves: restored.moves } : {}),
+          },
+        });
       } catch {
         // Nothing changed: the Undo stays, to try again.
         setNotice({ tone: "warning", msg: msg("notices.mapUndoFailed"), undoLayout: undo });

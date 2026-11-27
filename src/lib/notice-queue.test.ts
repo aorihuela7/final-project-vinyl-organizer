@@ -41,4 +41,16 @@ describe("notices when the shelf on screen changes underneath them", () => {
     expect(slots).toEqual({ current: demoUndo, waiting: synced });
     expect(noticeSlots(slots, { reset: true })).toEqual({ current: null, waiting: null });
   });
+
+  it("drop a waiting list of moves once the whole layout changes, and keep a waiting message without moves", () => {
+    const placedNew: N = { text: "5 new records are on your shelf now, with 5 moves.", moves: ["a", "b", "c", "d", "e"] };
+    const undone: N = { text: "Undone: the map is back to how it was." };
+    // The sync's moves name compartments of the layout that's gone: they'd send records to the wrong place.
+    const waitingMoves = noticeSlots(noticeSlots(empty, added), { background: placedNew });
+    expect(noticeSlots(waitingMoves, { newLayout: undone })).toEqual({ current: undone, waiting: null });
+    // A warning that lists nothing still has something to say.
+    const failed: N = { text: "Couldn't update from Discogs." };
+    const waitingWarning = noticeSlots(noticeSlots(empty, added), { background: failed });
+    expect(noticeSlots(waitingWarning, { newLayout: undone })).toEqual({ current: undone, waiting: failed });
+  });
 });

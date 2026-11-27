@@ -12,9 +12,11 @@ export type NoticeSlots<N> = { current: N | null; waiting: N | null };
 
 /**
  * A notice from something the user did (or null to clear it), a background sync's result, the one on screen
- * dismissed, or every notice dropped (`reset`: the app now shows another account, or the browser demo).
+ * dismissed, every notice dropped (`reset`: the app now shows another account, or the browser demo), or a
+ * notice about a whole new layout (`newLayout`: a recompute or its Undo), which also drops a waiting notice
+ * that lists moves: they were made on compartments of the layout that's gone.
  */
-export type NoticeAction<N> = N | null | { background: N } | { dismiss: true } | { reset: true };
+export type NoticeAction<N> = N | null | { background: N } | { dismiss: true } | { reset: true } | { newLayout: N };
 
 export const NO_NOTICES: NoticeSlots<never> = { current: null, waiting: null };
 
@@ -24,6 +26,7 @@ export function noticeSlots<N extends Holdable>(slots: NoticeSlots<N>, action: N
   if (action && typeof action === "object") {
     if ("dismiss" in action) return { current: slots.waiting, waiting: null };
     if ("reset" in action) return NO_NOTICES;
+    if ("newLayout" in action) return { current: action.newLayout, waiting: (slots.waiting?.moves?.length ?? 0) > 0 ? null : slots.waiting };
     if ("background" in action) {
       return holds(slots.current) ? { current: slots.current, waiting: action.background } : { current: action.background, waiting: slots.waiting };
     }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Placement } from "@/lib/layout";
 import { computeInitial, newFurniture, relayoutMoves, resizeFurniture, type ShelfConfig, type StoredRecord } from "./model";
-import { planRecompute, recomputeLocal, recomputeRemote, saveLanded, undoLocal, type MapState, type RecomputeEvent } from "./recompute";
+import { placeNewRecords } from "./place-new";
+import { planRecompute, recomputeLocal, recomputeRemote, restoredPlacement, saveLanded, undoLocal, undoMoves, type MapState, type RecomputeEvent } from "./recompute";
 
 const lp = (id: string, artist: string, year = 1970) =>
   ({ id, media: "vinyl", format_group: "lp", artist, title: "T", year, genre: "Rock", format_qty: 1 }) as unknown as StoredRecord;
@@ -178,6 +179,41 @@ describe("Generate map in the browser demo", () => {
 });
 
 describe("Undo of a recompute", () => {
+  it("puts back into the old layout the records a sync placed in the meantime, instead of leaving them off the map", async () => {
+    const records = lps(300);
+    const { db, onScreen } = await account(records, shelves(4, 4, 25));
+    // Recompute by year, saved: new shelves, new ids.
+    const byYear: ShelfConfig = { ...structuredClone(onScreen.config!), settings: { ...onScreen.config!.settings, sortLevels: ["year"] } };
+    const plan = planRecompute(onScreen, records, byYear);
+    saveSetup(db, byYear, plan.target, plan.event);
+    const recomputed = await loadFrom(db)();
+    // A sync brings five records and places them into the recomputed layout.
+    const synced = [...records, ...["Aa", "Bb", "Mm", "Tt", "Zz"].map((artist, i) => lp(`new${i}`, artist, 1999))];
+    const newIds = new Set(synced.slice(300).map((r) => r.id));
+    const placedNow = placeNewRecords(synced, recomputed.config!, recomputed.placement, newIds).placement;
+    expect([...newIds].every((id) => placedNow.has(id))).toBe(true);
+
+    const undo = { ...plan.before!, moves: plan.moves };
+    const restored = restoredPlacement(synced, placedNow, undo);
+    expect(restored.placed).toBe(5);
+    const oldCompartments = new Set(onScreen.config!.furniture.flatMap((f) => f.compartments.map((c) => c.id)));
+    expect(synced.every((r) => oldCompartments.has(restored.placement.get(r.id)!))).toBe(true);
+    // The log has the recompute's moves backwards, then the new records'.
+    expect(undoMoves(undo, restored)).toHaveLength(plan.moves.length + restored.moves.length);
+  });
+
+  it("leaves off the map a record that was off it before the recompute", () => {
+    const records = lps(8);
+    const small = shelves(2, 1, 3);
+    const before = computeInitial(records, small).byPosition;
+    expect(before.size).toBe(6);
+    const bigger = shelves(2, 1, 5);
+    const plan = planRecompute({ config: small, placement: before }, records, bigger);
+    expect(plan.target.size).toBe(8);
+    const restored = restoredPlacement(records, plan.target, { ...plan.before!, moves: plan.moves });
+    expect(restored).toEqual({ placement: before, moves: [], placed: 0 });
+  });
+
   it("changes nothing in the browser demo when it couldn't be saved", () => {
     const records = lps(20);
     const config = shelves(2, 1, 15);
