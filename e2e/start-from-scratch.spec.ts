@@ -161,7 +161,8 @@ test("a full shelf grows from \"Add a new record\", and the record opens again o
   d = await add("Blue Train John Coltrane", /Coltrane/);
   await expect(d.getByRole("button", { name: "Make the shelf bigger" })).toBeVisible({ timeout: 30_000 });
   await d.getByRole("button", { name: "Make the shelf bigger" }).click();
-  await expect(page.getByText(/We made your shelf bigger/)).toBeVisible();
+  await expect(page.getByText("Your bigger shelf is open here", { exact: false })).toBeVisible();
+  await expect(page.getByText(/“Blue Train[^”]*” opens again/)).toBeVisible();
   // One cube of 1 record, 2 records plus 20%: three cubes, and the name follows.
   await expect(page.getByLabel("Name")).toHaveValue("Cube shelf 3×1");
   await page.getByRole("button", { name: "Generate map" }).click();

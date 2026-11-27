@@ -87,6 +87,10 @@
       "one": "{count} CD todavía no tiene repisa de CD.",
       "other": "{count} CD todavía no tienen repisa de CD."
     },
+    "lpsWithoutShelf": {
+      "one": "{count} LP todavía no tiene repisa de LP.",
+      "other": "{count} LP todavía no tienen repisa de LP."
+    },
     "seeMoves": "Ver los movimientos",
     "hideMoves": "Ocultar los movimientos",
     "moveLine": "{record}: de {from} a {to}",
@@ -97,10 +101,9 @@
     "levelThen": ", luego ",
     "crashText": "Tu repisa está a salvo. Intenta de nuevo, y si sigue pasando, recarga la página.",
     "singlesOff": {
-      "one": "Los singles (7″) ahora van en sus propias repisas. {count} single queda fuera del mapa hasta que agregues una repisa de singles.",
-      "other": "Los singles (7″) ahora van en sus propias repisas. {count} singles quedan fuera del mapa hasta que agregues una repisa de singles."
+      "one": "{count} single (7″) queda fuera del mapa: los singles van en una repisa propia.",
+      "other": "{count} singles (7″) quedan fuera del mapa: los singles van en una repisa propia."
     },
-    "addSinglesShelf": "Agregar una repisa de singles",
     "toolsTitle": "Más para tu colección",
     "toolsText": "Esto se guarda solo; no necesita “Generar el mapa”.",
     "buildTextEmpty": "Por ahora tu colección está vacía. Elige tus muebles y tu orden, y después agrega tus discos uno por uno: la app te dice dónde va cada uno.",
@@ -437,9 +440,10 @@
     "sectionNoRest": "No queda ninguna repisa de este formato para todo lo demás.",
     "customName": "Mueble a medida {size}",
     "cubeShelf": "Estante de cubos",
-    "newShelfReady": "Tu repisa nueva está lista abajo. Ajústala si hace falta y genera el mapa: tu disco se vuelve a abrir para que lo agregues.",
+    "newShelfReady": "Tu repisa nueva está abierta aquí. Ajústala si hace falta y genera el mapa: “{title}” se vuelve a abrir para que lo agregues.",
+    "newShelfReadyNoRecord": "Tu repisa nueva está abierta aquí. Ajústala si hace falta y genera el mapa.",
     "capacityHint": "Los discos por compartimiento son una estimación. Si en un compartimiento de tu repisa real caben más o menos, cámbialo aquí (o toca el compartimiento para darle su propia capacidad), así el mapa coincide con tu repisa.",
-    "grownShelfReady": "Agrandamos tu repisa para que quepa el disco nuevo (mírala abajo). Ajústala si hace falta y genera el mapa: tu disco se vuelve a abrir para que lo agregues."
+    "grownShelfReady": "Tu repisa más grande está abierta aquí. Ajústala si hace falta y genera el mapa: “{title}” se vuelve a abrir para que lo agregues."
   },
   "record": {
     "offMap": "Fuera del mapa",

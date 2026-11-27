@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { SORT_LEVELS, parseSection, type ShelfMedia, type SortLevel } from "@/lib/layout";
 import {
   changeMedia,
@@ -47,6 +47,7 @@ function NumberField({
   min,
   max,
   onCommit,
+  onTyping,
   allowEmpty = false,
   className = control,
   placeholder,
@@ -56,15 +57,22 @@ function NumberField({
   min: number;
   max: number;
   onCommit: (value: number | null) => void;
+  /** Something is typed and not checked yet (true), or it was (false): Shelves & order already counts it as an edit. */
+  onTyping?: (typing: boolean) => void;
   allowEmpty?: boolean;
   className?: string;
   placeholder?: string;
   autoFocus?: boolean;
 }) {
   const [text, setText] = useState<string | null>(null);
+  const typing = useRef<typeof onTyping>(undefined);
+  // Gone while something was typed (it can't be checked any more): it's no longer being typed.
+  useEffect(() => () => typing.current?.(false), []);
   const commit = () => {
     if (text === null) return;
     setText(null);
+    typing.current = undefined;
+    onTyping?.(false);
     const typed = text.trim();
     if (typed === "") {
       if (allowEmpty && value !== null) onCommit(null);
@@ -82,7 +90,13 @@ function NumberField({
       placeholder={placeholder}
       autoFocus={autoFocus}
       value={text ?? (value === null ? "" : String(value))}
-      onChange={(e) => setText(e.target.value)}
+      onChange={(e) => {
+        if (text === null) {
+          typing.current = onTyping;
+          onTyping?.(true);
+        }
+        setText(e.target.value);
+      }}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key !== "Enter") return;
@@ -183,14 +197,18 @@ export function SetupView({
   };
   // Cancel with unsaved edits asks first.
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // A number being typed in the builder, not checked yet: it counts as an edit, so the bar
+  // under the shelves is already the one for saving when the click that ends the typing lands on it.
+  const [typing, setTyping] = useState(false);
+  const editing = dirty || typing;
   const [openKey, setOpenKey] = useState<string | null>(() =>
     prepared ? prepared.key : initial.furniture.length > 0 && !hasMap ? [...initial.furniture].sort((a, b) => a.sortIndex - b.sortIndex)[0]!.key : null,
   );
   const preparedKey = prepared?.key;
   useEffect(() => {
     if (!preparedKey) return;
-    // Show the new or bigger shelf open in the builder.
-    const timer = setTimeout(() => document.getElementById(`shelf-${preparedKey}`)?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
+    // Show why we're here: the note, with the new or bigger shelf open right under it.
+    const timer = setTimeout(() => document.getElementById("prepared-shelf")?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
     return () => clearTimeout(timer);
   }, [preparedKey]);
 
@@ -313,34 +331,49 @@ export function SetupView({
             );
           }
           const f = row.shelf;
-          return f.key === openKey ? (
-            <ShelfBuilder
-              key={f.key}
-              furniture={f}
-              sectionOptions={sectionOptions}
-              all={draft.furniture}
-              fillRecords={fillRecords}
-              slackPct={draft.settings.slackPct}
-              onSlack={setSlack}
-              importing={app.syncJob?.items_total ? { done: app.syncJob.items_done, total: app.syncJob.items_total } : null}
-              onChange={(change) => update(f.key, change)}
-              onClose={() => setOpenKey(null)}
-            />
-          ) : (
-            <ShelfCard
-              key={f.key}
-              furniture={f}
-              first={row.index === 0}
-              last={row.index === furniture.length - 1}
-              onEdit={() => setOpenKey(f.key)}
-              onMove={(delta) => move(f.key, delta)}
-              onRemove={() => remove(f.key)}
-            />
+          const shelf =
+            f.key === openKey ? (
+              <ShelfBuilder
+                key={f.key}
+                furniture={f}
+                sectionOptions={sectionOptions}
+                all={draft.furniture}
+                fillRecords={fillRecords}
+                slackPct={draft.settings.slackPct}
+                onSlack={setSlack}
+                importing={app.syncJob?.items_total ? { done: app.syncJob.items_done, total: app.syncJob.items_total } : null}
+                onChange={(change) => update(f.key, change)}
+                onTyping={setTyping}
+                onClose={() => setOpenKey(null)}
+              />
+            ) : (
+              <ShelfCard
+                key={f.key}
+                furniture={f}
+                first={row.index === 0}
+                last={row.index === furniture.length - 1}
+                onEdit={() => setOpenKey(f.key)}
+                onMove={(delta) => move(f.key, delta)}
+                onRemove={() => remove(f.key)}
+              />
+            );
+          if (f.key !== prepared?.key) return shelf;
+          // The shelf prepared for a format, with why it's here right above it.
+          return (
+            <Fragment key={f.key}>
+              <div id="prepared-shelf" className="scroll-mt-4">
+                <Banner>
+                  {prepared.title
+                    ? t(prepared.kind === "grow" ? "builder.grownShelfReady" : "builder.newShelfReady", { title: prepared.title })
+                    : t("builder.newShelfReadyNoRecord")}
+                </Banner>
+              </div>
+              {shelf}
+            </Fragment>
           );
         })}
 
         {furniture.length === 0 && <Banner tone="warning">{t("builder.addOne")}</Banner>}
-        {prepared && <Banner>{t(prepared.kind === "grow" ? "builder.grownShelfReady" : "builder.newShelfReady")}</Banner>}
 
         <TemplatePicker onAdd={add} />
       </section>
@@ -354,7 +387,7 @@ export function SetupView({
         onThickness={(v) => setDraft((d) => ({ ...d, settings: { ...d.settings, thicknessByFormat: v } }))}
       />
 
-      {hasMap && !dirty ? (
+      {hasMap && !editing ? (
         // Nothing to save: generating again only lays the map out from scratch, so the button stays quiet.
         <div className="flex justify-end">
           <button type="button" disabled={!canGenerate || app.busy} onClick={openPreview} className={btnSecondary}>
@@ -397,7 +430,7 @@ export function SetupView({
                   {t("builder.generate")}
                 </button>
                 {hasMap && (
-                  <button type="button" onClick={() => (dirty ? setConfirmDiscard(true) : onCancel())} className={btnSecondary}>
+                  <button type="button" onClick={() => (editing ? setConfirmDiscard(true) : onCancel())} className={btnSecondary}>
                     {t("common.cancel")}
                   </button>
                 )}
@@ -523,6 +556,7 @@ function ShelfBuilder({
   onSlack,
   importing,
   onChange,
+  onTyping,
   onClose,
 }: {
   furniture: FurnitureConfig;
@@ -533,6 +567,7 @@ function ShelfBuilder({
   onSlack: (v: number) => void;
   importing: { done: number; total: number } | null;
   onChange: (change: (f: FurnitureConfig) => FurnitureConfig) => void;
+  onTyping: (typing: boolean) => void;
   onClose: () => void;
 }) {
   const { t, n, locale, list } = useI18n();
@@ -641,21 +676,27 @@ function ShelfBuilder({
           </label>
           <label className={field}>
             {t("builder.rows")}
-            <NumberField value={f.rows} min={1} max={maxRows(f.template, f.media)} onCommit={(rows) => rows !== null && resize(rows, f.cols)} />
+            <NumberField value={f.rows} min={1} max={maxRows(f.template, f.media)} onTyping={onTyping} onCommit={(rows) => rows !== null && resize(rows, f.cols)} />
           </label>
           <label className={field}>
             {t("builder.cols")}
-            <NumberField value={f.cols} min={1} max={MAX_COLS} onCommit={(cols) => cols !== null && resize(f.rows, cols)} />
+            <NumberField value={f.cols} min={1} max={MAX_COLS} onTyping={onTyping} onCommit={(cols) => cols !== null && resize(f.rows, cols)} />
           </label>
           {rowsPerCube(f.template, f.media) === 2 && <p className="col-span-2 -mt-1 text-xs text-muted">{t("builder.cdRows")}</p>}
           <label className={field}>
             {t("builder.perCompartment")}
-            <NumberField value={f.defaultCapacity} min={1} max={1000} onCommit={(capacity) => capacity !== null && onChange((x) => ({ ...x, defaultCapacity: capacity }))} />
+            <NumberField
+              value={f.defaultCapacity}
+              min={1}
+              max={1000}
+              onTyping={onTyping}
+              onCommit={(capacity) => capacity !== null && onChange((x) => ({ ...x, defaultCapacity: capacity }))}
+            />
           </label>
           <label className={field}>
             {t("builder.freeSpace")}
             <span className="flex items-center gap-2">
-              <NumberField value={slackPct} min={0} max={50} onCommit={(slack) => slack !== null && onSlack(slack)} className={`${control} w-full`} />
+              <NumberField value={slackPct} min={0} max={50} onTyping={onTyping} onCommit={(slack) => slack !== null && onSlack(slack)} className={`${control} w-full`} />
               <span aria-hidden>%</span>
             </span>
           </label>
@@ -753,6 +794,7 @@ function ShelfBuilder({
                 max={1000}
                 allowEmpty
                 autoFocus
+                onTyping={onTyping}
                 placeholder={String(f.defaultCapacity)}
                 onCommit={(value) =>
                   onChange((x) => ({

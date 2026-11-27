@@ -87,6 +87,10 @@
       "one": "{count} CD ainda não tem estante de CD.",
       "other": "{count} CDs ainda não têm estante de CD."
     },
+    "lpsWithoutShelf": {
+      "one": "{count} LP ainda não tem estante de LP.",
+      "other": "{count} LPs ainda não têm estante de LP."
+    },
     "seeMoves": "Ver as mudanças",
     "hideMoves": "Esconder as mudanças",
     "moveLine": "{record}: de {from} para {to}",
@@ -97,10 +101,9 @@
     "levelThen": ", depois ",
     "crashText": "Sua estante está segura. Tente de novo e, se continuar acontecendo, recarregue a página.",
     "singlesOff": {
-      "one": "Os compactos (7″) agora vão em estantes próprias. {count} compacto fica fora do mapa até você adicionar uma estante de compactos.",
-      "other": "Os compactos (7″) agora vão em estantes próprias. {count} compactos ficam fora do mapa até você adicionar uma estante de compactos."
+      "one": "{count} compacto (7″) fica fora do mapa: os compactos vão em uma estante própria.",
+      "other": "{count} compactos (7″) ficam fora do mapa: os compactos vão em uma estante própria."
     },
-    "addSinglesShelf": "Adicionar uma estante de compactos",
     "toolsTitle": "Mais para a sua coleção",
     "toolsText": "Isto se salva sozinho; não precisa de “Gerar o mapa”.",
     "buildTextEmpty": "Por enquanto sua coleção está vazia. Escolha seus móveis e sua ordem, e depois adicione seus discos um por um: o app diz onde vai cada um.",
@@ -437,9 +440,10 @@
     "sectionNoRest": "Não sobra nenhuma estante deste formato para todo o resto.",
     "customName": "Móvel sob medida {size}",
     "cubeShelf": "Estante de nichos",
-    "newShelfReady": "Sua estante nova está pronta abaixo. Ajuste se precisar e gere o mapa: seu disco abre de novo para você adicioná-lo.",
+    "newShelfReady": "Sua estante nova está aberta aqui. Ajuste se precisar e gere o mapa: “{title}” abre de novo para você adicioná-lo.",
+    "newShelfReadyNoRecord": "Sua estante nova está aberta aqui. Ajuste se precisar e gere o mapa.",
     "capacityHint": "Os discos por nicho são uma estimativa. Se em um nicho da sua estante real cabem mais ou menos, mude aqui (ou toque no nicho para dar a ele a própria capacidade), assim o mapa bate com a sua estante.",
-    "grownShelfReady": "Aumentamos sua estante para caber o disco novo (veja abaixo). Ajuste se precisar e gere o mapa: seu disco abre de novo para você adicioná-lo."
+    "grownShelfReady": "Sua estante maior está aberta aqui. Ajuste se precisar e gere o mapa: “{title}” abre de novo para você adicioná-lo."
   },
   "record": {
     "offMap": "Fora do mapa",

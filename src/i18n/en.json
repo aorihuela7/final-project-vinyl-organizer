@@ -87,6 +87,10 @@
       "one": "{count} CD has no CD shelf yet.",
       "other": "{count} CDs have no CD shelf yet."
     },
+    "lpsWithoutShelf": {
+      "one": "{count} LP has no LP shelf yet.",
+      "other": "{count} LPs have no LP shelf yet."
+    },
     "seeMoves": "See the moves",
     "hideMoves": "Hide the moves",
     "moveLine": "{record}: {from} to {to}",
@@ -97,10 +101,9 @@
     "levelThen": ", then ",
     "crashText": "Your shelf is safe. Try again, and if it keeps happening, reload the page.",
     "singlesOff": {
-      "one": "Singles (7″) now go on their own shelves. {count} single is off the map until you add a Singles shelf.",
-      "other": "Singles (7″) now go on their own shelves. {count} singles are off the map until you add a Singles shelf."
+      "one": "{count} single (7″) is off the map: singles go on a shelf of their own.",
+      "other": "{count} singles (7″) are off the map: singles go on a shelf of their own."
     },
-    "addSinglesShelf": "Add a Singles shelf",
     "toolsTitle": "More for your collection",
     "toolsText": "These save on their own; they don't need “Generate map”.",
     "buildTextEmpty": "Your collection is empty for now. Pick your furniture and your sort order, then add your records one by one: the app tells you where each one goes.",
@@ -261,7 +264,7 @@
     "results": "Search results",
     "noMatch": "No records match “{query}”.",
     "where": "{place}, about {pct}% in from the left",
-    "noSinglesShelf": "Off the map until you add a Singles shelf",
+    "noSinglesShelf": "Off the map until you add a singles shelf",
     "noCdShelf": "Off the map until you add a CD shelf",
     "noLpShelf": "Off the map until you add an LP shelf",
     "notOnShelf": "Not on the shelf: it doesn't fit",
@@ -437,9 +440,10 @@
     "sectionNoRest": "No shelf of this format is left for everything else.",
     "customName": "Custom shelf {size}",
     "cubeShelf": "Cube shelf",
-    "newShelfReady": "Your new shelf is ready below. Adjust it if you need to, then generate the map: your record opens again so you can add it.",
+    "newShelfReady": "Your new shelf is open here. Adjust it if you need to, then generate the map: “{title}” opens again so you can add it.",
+    "newShelfReadyNoRecord": "Your new shelf is open here. Adjust it if you need to, then generate the map.",
     "capacityHint": "Records per compartment is an estimate. If a compartment on your real shelf holds more or fewer, change it here (or tap the compartment to give it its own capacity), so the map matches your shelf.",
-    "grownShelfReady": "We made your shelf bigger so the new record fits (see it below). Adjust it if you need to, then generate the map: your record opens again so you can add it."
+    "grownShelfReady": "Your bigger shelf is open here. Adjust it if you need to, then generate the map: “{title}” opens again so you can add it."
   },
   "record": {
     "offMap": "Not on the map",

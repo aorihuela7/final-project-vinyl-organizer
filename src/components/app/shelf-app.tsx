@@ -264,9 +264,8 @@ export function ShelfApp() {
   // Why records are off the map: no shelf for their format, none outside the sections, or no room.
   const offMap = config ? offMapCounts(data.records, views) : [];
   const leftover = offMap.reduce((n, o) => n + o.noRoom, 0);
-  const cdsWithoutShelf = offMap.find((o) => o.media === "cd")?.noShelf ?? 0;
-  // Singles (7″) only go on singles shelves: without one, they stay off the map, and every count says so.
-  const singlesWithoutShelf = offMap.find((o) => o.media === "single")?.noShelf ?? 0;
+  // A format with no shelf (singles only go on singles shelves): its records stay off the map, and every count says so.
+  const withoutShelf = offMap.filter((o) => o.noShelf > 0);
   const outsideSections = offMap.filter((o) => o.outsideSections > 0);
   const recordInSheet = openRecord ? byId.get(openRecord) : undefined;
   const slotName = (id: string | null) => {
@@ -448,15 +447,16 @@ export function ShelfApp() {
                   </button>
                 </Banner>
               )}
-              {singlesWithoutShelf > 0 && (
-                <Banner className="flex flex-wrap items-center justify-between gap-2">
-                  <span>{t("app.singlesOff", { count: singlesWithoutShelf })}</span>
-                  <button type="button" onClick={() => setTab("setup")} className={btnPrimarySm}>
-                    {t("app.addSinglesShelf")}
+              {withoutShelf.map((o) => (
+                <Banner key={o.media} className="flex flex-wrap items-center justify-between gap-2">
+                  <span>{t(o.media === "single" ? "app.singlesOff" : o.media === "cd" ? "app.cdsWithoutShelf" : "app.lpsWithoutShelf", { count: o.noShelf })}</span>
+                  {/* Shelves & order opens with one added, sized for them, as from "Add a new record". */}
+                  <button type="button" onClick={() => openPrepared("add", o.media, null)} className={btnPrimarySm}>
+                    {t(`add.addShelf.${o.media}`)}
                   </button>
                 </Banner>
-              )}
-              {(leftover > 0 || cdsWithoutShelf > 0 || outsideSections.length > 0) && (
+              ))}
+              {(leftover > 0 || outsideSections.length > 0) && (
                 <ul className="flex flex-col gap-1 text-sm">
                   {outsideSections.map((o) => (
                     <li key={o.media}>
@@ -468,7 +468,6 @@ export function ShelfApp() {
                       <Banner tone="warning">{t("app.leftover", { count: leftover })}</Banner>
                     </li>
                   )}
-                  {cdsWithoutShelf > 0 && <li className="text-muted">{t("app.cdsWithoutShelf", { count: cdsWithoutShelf })}</li>}
                 </ul>
               )}
 
