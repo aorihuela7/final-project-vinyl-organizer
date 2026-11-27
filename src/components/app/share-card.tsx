@@ -130,8 +130,12 @@ export function ShareCard({
 function Visibility({ syncedAt, locale, onUpdate, updating }: { syncedAt: string | null; locale: string; onUpdate?: () => void; updating: boolean }) {
   const { t } = useI18n();
   const until = syncedAt ? new Date(new Date(syncedAt).getTime() + FRESHNESS_MS) : null;
-  // Read the clock once per render of this card (it's fine for it to be a little behind).
-  const [now] = useState(() => Date.now());
+  // The clock, read again every minute: an open card turns into "can't see it right now" on time.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
   const visible = !!until && until.getTime() > now;
   const sameDay = !!until && new Date(now).toDateString() === until.toDateString();
   const time = until

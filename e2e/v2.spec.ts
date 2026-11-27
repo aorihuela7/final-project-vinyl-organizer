@@ -163,6 +163,7 @@ test("guest mode: a read-only link shows the shelf without an account, until it'
   const guestContext = await browser.newContext();
   await skipTour(guestContext);
   const guest = await guestContext.newPage();
+  await guest.clock.install();
   await guest.goto(url);
   await expect(guest.getByRole("heading", { name: "A shared shelf" })).toBeVisible({ timeout: 60_000 });
   await expect(guest.getByRole("region", { name: "Living room" })).toBeVisible();
@@ -172,6 +173,13 @@ test("guest mode: a read-only link shows the shelf without an account, until it'
   // Read-only: no taking out, no adding.
   await expect(guest.getByRole("button", { name: "Take it out…" })).toHaveCount(0);
   await expect(guest.getByRole("button", { name: "+ Add a new record" })).toHaveCount(0);
+
+  // The guest's tab stays open for seven hours: coming back to it, the shelf hides (six-hour rule).
+  await guest.clock.setSystemTime(new Date(Date.now() + 7 * 60 * 60 * 1000));
+  await guest.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(guest.getByText("This shelf hasn't been updated in the last six hours", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await expect(guest.getByRole("region", { name: "Living room" })).toHaveCount(0);
+  await guest.clock.setSystemTime(new Date());
 
   await page.getByRole("button", { name: "Turn off the link" }).click();
   await expect(page.getByText("The link is off.")).toBeVisible();

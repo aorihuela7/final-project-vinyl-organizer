@@ -5,7 +5,7 @@ import type { Slot } from "@/lib/layout";
 import { buildViews, toSortSettings } from "@/lib/shelf/model";
 import { localizeShelfNames } from "@/lib/shelf/localize";
 import { loadSharedShelf, type SharedShelf } from "@/lib/store/shared";
-import { FRESHNESS_MS } from "@/lib/config";
+import { FRESHNESS_CHECK_MS, isStale } from "@/lib/freshness";
 import { useI18n } from "@/i18n/client";
 import { Banner, card } from "../ui";
 import { BrassRail } from "../app/brass-rail";
@@ -31,21 +31,43 @@ export function GuestShelf({ token }: { token: string }) {
   const [openSlot, setOpenSlot] = useState<Slot | null>(null);
   const wide = useMediaQuery("(min-width: 900px)");
 
+  // Loaded when the page opens, and again while it stays open (when it comes back into view, gets focus, or
+  // every few minutes): guests see the owner's changes, and the shelf hides once its data is six hours old.
   useEffect(() => {
     let alive = true;
-    loadSharedShelf(token)
-      .then((shelf) => {
-        if (!alive) return;
-        if (!shelf) return setState({ status: "missing" });
-        // Discogs data is shown only if it's no more than six hours old (the database checks it too).
-        if (shelf.stale) return setState({ status: "stale" });
-        if (!shelf.config) return setState({ status: "missing" });
-        const fresh = shelf.lastSyncedAt && Date.now() - new Date(shelf.lastSyncedAt).getTime() <= FRESHNESS_MS;
-        setState(fresh ? { status: "ready", shelf } : { status: "stale" });
-      })
-      .catch(() => alive && setState({ status: "error" }));
+    let lastLoad = 0;
+    const load = (first: boolean) => {
+      lastLoad = Date.now();
+      loadSharedShelf(token)
+        .then((shelf) => {
+          if (!alive) return;
+          if (!shelf) return setState({ status: "missing" });
+          // Discogs data is shown only if it's no more than six hours old (the database checks it too).
+          if (shelf.stale) return setState({ status: "stale" });
+          if (!shelf.config) return setState({ status: "missing" });
+          setState(isStale(shelf.lastSyncedAt) ? { status: "stale" } : { status: "ready", shelf });
+        })
+        .catch(() => {
+          if (!alive) return;
+          // A failed check keeps the shelf on screen while it's still fresh.
+          setState((s) => (first || s.status !== "ready" ? { status: "error" } : isStale(s.shelf.lastSyncedAt) ? { status: "stale" } : s));
+        });
+    };
+    load(true);
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      // Six hours old already: hide it at once, before asking again.
+      setState((s) => (s.status === "ready" && isStale(s.shelf.lastSyncedAt) ? { status: "stale" } : s));
+      if (Date.now() - lastLoad >= 30_000) load(false);
+    };
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    const timer = setInterval(check, FRESHNESS_CHECK_MS);
     return () => {
       alive = false;
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+      clearInterval(timer);
     };
   }, [token]);
 

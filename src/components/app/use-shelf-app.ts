@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth, useClerk } from "@clerk/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DEMO, FRESHNESS_MS, ZERO_START, isZeroStart } from "@/lib/config";
+import { DEMO, ZERO_START, isZeroStart } from "@/lib/config";
+import { FRESHNESS_CHECK_MS, isStale } from "@/lib/freshness";
 import { msg, type Msg } from "@/i18n/core";
 import { ApiError, apiError, errorReason, importFailure, retryDelay } from "@/lib/errors";
 import { useI18n } from "@/i18n/client";
@@ -122,8 +123,6 @@ export type InsertPreview = {
   overflow: string[];
   placement: Placement;
 };
-
-const isStale = (iso: string | null | undefined) => !iso || Date.now() - new Date(iso).getTime() > FRESHNESS_MS;
 
 /** Calls one of the app's API routes. A failure throws an ApiError with the route's code; no connection throws fetch's TypeError. */
 async function api<T>(path: string, body?: unknown): Promise<T> {
@@ -702,6 +701,50 @@ export function useShelfApp(startParam: string | null) {
     window.addEventListener("online", resumeImport);
     return () => window.removeEventListener("online", resumeImport);
   }, [resumeImport]);
+
+  // ------------------------------------------------------------ freshness in an open tab
+  // The six-hour rule holds while the tab stays open: when it comes back into
+  // view, gets focus, or every few minutes, data older than six hours is
+  // updated (the owner's collection syncs, the browser demo is fetched again).
+  const statusRef = useRef(status);
+  const syncJobRef = useRef(syncJob);
+  useEffect(() => {
+    statusRef.current = status;
+    syncJobRef.current = syncJob;
+  }, [status, syncJob]);
+  const lastFreshnessCheck = useRef(0);
+  const checkFreshness = useCallback(() => {
+    const current = latestData.current;
+    if (!current || statusRef.current.kind !== "ready" || syncJobRef.current || lostJob.current) return;
+    // At most once a minute (focus and visibility often fire together).
+    if (Date.now() - lastFreshnessCheck.current < 60_000) return;
+    if (mode === "local" && isStale(current.fetchedAt)) {
+      lastFreshnessCheck.current = Date.now();
+      const snapshot = loadLocal();
+      if (snapshot) void refreshLocalDemo(snapshot);
+    } else if (mode === "remote" && supabase && current.collection && isStale(current.collection.last_synced_at)) {
+      lastFreshnessCheck.current = Date.now();
+      const collection = current.collection;
+      const input =
+        collection.source === "demo" || !collection.discogs_username
+          ? ({ source: "demo" } as const)
+          : ({ source: "discogs", username: collection.discogs_username } as const);
+      void startRemoteImport(supabase, input, true);
+    }
+  }, [mode, supabase, refreshLocalDemo, startRemoteImport]);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") checkFreshness();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", checkFreshness);
+    const timer = setInterval(checkFreshness, FRESHNESS_CHECK_MS);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", checkFreshness);
+      clearInterval(timer);
+    };
+  }, [checkFreshness]);
 
   // ------------------------------------------------------------ boot
   // Signed out once Clerk knows: a pending import from an earlier page had its sign-up closed without an account.
