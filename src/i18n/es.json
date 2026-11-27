@@ -505,6 +505,8 @@
       "single": "Ninguna repisa guarda singles fuera de {sections}. Pon la sección de una repisa de singles en “Todo lo demás”.",
       "cd": "Ninguna repisa guarda CD fuera de {sections}. Pon la sección de una repisa de CD en “Todo lo demás”."
     },
+    "announce": "{title}: {place}, disco {index} de {total}",
+    "announceOff": "{title}: {reason}",
     "position": "Disco {index} de {total}, a un {pct}% desde la izquierda",
     "yearUnknown": "año desconocido",
     "formatUnknown": "Formato desconocido",

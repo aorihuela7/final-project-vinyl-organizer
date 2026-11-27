@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Slot } from "@/lib/layout";
-import { buildViews, toSortSettings } from "@/lib/shelf/model";
+import { buildViews, offMapReasons, toSortSettings } from "@/lib/shelf/model";
+import { recordSummary } from "@/lib/shelf/describe";
 import { localizeShelfNames } from "@/lib/shelf/localize";
 import { loadSharedShelf, type SharedShelf } from "@/lib/store/shared";
 import { FRESHNESS_CHECK_MS, isStale } from "@/lib/freshness";
@@ -11,6 +12,7 @@ import { useI18n } from "@/i18n/client";
 import { Banner, card } from "../ui";
 import { BrassRail } from "../app/brass-rail";
 import { CompartmentSheet } from "../app/compartment-sheet";
+import { focusRecordCard, focusSearch, jumpToSlot } from "../app/map-focus";
 import { MapView } from "../app/map-view";
 import { RecordCard, RecordCardEmpty, findLocation } from "../app/record-details";
 import { SearchPanel } from "../app/search-panel";
@@ -26,7 +28,8 @@ type State = { status: "loading" } | { status: "missing" } | { status: "stale" }
  * Nothing can be changed from here.
  */
 export function GuestShelf({ token }: { token: string }) {
-  const { t, locale } = useI18n();
+  const tr = useI18n();
+  const { t, locale } = tr;
   const [state, setState] = useState<State>({ status: "loading" });
   const [found, setFound] = useState<string | null>(null);
   const [openRecord, setOpenRecord] = useState<string | null>(null);
@@ -168,12 +171,19 @@ export function GuestShelf({ token }: { token: string }) {
           locations={shelf.locations}
           // It's the owner's collection, not the guest's.
           placeholder={t("guest.searchPlaceholder")}
-          onPick={(id) => {
+          onPick={(id, keyboard) => {
             setOpenRecord(id);
             showFound(id);
+            if (keyboard) focusRecordCard();
           }}
         />
       </div>
+      {/* Said aloud when a record is picked next to the map: one line, not the whole card. */}
+      <p role="status" className="sr-only">
+        {wide && !touring && record
+          ? recordSummary(record, location, location ? config.furniture.find((f) => f.key === location.slot.shelfKey) : undefined, location ? null : offMapReasons(views)(record), tr)
+          : ""}
+      </p>
       <div className={wide ? "grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-start gap-[22px]" : ""}>
         <MapView
           config={config}
@@ -187,7 +197,7 @@ export function GuestShelf({ token }: { token: string }) {
               view={view}
               settings={toSortSettings(config.settings)}
               foundId={shownFound && view.index.positionOf.has(shownFound) ? shownFound : null}
-              onJump={(id) => document.querySelector(`[data-slot="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" })}
+              onJump={jumpToSlot}
               onPick={(id) => {
                 setOpenRecord(id);
                 showFound(id);
@@ -196,7 +206,16 @@ export function GuestShelf({ token }: { token: string }) {
           )}
         />
         {wide && (
-          <aside className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card" data-tour="record">
+          // Escape in the card goes back to the search.
+          <aside
+            className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card"
+            data-tour="record"
+            onKeyDown={(e) => {
+              if (e.key !== "Escape" || e.defaultPrevented) return;
+              e.preventDefault();
+              focusSearch();
+            }}
+          >
             {card_ ?? <RecordCardEmpty />}
           </aside>
         )}
@@ -214,10 +233,11 @@ export function GuestShelf({ token }: { token: string }) {
           byId={byId}
           highlightId={found}
           onClose={() => setOpenSlot(null)}
-          onPickRecord={(id) => {
+          onPickRecord={(id, keyboard) => {
             setOpenSlot(null);
             setOpenRecord(id);
             showFound(id);
+            if (keyboard) focusRecordCard();
           }}
         />
       )}

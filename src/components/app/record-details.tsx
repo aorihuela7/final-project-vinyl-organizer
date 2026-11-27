@@ -95,7 +95,13 @@ export function RecordCard({
       <header className="surface-walnut flex items-start justify-between gap-3 px-[18px] py-3">
         <div className="min-w-0">
           {onClose && <span aria-hidden className="mx-auto mb-2 block h-1 w-10 rounded-pill bg-on-walnut/40 sm:hidden" />}
-          <h2 id={headingId} className="font-display text-xl leading-tight">
+          {/* Takes focus after a pick made with the keyboard (focusRecordCard): marked with a mustard underline, not a frame around the band. */}
+          <h2
+            id={headingId}
+            tabIndex={-1}
+            data-card-heading
+            className="font-display text-xl leading-tight focus-visible:underline focus-visible:decoration-mustard focus-visible:decoration-2 focus-visible:underline-offset-4 focus-visible:shadow-none! focus-visible:outline-none!"
+          >
             {location ? slotTitle(location.slot, furniture, t) : t("record.offMap")}
           </h2>
           <p className="text-sm opacity-85">

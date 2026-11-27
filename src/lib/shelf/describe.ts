@@ -1,4 +1,4 @@
-import { displayArtist, parseSection, type Move, type Slot } from "@/lib/layout";
+import { displayArtist, parseSection, type Location, type Move, type Slot } from "@/lib/layout";
 import { genreName, type Locale, type Translator } from "@/i18n/core";
 import type { FurnitureConfig, OffMapReason } from "./model";
 import { rowsPerCube } from "./templates";
@@ -91,4 +91,23 @@ export function offMapText(reason: OffMapReason, tr: Pick<Translator, "t" | "loc
     case "noRoom":
       return t(length === "short" ? "search.notOnShelf" : "record.doesntFit");
   }
+}
+
+/**
+ * The one line said aloud when a record is picked, instead of the whole card:
+ * "The Best Of Bread: Living room, row 1, column 2, record 37 of 67", or why
+ * it's off the map.
+ */
+export function recordSummary(
+  record: { title: string },
+  location: Pick<Location, "slot" | "indexInSlot" | "totalInSlot"> | null,
+  furniture: FurnitureConfig | undefined,
+  reason: OffMapReason | null,
+  tr: Pick<Translator, "t" | "locale" | "list">,
+): string {
+  const { t } = tr;
+  if (location) {
+    return t("record.announce", { title: record.title, place: slotTitle(location.slot, furniture, t), index: location.indexInSlot + 1, total: location.totalInSlot });
+  }
+  return t("record.announceOff", { title: record.title, reason: reason ? offMapText(reason, tr, "short") : t("record.offMap") });
 }

@@ -13,8 +13,8 @@ import { clearPendingImport } from "@/lib/local/pending";
 import { hintDone, markHintDone, subscribeHints } from "@/lib/local/hints";
 import { suggestSpreading } from "@/lib/shelf/spread-hint";
 import type { ShelfMedia, Slot } from "@/lib/layout";
-import { groupOf, offMapCounts, prepareShelves, sameShelfConfig, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
-import { sectionNames, slotTitle } from "@/lib/shelf/describe";
+import { groupOf, offMapCounts, offMapReasons, prepareShelves, sameShelfConfig, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
+import { recordSummary, sectionNames, slotTitle } from "@/lib/shelf/describe";
 import { CompartmentSheet } from "./compartment-sheet";
 import { ImportProgress } from "./import-progress";
 import { MapView } from "./map-view";
@@ -34,6 +34,7 @@ import { AddRecord } from "./add-record";
 import { MoveList } from "./move-list";
 import { CollectionPanel } from "./collection-panel";
 import { useShelfApp, type Notice } from "./use-shelf-app";
+import { focusRecordCard, focusSearch, jumpToSlot } from "./map-focus";
 import { useI18n } from "@/i18n/client";
 import { renderMsg } from "@/i18n/core";
 import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, btnText, card } from "../ui";
@@ -50,7 +51,8 @@ function dropTourParam() {
 export function ShelfApp() {
   const params = useSearchParams();
   const app = useShelfApp(params.get("start"));
-  const { t, locale, list } = useI18n();
+  const tr = useI18n();
+  const { t, locale, list } = tr;
   // Larger screens show the record card in a column next to the shelves; phones open it as a bottom sheet.
   const wide = useMediaQuery("(min-width: 900px)");
   const [tab, setTab] = useState<"map" | "setup">("map");
@@ -67,7 +69,8 @@ export function ShelfApp() {
   // A compartment highlighted briefly after jumping to it from the rail.
   const [flashSlot, setFlashSlot] = useState<string | null>(null);
   const jumpTo = useCallback((slotId: string) => {
-    document.querySelector(`[data-slot="${CSS.escape(slotId)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    // Focus goes with it, so Tab goes on from the compartment instead of from a rail now off-screen.
+    jumpToSlot(slotId);
     setFlashSlot(slotId);
     setTimeout(() => setFlashSlot((s) => (s === slotId ? null : s)), 1600);
   }, []);
@@ -311,6 +314,17 @@ export function ShelfApp() {
     return t("app.anotherCompartment");
   };
   const sheetLocation = shownOpen ? findLocation(views, shownOpen) : null;
+  // Said aloud when a record is picked next to the map: one line, not the whole card (its tracklist included).
+  const pickedSummary =
+    wide && !touring && recordInSheet
+      ? recordSummary(
+          recordInSheet,
+          sheetLocation,
+          sheetLocation ? config?.furniture.find((f) => f.key === sheetLocation.slot.shelfKey) : undefined,
+          sheetLocation ? null : offMapReasons(views)(recordInSheet),
+          tr,
+        )
+      : "";
   const sortSettings = toSortSettings(config?.settings ?? { sortLevels: ["artist"], ignoreArticles: false, slackPct: 10 });
   // Started from scratch: no Discogs collection to mention.
   const fromScratch = data.collection?.source === "discogs" && isZeroStart(data.collection.discogs_username);
@@ -498,9 +512,11 @@ export function ShelfApp() {
                 views={views}
                 config={config}
                 locations={data.locations ?? []}
-                onPick={(id) => {
+                onPick={(id, keyboard) => {
                   setOpenRecord(id);
                   showFound(id);
+                  // Picked with Enter: the card's heading gets focus, instead of leaving the card dozens of Tabs away.
+                  if (keyboard) focusRecordCard();
                 }}
                 onAdd={() => setAdding(true)}
               />
@@ -562,6 +578,9 @@ export function ShelfApp() {
                   showFound(id);
                 }}
               />
+              <p role="status" className="sr-only">
+                {pickedSummary}
+              </p>
               <div className={wide ? "grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-start gap-[22px]" : ""}>
                 <MapView
                   config={config}
@@ -585,7 +604,16 @@ export function ShelfApp() {
                   )}
                 />
                 {wide && (
-                  <aside className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card" aria-live="polite" data-tour="record">
+                  // Escape in the card goes back to the search.
+                  <aside
+                    className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card"
+                    data-tour="record"
+                    onKeyDown={(e) => {
+                      if (e.key !== "Escape" || e.defaultPrevented) return;
+                      e.preventDefault();
+                      focusSearch();
+                    }}
+                  >
                     {recordInSheet ? (
                       <RecordCard
                         key={recordInSheet.id}
@@ -625,11 +653,12 @@ export function ShelfApp() {
           byId={byId}
           highlightId={lastRecord}
           onClose={() => setOpenSlot(null)}
-          onPickRecord={(id) => {
+          onPickRecord={(id, keyboard) => {
             setOpenSlot(null);
             setOpenRecord(id);
             // Same as a search: the outline, the rail marker, and the mustard follow the record.
             showFound(id);
+            if (keyboard) focusRecordCard();
           }}
         />
       )}

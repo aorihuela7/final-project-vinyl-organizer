@@ -23,7 +23,8 @@ type Props = {
   /** The record the user last looked at: drawn in mustard. */
   highlightId: string | null;
   onClose: () => void;
-  onPickRecord: (id: string) => void;
+  /** `keyboard`: picked from the list with Enter or Space (the record card can take focus). */
+  onPickRecord: (id: string, keyboard: boolean) => void;
 };
 
 /**
@@ -110,7 +111,7 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
               height={100}
               foundId={highlightId && records.some((r) => r.id === highlightId) ? highlightId : null}
               onHover={(id) => setHover(id && lastPointer.current ? { id, ...lastPointer.current } : null)}
-              onPick={onPickRecord}
+              onPick={(id) => onPickRecord(id, false)}
             />
             {/* The same count as on the map, in the same corner. */}
             <CountBadge
@@ -159,7 +160,8 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
                       <button
                         type="button"
                         aria-current={selected ? "true" : undefined}
-                        onClick={() => onPickRecord(r.id)}
+                        // A click from the keyboard has no pointer behind it (detail 0).
+                        onClick={(e) => onPickRecord(r.id, e.detail === 0)}
                         className={`flex w-full items-center gap-2 border-b border-rule py-1.5 pr-1 pl-1.5 text-left text-sm text-ink ${
                           selected ? "bg-mustard-soft shadow-[inset_3px_0_0_var(--color-mustard)]" : "hover:bg-ink/5"
                         }`}

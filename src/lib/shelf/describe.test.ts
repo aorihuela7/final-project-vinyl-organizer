@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { traverse, type Slot } from "@/lib/layout";
 import { translator } from "@/i18n/core";
 import { changeMedia, newFurniture, resizeFurniture, toShelfSpecs, type FurnitureConfig } from "./model";
-import { offMapText, sectionNames, slotPlace, slotTitle } from "./describe";
+import { offMapText, recordSummary, sectionNames, slotPlace, slotTitle } from "./describe";
 import type { TemplateId } from "./templates";
 
 const { t } = translator("en");
@@ -86,7 +86,7 @@ describe("CD shelves built from cubes, two rows of CDs per cube", () => {
   });
 });
 
-describe("why a record is off the map", () => {
+describe("why a record is off the map, and the line said when it's picked", () => {
   const en = translator("en");
 
   it("says the same three reasons as the map's banners, short for search and with what to do for the card", () => {
@@ -107,6 +107,15 @@ describe("why a record is off the map", () => {
     expect(sectionNames(["genre:Folk, World, & Country", "genre:Jazz"], es.locale, es.list)).toBe("Folk, world y country y Jazz");
     expect(offMapText({ kind: "outsideSections", media: "cd", sections: ["genre:Jazz"] }, translator("pt"), "short")).toBe(
       "Fora do mapa: não há estante para os discos fora de Jazz",
+    );
+  });
+
+  it("sums up a picked record in one line: where it is, or why it's off the map", () => {
+    const f = shelf("kallax_4x4", "lp", "Living room");
+    const location = { slot: slotAt(f, 0, 1), indexInSlot: 36, totalInSlot: 67 };
+    expect(recordSummary({ title: "The Best Of Bread" }, location, f, null, en)).toBe("The Best Of Bread: Living room, row 1, column 2, record 37 of 67");
+    expect(recordSummary({ title: "Ghost Town" }, null, undefined, { kind: "noShelf", media: "single" }, en)).toBe(
+      "Ghost Town: Off the map until you add a singles shelf",
     );
   });
 });

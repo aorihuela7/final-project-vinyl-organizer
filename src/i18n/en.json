@@ -505,6 +505,8 @@
       "single": "No shelf holds singles outside {sections}. Set the section of one singles shelf to “Everything else”.",
       "cd": "No shelf holds CDs outside {sections}. Set the section of one CD shelf to “Everything else”."
     },
+    "announce": "{title}: {place}, record {index} of {total}",
+    "announceOff": "{title}: {reason}",
     "position": "Record {index} of {total}, about {pct}% in from the left",
     "yearUnknown": "year unknown",
     "formatUnknown": "Format unknown",
