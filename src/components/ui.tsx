@@ -5,23 +5,29 @@
  */
 import type { ReactNode } from "react";
 
+/**
+ * Pills keep their label on one line, as in the Nogal mockup: rows of buttons
+ * wrap instead. A label that can be wider than a small phone's screen on its
+ * own adds max-sm:whitespace-normal where it's used.
+ */
+
 /** Primary: an ink pill with paper text. */
 export const btnPrimary =
-  "inline-flex items-center justify-center gap-2 rounded-pill bg-ink px-5 py-2.5 text-[15px] font-semibold text-paper hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill bg-ink px-5 py-2.5 text-[15px] font-semibold text-paper hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Secondary: an outlined ink pill on a transparent background. */
 export const btnSecondary =
-  "inline-flex items-center justify-center gap-2 rounded-pill border border-ink bg-transparent px-5 py-2.5 text-[15px] text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill border border-ink bg-transparent px-5 py-2.5 text-[15px] text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Small variants for dense places (sheets, lists). */
 export const btnPrimarySm =
-  "inline-flex items-center justify-center gap-1.5 rounded-pill bg-ink px-4 py-1.5 text-sm font-semibold text-paper hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-pill bg-ink px-4 py-1.5 text-sm font-semibold text-paper hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50";
 export const btnSecondarySm =
-  "inline-flex items-center justify-center gap-1.5 rounded-pill border border-ink bg-transparent px-4 py-1.5 text-sm text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border border-ink bg-transparent px-4 py-1.5 text-sm text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Destructive actions (replace a collection): an outlined danger pill, never the ink primary. */
 export const btnDangerSm =
-  "inline-flex items-center justify-center gap-1.5 rounded-pill border border-danger bg-transparent px-4 py-1.5 text-sm font-semibold text-danger hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border border-danger bg-transparent px-4 py-1.5 text-sm font-semibold text-danger hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50";
 
 /** A quiet text button. */
 export const btnText = "rounded-pill px-2 py-1 text-sm font-semibold text-ink underline-offset-2 hover:underline disabled:opacity-50";

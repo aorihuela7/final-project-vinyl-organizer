@@ -449,7 +449,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
           <div className="flex flex-wrap gap-2">
             {chosen && !preview?.media && onAddShelf && chosen.format_group !== "other" ? (
               // No shelf for its format yet: build one first (adding waits until the map is generated).
-              <button type="button" onClick={() => onAddShelf(chosen.format_group as ShelfMedia, chosen)} className={btnPrimary}>
+              <button type="button" onClick={() => onAddShelf(chosen.format_group as ShelfMedia, chosen)} className={`${btnPrimary} text-center max-sm:whitespace-normal`}>
                 {t(`add.addShelf.${chosen.format_group as ShelfMedia}`)}
               </button>
             ) : (

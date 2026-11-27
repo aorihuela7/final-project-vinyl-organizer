@@ -310,7 +310,7 @@ export function ShelfApp() {
           {/* The demo that couldn't load (busy for minutes, or no connection) gets a calm title, not "Something went wrong". */}
           <h1 className="font-display text-lg text-ink">{app.status.kind === "error" && app.status.retry === "demo" ? t("app.demoUnavailable") : t("app.errorTitle")}</h1>
           <p className="text-sm text-muted">{app.status.kind === "error" ? renderMsg(t, app.status.message) : t("app.nothingYet")}</p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => (app.status.kind === "error" && app.status.retry === "demo" ? app.startDemo() : window.location.reload())}
@@ -595,7 +595,7 @@ export function ShelfApp() {
                 <Banner key={o.media} className="flex flex-wrap items-center justify-between gap-2">
                   <span>{t(o.media === "single" ? "app.singlesOff" : o.media === "cd" ? "app.cdsWithoutShelf" : "app.lpsWithoutShelf", { count: o.noShelf })}</span>
                   {/* Shelves & order opens with one added, sized for them, as from "Add a new record". */}
-                  <button type="button" onClick={() => openPrepared("add", o.media, null)} className={btnPrimarySm}>
+                  <button type="button" onClick={() => openPrepared("add", o.media, null)} className={`${btnPrimarySm} text-center max-sm:whitespace-normal`}>
                     {t(`add.addShelf.${o.media}`)}
                   </button>
                 </Banner>

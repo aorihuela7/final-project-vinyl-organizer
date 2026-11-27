@@ -52,17 +52,18 @@ export function StartChoices({ title, notice, demo, onScratch, onImport, ready =
       </div>
 
       <div className="flex flex-col gap-3 lg:col-start-1 lg:row-start-2">
+        {/* Full width on phones, where "Experimentar a coleção de demonstração" can be wider than a small screen. */}
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           {"href" in demo ? (
-            <Link href={demo.href} className={btnPrimary}>
+            <Link href={demo.href} className={`${btnPrimary} text-center max-sm:whitespace-normal`}>
               {t("landing.tryDemo")}
             </Link>
           ) : (
-            <button type="button" onClick={demo.onClick} className={btnPrimary}>
+            <button type="button" onClick={demo.onClick} className={`${btnPrimary} text-center max-sm:whitespace-normal`}>
               {t("landing.tryDemo")}
             </button>
           )}
-          <button type="button" disabled={!ready} onClick={onScratch} className={btnSecondary}>
+          <button type="button" disabled={!ready} onClick={onScratch} className={`${btnSecondary} text-center max-sm:whitespace-normal`}>
             {t("zero.button")}
           </button>
         </div>

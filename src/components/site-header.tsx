@@ -11,6 +11,9 @@ import { START_TOUR_EVENT, helpHref } from "@/lib/tour";
 import { useI18n } from "@/i18n/client";
 import { LanguageSelect, LocaleSync } from "./language-select";
 
+/** Help, Sign in, and My shelf: quiet text buttons, a little narrower on phones. */
+const headerLink = "rounded-pill px-1.5 py-1.5 font-semibold whitespace-nowrap text-ink hover:underline sm:px-2";
+
 function Bar({ children }: { children?: ReactNode }) {
   return (
     <header className="bg-wall">
@@ -50,7 +53,8 @@ export function SiteHeader() {
 
   return (
     <Bar>
-      <nav className="flex items-center gap-3 text-[15px]" aria-label={t("header.account")}>
+      {/* On a small phone the nav may take two lines; each control keeps its label on one. */}
+      <nav className="flex flex-wrap items-center gap-2 text-[15px] sm:gap-3" aria-label={t("header.account")}>
         <LanguageSelect />
         <LocaleSync />
         <button
@@ -58,13 +62,13 @@ export function SiteHeader() {
           onClick={showHelp}
           data-tour="help"
           aria-label={t("header.helpLabel")}
-          className="rounded-pill px-2 py-1.5 font-semibold text-ink hover:underline"
+          className={headerLink}
         >
           {t("header.help")}
         </button>
         {isLoaded && isSignedIn ? (
           <>
-            <Link href="/app" className="rounded-pill px-2 py-1.5 font-semibold text-ink hover:underline">
+            <Link href="/app" className={headerLink}>
               {t("header.myShelf")}
             </Link>
             <UserButton />
@@ -72,12 +76,12 @@ export function SiteHeader() {
         ) : isLoaded ? (
           <>
             <SignInButton mode="modal">
-              <button type="button" className="rounded-pill px-2 py-1.5 font-semibold text-ink hover:underline">
+              <button type="button" className={headerLink}>
                 {t("header.signIn")}
               </button>
             </SignInButton>
             <SignUpButton mode="modal">
-              <button type="button" className="rounded-pill bg-ink px-4 py-1.5 font-semibold text-paper hover:bg-accent-hover">
+              <button type="button" className="rounded-pill bg-ink px-4 py-1.5 font-semibold whitespace-nowrap text-paper hover:bg-accent-hover">
                 {t("header.signUp")}
               </button>
             </SignUpButton>

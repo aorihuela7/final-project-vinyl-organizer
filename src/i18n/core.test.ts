@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatNumber, msg, renderMsg, translate, translator } from "./core";
+import { LOCALES, LOCALE_CODES, LOCALE_NAMES, formatNumber, msg, renderMsg, translate, translator } from "./core";
 
 describe("translate", () => {
   it("looks up dotted keys and fills placeholders", () => {
@@ -36,5 +36,15 @@ describe("messages", () => {
     const { t } = translator("en");
     const m = msg("notices.newPlaced", { count: 3, moves: msg("notices.moves", { count: 1 }) });
     expect(renderMsg(t, m)).toBe("3 new records are on your shelf now, with 1 move.");
+  });
+});
+
+describe("the language selector", () => {
+  it("names every language by its own name, with a short code for small phones", () => {
+    expect(LOCALES.map((l) => [LOCALE_NAMES[l], LOCALE_CODES[l]])).toEqual([
+      ["English", "EN"],
+      ["Español", "ES"],
+      ["Português", "PT"],
+    ]);
   });
 });

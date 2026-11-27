@@ -18,6 +18,9 @@ export const LOCALE_COOKIE = "locale";
 /** Each language by its own name, as the selector shows it. */
 export const LOCALE_NAMES: Record<Locale, string> = { en: "English", es: "Español", pt: "Português" };
 
+/** Each language's short code, for the selector on a small phone (its options keep the full names). */
+export const LOCALE_CODES: Record<Locale, string> = { en: "EN", es: "ES", pt: "PT" };
+
 /** BCP 47 tags for Intl and <html lang>. */
 export const LOCALE_TAGS: Record<Locale, string> = { en: "en", es: "es", pt: "pt-BR" };
 
