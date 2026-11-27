@@ -36,7 +36,7 @@ import { replacesCollection } from "@/lib/import/replace";
 import type { CollectionKind } from "@/lib/import/confirm";
 import { ConnectionLost, SESSION_RETRIES, onStepFailure } from "@/lib/import/retry";
 import { localizeShelfNames, placeSuggestionOf, samePlaceName } from "@/lib/shelf/localize";
-import { planRecompute, recomputeRemote, saveShelves, shelfKeys, type MapUndo, type RecomputePlan } from "@/lib/shelf/recompute";
+import { recomputeLocal, recomputeRemote, saveShelves, shelfKeys, undoLocal, type MapUndo, type RecomputePlan } from "@/lib/shelf/recompute";
 import {
   buildViews,
   computeInitial,
@@ -364,7 +364,8 @@ export function useShelfApp(startParam: string | null) {
   }, []);
 
   // ------------------------------------------------------------ local (demo)
-  const persistLocal = useCallback((next: AppData, event?: { kind: string; movedCount: number }) => {
+  /** Saves the browser demo; false (with a warning on screen) when this browser couldn't. */
+  const persistLocal = useCallback((next: AppData, event?: { kind: string; movedCount: number }): boolean => {
     const previous = loadLocal();
     const snapshot: LocalSnapshot = {
       version: 2,
@@ -375,7 +376,9 @@ export function useShelfApp(startParam: string | null) {
       events: [...(previous?.events ?? []), ...(event ? [{ ...event, at: new Date().toISOString() }] : [])].slice(-50),
       locations: next.locations ?? previous?.locations ?? [],
     };
-    if (!saveLocal(snapshot)) setNotice({ tone: "warning", msg: msg("notices.localSaveFailed") });
+    if (saveLocal(snapshot)) return true;
+    setNotice({ tone: "warning", msg: msg("notices.localSaveFailed") });
+    return false;
   }, [demoNames]);
 
   const startLocalDemo = useCallback(async () => {
@@ -1046,10 +1049,8 @@ export function useShelfApp(startParam: string | null) {
             SAVE_TIMEOUT_MS,
           );
         } else {
-          const plan = planRecompute(data, data.records, config);
-          const next: AppData = { ...data, config, placement: plan.target };
-          persistLocal(next, { kind: plan.event.kind, movedCount: plan.event.movedCount });
-          result = { next, plan };
+          // Saved in this browser first: when it can't be, its warning stays and nothing changes.
+          result = recomputeLocal(data, config, persistLocal);
         }
         if (!result) return false;
         if (alive.current) setData(result.next);
@@ -1109,9 +1110,10 @@ export function useShelfApp(startParam: string | null) {
           if (!result.saved) throw new Error("The map wasn't put back.");
           if (alive.current) setData(result.next);
         } else {
-          const next: AppData = { ...current, config: undo.config, placement };
-          persistLocal(next, { kind: "relayout", movedCount: back.length });
-          setData(next);
+          const result = undoLocal(current, undo, persistLocal);
+          // This browser couldn't save it: nothing changed, and its warning stays with the Undo, to try again.
+          if (!result) return void setNotice({ tone: "warning", msg: msg("notices.localSaveFailed"), undoLayout: undo });
+          setData(result.next);
         }
         setNotice({ tone: "info", msg: msg("notices.mapUndone") });
       } catch {

@@ -116,3 +116,30 @@ export async function recomputeRemote<D extends MapState>(
   const result = await saveShelves({ save: (signal) => io.save(plan.target, plan.event, signal), load: io.load }, config, shelfKeys(current.config), timeoutMs);
   return result.saved ? { next: result.next, plan } : null;
 }
+
+/** What the browser demo writes to its own log. */
+export type LocalEvent = { kind: string; movedCount: number };
+
+/**
+ * Generate map in the browser demo: the new map, once this browser has saved
+ * it. Null when it couldn't (storage full or blocked): nothing changes, and
+ * Shelves & order keeps the edits.
+ */
+export function recomputeLocal<D extends MapState>(data: D, config: ShelfConfig, save: (next: D, event: LocalEvent) => boolean): { next: D; plan: RecomputePlan } | null {
+  const plan = planRecompute(data, data.records, config);
+  const next = { ...data, config, placement: plan.target } as D;
+  return save(next, { kind: plan.event.kind, movedCount: plan.event.movedCount }) ? { next, plan } : null;
+}
+
+/**
+ * The Undo of a recompute in the browser demo: the map before it, once this
+ * browser has saved it. Null when it couldn't: nothing changes, and the Undo stays.
+ */
+export function undoLocal<D extends MapState>(data: D, undo: MapUndo, save: (next: D, event: LocalEvent) => boolean): { next: D; moves: Move[] } | null {
+  // Only records still in the collection: a sync may have removed some since.
+  const ids = new Set(data.records.map((r) => r.id));
+  const placement: Placement = new Map([...undo.placement].filter(([id]) => ids.has(id)));
+  const moves = undo.moves.map((m) => ({ recordId: m.recordId, from: m.to, to: m.from }));
+  const next = { ...data, config: undo.config, placement } as D;
+  return save(next, { kind: "relayout", movedCount: moves.length }) ? { next, moves } : null;
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Placement } from "@/lib/layout";
 import { computeInitial, newFurniture, relayoutMoves, resizeFurniture, type ShelfConfig, type StoredRecord } from "./model";
-import { recomputeRemote, saveLanded, type MapState, type RecomputeEvent } from "./recompute";
+import { planRecompute, recomputeLocal, recomputeRemote, saveLanded, undoLocal, type MapState, type RecomputeEvent } from "./recompute";
 
 const lp = (id: string, artist: string, year = 1970) =>
   ({ id, media: "vinyl", format_group: "lp", artist, title: "T", year, genre: "Rock", format_qty: 1 }) as unknown as StoredRecord;
@@ -153,5 +153,39 @@ describe("saveLanded: are the shelves on the server the ones just sent?", () => 
     // A first map: any shelves are new.
     expect(saveLanded(db.config, onScreen.config!, null)).toBe(true);
     expect(saveLanded(null, onScreen.config!, null)).toBe(false);
+  });
+});
+
+describe("Generate map in the browser demo", () => {
+  const records = lps(40);
+  const config = shelves(2, 1, 30);
+  const data = { records, config, placement: computeInitial(records, config).byPosition, fetchedAt: "x" };
+
+  it("changes nothing when this browser couldn't save it, so Shelves & order keeps the edits", () => {
+    const draft = { ...config, settings: { ...config.settings, sortLevels: ["year" as const] } };
+    expect(recomputeLocal(data, draft, () => false)).toBeNull();
+    expect(data.config).toBe(config);
+  });
+
+  it("gives the new map once it's saved, with what it moved and the map to go back to", () => {
+    const draft = { ...config, settings: { ...config.settings, sortLevels: ["year" as const] } };
+    const saved: Array<{ kind: string; movedCount: number }> = [];
+    const result = recomputeLocal(data, draft, (_next, event) => (saved.push(event), true));
+    expect(result?.next).toMatchObject({ config: draft, fetchedAt: "x" });
+    expect(result?.plan.before?.config).toBe(config);
+    expect(saved).toEqual([{ kind: "relayout", movedCount: result!.plan.moves.length }]);
+  });
+});
+
+describe("Undo of a recompute", () => {
+  it("changes nothing in the browser demo when it couldn't be saved", () => {
+    const records = lps(20);
+    const config = shelves(2, 1, 15);
+    const placement = computeInitial(records, config).byPosition;
+    const data = { records, config, placement };
+    const plan = planRecompute(data, records, shelves(2, 1, 12));
+    expect(undoLocal({ ...data, config: shelves(2, 1, 12), placement: plan.target }, { ...plan.before!, moves: plan.moves }, () => false)).toBeNull();
+    const result = undoLocal({ ...data, config: shelves(2, 1, 12), placement: plan.target }, { ...plan.before!, moves: plan.moves }, () => true);
+    expect(result?.next.placement).toEqual(placement);
   });
 });
