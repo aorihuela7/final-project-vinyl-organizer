@@ -96,11 +96,11 @@ test("an open demo tab refreshes records added by hand one at a time, oldest fir
   await page.waitForTimeout(500);
   expect(asked).toEqual([709, 708]);
 
-  // A minute later, coming back to the tab: the two left behind go first.
+  // A minute later, coming back to the tab: the two left behind, oldest first (the one refreshed a minute ago waits).
   allowed = 10;
   await page.clock.fastForward(61_000);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect.poll(() => asked).toEqual([709, 708, 708, 707, 709]);
+  await expect.poll(() => asked).toEqual([709, 708, 708, 707]);
   await page.getByLabel("Search for an artist or a title in your collection").fill("fresh 707");
   await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("Fresh 707");
 });

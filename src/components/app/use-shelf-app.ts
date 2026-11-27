@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncE
 import { useAuth, useClerk } from "@clerk/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO, ZERO_START, isZeroStart } from "@/lib/config";
-import { FRESHNESS_CHECK_MS, createAutoRetry, isStale, oldestFetch } from "@/lib/freshness";
+import { FRESHNESS_CHECK_MS, REFRESH_AFTER_MS, createAutoRetry, isStale, oldestFetch } from "@/lib/freshness";
 import { knownSignedOut } from "@/lib/auth-hint";
 import { useClerkFailed } from "../use-clerk-failed";
 import { NO_NOTICES, noticeSlots, type NoticeAction, type NoticeSlots } from "@/lib/notice-queue";
@@ -461,9 +461,9 @@ export function useShelfApp(startParam: string | null) {
 
   /**
    * Re-fetches the demo when the browser copy is older than 6 hours, keeping the shelves. Records added by hand
-   * stay, and their Discogs data is refreshed too, one at a time and oldest first (a visitor may fetch only so many
-   * releases a minute): once one is refused, the rest wait for the next refresh, and the copy counts as old as the
-   * oldest record it keeps, so that refresh comes in time.
+   * stay, and their Discogs data is refreshed too (those refreshed over an hour ago), one at a time and oldest first:
+   * a visitor may fetch only so many releases a minute, so once that's refused, or Discogs is busy, the rest wait for
+   * the next refresh. The copy counts as old as the oldest record it keeps, so that refresh comes in time.
    */
   const refreshLocalDemo = useCallback(
     async (snapshot: LocalSnapshot) => {
@@ -476,17 +476,19 @@ export function useShelfApp(startParam: string | null) {
         const refreshed = new Map<string, StoredRecord>();
         const gone = new Set<string>();
         const fetchedOf = (r: StoredRecord) => Date.parse(r.synced_at ?? snapshot.fetchedAt) || 0;
-        const added = snapshot.records.filter((r) => r.origin === "added").sort((a, b) => fetchedOf(a) - fetchedOf(b));
+        const due = Date.now() - REFRESH_AFTER_MS;
+        const added = snapshot.records.filter((r) => r.origin === "added" && fetchedOf(r) < due).sort((a, b) => fetchedOf(a) - fetchedOf(b));
         for (const r of added) {
           if (!wanted()) return;
           try {
             const { record, fetchedAt } = await api<{ record: RecordInput; fetchedAt?: string }>(`/api/discogs/release?id=${r.discogs_release_id}`);
             refreshed.set(r.id, { ...record, id: r.id, origin: "added", synced_at: fetchedAt ?? new Date().toISOString() });
           } catch (err) {
-            // Gone from Discogs: its data can't be kept fresh, so it goes, as in an account. Anything else (too many
-            // in a minute, Discogs busy): the rest keep their copy until the next refresh.
+            // Gone from Discogs: its data can't be kept fresh, so it goes, as in an account. Too many in a minute, or
+            // Discogs busy: the rest keep their copy until the next refresh. Anything else (this release can't be
+            // served right now, no connection): this one keeps its copy, and the next ones are still tried.
             if (err instanceof ApiError && err.code === "release_not_found") gone.add(r.id);
-            else break;
+            else if (err instanceof ApiError && (err.status === 429 || err.code === "discogs_busy")) break;
           }
         }
         if (!wanted()) return;

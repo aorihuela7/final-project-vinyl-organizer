@@ -183,7 +183,7 @@ describe("a sync's records added by hand", () => {
     return steps;
   }
 
-  it("are all refreshed after the pages, oldest first, a few per step, so nothing is older than the sync", async () => {
+  it("are all refreshed after the pages, oldest first, a few per step", async () => {
     // Twelve records added over the last day, the last one five hours after the last sync (two hours old).
     const records = Array.from({ length: 11 }, (_, i) => added(i, at(-(20 - i) * HOUR)));
     const { client, db } = account([...records, added(11, at(-2 * HOUR))]);
@@ -229,6 +229,30 @@ describe("a sync's records added by hand", () => {
     expect(steps.map((s) => s.job.status)).toEqual(["running", "running", "running", "running", "running", "done"]);
     expect(steps[1]!.retryAfterMs).toBe(4000);
     expect(db.tables.collections![0]!.last_synced_at).toBe(at(-7 * HOUR));
+  });
+
+  it("refreshed less than an hour before the sync are left for the next one, and its sync time says how old they are", async () => {
+    // "Update now" half an hour after a sync that refreshed one record, and a record added ten minutes ago.
+    const { client, db } = account([added(1, at(-30 * 60_000)), added(2, at(-10 * 60_000)), added(3, at(-7 * HOUR))]);
+    vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([1, 2], 1, 2));
+    vi.mocked(discogs.getRelease).mockImplementation(async (id) => release(id));
+    const steps = await run(client);
+    expect(steps.at(-1)!.job.status).toBe("done");
+    expect(vi.mocked(discogs.getRelease).mock.calls.map(([id]) => id)).toEqual([503]);
+    expect(db.tables.collections![0]!.last_synced_at).toBe(at(-30 * 60_000));
+  });
+
+  it("pass over a release Discogs can't serve right now, so it doesn't hold up the others", async () => {
+    const { client, db } = account([added(1, at(-9 * HOUR)), added(2, at(-8 * HOUR)), added(3, at(-7 * HOUR))]);
+    vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([1, 2], 1, 2));
+    vi.mocked(discogs.getRelease).mockImplementation(async (id) => (id === 501 ? Promise.reject(new DiscogsError("Discogs isn't responding.", 502)) : release(id)));
+    const steps = await run(client);
+    expect(steps.at(-1)!.job.status).toBe("done");
+    expect(vi.mocked(discogs.getRelease).mock.calls.map(([id]) => id)).toEqual([501, 502, 503]);
+    expect(db.tables.records!.find((r) => r.id === "a2")!.title).toBe("Fresh 502");
+    // The one passed over stays as it was, and the collection is as old as it: the next sync tries it again.
+    expect(db.tables.records!.find((r) => r.id === "a1")!.title).toBe("a1");
+    expect(db.tables.collections![0]!.last_synced_at).toBe(at(-9 * HOUR));
   });
 
   it("keep going while Discogs refuses only now and then", async () => {

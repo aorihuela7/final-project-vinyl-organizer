@@ -97,3 +97,10 @@ export function oldestFetch(times: ReadonlyArray<string | null | undefined>, unk
   }
   return Number.isFinite(oldest) ? new Date(oldest).toISOString() : unknown;
 }
+
+/**
+ * Records added by hand refreshed less than this long ago are left for the
+ * next update: an update tried again soon after one that left a record
+ * behind (or "Update now" right after a sync) doesn't fetch them all again.
+ */
+export const REFRESH_AFTER_MS = 60 * 60 * 1000;

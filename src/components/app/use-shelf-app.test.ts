@@ -376,9 +376,22 @@ describe("records added by hand stay within six hours", () => {
       await vi.advanceTimersByTimeAsync(31_000);
       browser.window.dispatchEvent(new Event("focus"));
       await settle();
-      // The two left behind go first.
-      expect(releases().slice(2)).toEqual([708, 707, 709]);
+      // The two left behind, oldest first; the one refreshed a minute ago waits for a later refresh.
+      expect(releases().slice(2)).toEqual([708, 707]);
       expect(Date.now() - Date.parse(app.result().data!.fetchedAt!)).toBeLessThan(HOUR);
+      app.unmount();
+    });
+
+    it("passes over one Discogs can't serve right now, and still refreshes the others", async () => {
+      env.auth = signedOut();
+      savedDemo();
+      routes((id) => (id === 708 ? json({ code: "discogs_down" }, 502) : fresh(id)));
+      const app = open();
+      await settle();
+      expect(releases()).toEqual([709, 708, 707]);
+      expect(app.result().data?.records.find((r) => r.id === "a7")?.title).toBe("Fresh 707");
+      // It keeps its copy, so the demo counts as old as it, and is refreshed again after a wait.
+      expect(app.result().data?.fetchedAt).toBe(at(-8 * HOUR));
       app.unmount();
     });
 
