@@ -99,6 +99,12 @@ test("a format without a shelf gets one from the map, ready in Shelves & order",
   await page.getByRole("button", { name: "Add a CD shelf" }).click();
   await expect(page.getByText("Your new shelf is open here. Adjust it if you need to, then generate the map.")).toBeInViewport();
   await expect(page.getByRole("combobox", { name: "Holds" })).toHaveValue("cd");
+  // Back on the map without generating, and the same button again: the shelf already added opens, not a second one.
+  await page.getByRole("button", { name: "Map", exact: true }).click();
+  await page.getByRole("button", { name: "Add a CD shelf" }).click();
+  await expect(page.getByText("Your new shelf is open here. Adjust it if you need to, then generate the map.")).toBeInViewport();
+  await expect(page.getByRole("combobox", { name: "Holds" })).toHaveValue("cd");
+  await expect(page.getByRole("article", { name: /^CD shelf/ })).toHaveCount(1);
   await page.getByRole("button", { name: "Generate map" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Recompute" }).press("Enter");
   await expect(page.getByRole("region", { name: /^CD shelf/ })).toBeVisible();

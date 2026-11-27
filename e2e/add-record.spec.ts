@@ -201,6 +201,14 @@ test("a full shelf: adding names what would fall off, offers to make room first,
   await expect(page.getByText("Record added. “Kind Of Blue” no longer fits on your shelves.")).toBeAttached();
   await add.getByRole("button", { name: "See the moves" }).click();
   await expect(add.getByRole("listitem").filter({ hasText: "Miles Davis, Kind Of Blue: from Bench, off the shelves (no room)" })).toBeVisible();
+  const offTheShelf = page.getByText("1 record isn't on the shelf because it doesn't fit.", { exact: false });
+  await expect(offTheShelf).toBeAttached();
+
+  // Undo takes it out again, and the record it pushed off goes back where it was: there's room for it again.
+  await add.getByRole("button", { name: "Undo" }).click();
+  await expect(add.getByText("Undone: “Sunday At The Village Vanguard” is off your shelf, and everything is back where it was.")).toBeVisible();
+  await expect(offTheShelf).toHaveCount(0);
+  await expect(page.getByText("2 records, sorted by artist", { exact: false })).toBeAttached();
 
   // It sorts last: no room for it at all, and nothing says "1 move".
   await add.getByRole("searchbox").fill("jazz");

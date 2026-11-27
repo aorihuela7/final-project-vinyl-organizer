@@ -256,3 +256,78 @@ test("unsaved shelf edits survive leaving the app, by the back button or a full 
   await expect(page.getByRole("article", { name: "Living room" })).toBeVisible();
   await expect(page.getByText("Unsaved changes", { exact: false })).toHaveCount(0);
 });
+
+/** The rows under "Your shelves", top to bottom: shelf names, and removed shelves in parentheses. */
+function rowsOnScreen(page: Page) {
+  return page
+    .locator('[aria-labelledby="shelves-heading"]')
+    .locator('[id^="shelf-card-"], span[id^="removed-"]')
+    .evaluateAll((rows) => rows.map((row) => (row.id.startsWith("removed-") ? `(${row.textContent?.match(/“(.+)”/)?.[1]})` : row.getAttribute("aria-label"))));
+}
+
+test("removed shelves keep their rows, and unsaved edits follow the language without counting it as a change", async ({ page }) => {
+  await seed(page);
+  await openSetup(page);
+  // Studio, then Living room above it: each removed shelf stays where its card was.
+  await page.getByRole("button", { name: "Remove Studio" }).click();
+  await page.getByRole("button", { name: "Remove Living room" }).click();
+  await expect.poll(() => rowsOnScreen(page)).toEqual(["(Living room)", "(Studio)", "Singles box"]);
+  // Undone one by one, the shelves come back in their order: nothing left to save.
+  await page.locator("#undo-remove-s1").click();
+  await expect.poll(() => rowsOnScreen(page)).toEqual(["(Living room)", "Studio", "Singles box"]);
+  await page.locator("#undo-remove-s0").click();
+  await expect.poll(() => rowsOnScreen(page)).toEqual(["Living room", "Studio", "Singles box"]);
+  await expect(page.getByText("Unsaved changes", { exact: false })).toHaveCount(0);
+
+  // An edit started in English, then the language changes: the shelves' automatic names follow it.
+  await page.getByRole("article", { name: "Living room" }).getByRole("button", { name: "Edit" }).click();
+  const perCompartment = page.getByRole("spinbutton", { name: "Records per compartment" });
+  await perCompartment.fill("12");
+  await perCompartment.press("Enter");
+  await expect(page.getByText("Unsaved changes: generate the map to save them.")).toBeVisible();
+  await page.getByLabel("Language").selectOption("es");
+  await expect(page.getByRole("heading", { name: "Sala", level: 3 })).toBeVisible();
+  await expect(page.getByText("Cambios sin guardar: genera el mapa para guardarlos.")).toBeVisible();
+  // Putting the edit back leaves nothing to save: the old language's names weren't a change.
+  const discos = page.getByRole("spinbutton", { name: "Discos por compartimiento" });
+  await discos.fill("10");
+  await discos.press("Enter");
+  await expect(page.getByText("Cambios sin guardar", { exact: false })).toHaveCount(0);
+});
+
+test("a recompute's Undo drops the edits made on the recomputed shelves", async ({ page }) => {
+  await seed(page);
+  await openSetup(page);
+  await page.getByRole("combobox", { name: "First by" }).selectOption("title");
+  await press(page.getByRole("button", { name: "Generate map" }));
+  await page.getByRole("dialog").getByRole("button", { name: "Recompute" }).press("Enter");
+  await expect(page.getByText(/^Map updated/)).toBeVisible();
+
+  // An edit on the recomputed shelves, then Undo on the map: the edit was made on shelves that are gone.
+  await page.getByRole("button", { name: "Shelves & order", exact: true }).click();
+  await page.getByRole("button", { name: "Remove Studio" }).click();
+  await page.getByRole("button", { name: "Map", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Shelves & order ?\(unsaved changes\)$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("Undone: the map is back to how it was.")).toBeVisible();
+  await page.getByRole("button", { name: "Shelves & order", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "First by" })).toHaveValue("artist");
+  await expect(page.getByRole("article", { name: "Studio" })).toBeVisible();
+  await expect(page.getByText("Unsaved changes", { exact: false })).toHaveCount(0);
+});
+
+test("with thickness by format, the compartment view counts places, as the map does", async ({ page }) => {
+  await seed(page);
+  await openSetup(page);
+  await page.getByRole("checkbox", { name: /Count double albums/ }).check();
+  await press(page.getByRole("button", { name: "Generate map" }));
+  await page.getByRole("dialog").getByRole("button", { name: "Recompute" }).press("Enter");
+  await expect(page.getByText(/^Map updated/)).toBeVisible();
+  // Five LPs, two of them double albums, in the first compartment: 7 places of 10.
+  const first = page.getByRole("region", { name: "Living room" }).locator("[data-slot]").first();
+  await expect(first).toContainText("7 of 10");
+  await first.getByRole("button").first().click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText("5 records, 7 of 10 places")).toBeVisible();
+  await expect(sheet.getByText("7 of 10", { exact: true })).toBeVisible();
+});
