@@ -695,17 +695,17 @@
     "cd": "CD"
   },
   "temp": {
-    "takenOut": "Lo sacaste a {location}. Su lugar en la repisa queda reservado.",
+    "takenOut": "Lo sacaste: {location}. Su lugar en la repisa queda reservado.",
     "putBack": "De vuelta en la repisa. Su lugar está resaltado en el mapa.",
     "failed": "No se pudo guardar. Intenta de nuevo.",
-    "outBanner": "Fuera de la repisa: en {location}.",
-    "outHint": "Su lugar queda reservado. Cuando vuelva, ponlo en el compartimiento de arriba, entre los discos de cada lado.",
+    "outBanner": "Fuera de la repisa: {location}.",
+    "outHint": "Su lugar queda reservado. Cuando vuelva, ponlo en {place}, entre los discos de cada lado.",
     "putBackButton": "Devolverlo",
     "takeOut": "Sacarlo…",
     "chooseTitle": "¿A dónde va?",
     "suggestions": {
       "turntable": "Junto al tocadiscos",
-      "gigBag": "Bolso de las fechas",
+      "gigBag": "Bolso de DJ",
       "discards": "Caja de descartes",
       "display": "En exhibición",
       "pile": "Pila sin ordenar"
@@ -713,11 +713,11 @@
     "otherPlaceholder": "Ponle nombre al lugar",
     "confirm": "Sacarlo",
     "panelTitle": {
-      "one": "{count} disco fuera de la repisa",
-      "other": "{count} discos fuera de la repisa"
+      "one": "{count} disco sacado",
+      "other": "{count} discos sacados"
     },
     "show": "Ver",
-    "searchOut": "En {location}. Su lugar: {place}",
+    "searchOut": "{location}. Su lugar: {place}",
     "elsewhere": "Otro lugar"
   },
   "guest": {

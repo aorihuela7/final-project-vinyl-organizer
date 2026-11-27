@@ -198,9 +198,9 @@
     "replaceDemoFailed": "Não foi possível carregar a coleção demo agora. Sua coleção atual não mudou.",
     "mapGeneratedEmpty": "Mapa gerado. Sua estante está pronta para o seu primeiro disco.",
     "undone": "Desfeito: “{title}” saiu da sua estante e tudo voltou ao lugar.",
-    "removed": "“{title}” saiu da sua estante. Nenhum outro disco se moveu e nada mudou no Discogs.",
+    "removed": "“{title}” foi removido da sua estante. Nenhum outro disco se moveu e nada mudou no Discogs.",
     "removedScratch": "“{title}” foi removido da sua estante. Nenhum outro disco se moveu.",
-    "removeFailed": "Não foi possível tirar o disco. Tente de novo.",
+    "removeFailed": "Não foi possível remover o disco. Tente de novo.",
     "syncPaused": "A conexão caiu, então a atualização do Discogs pausou. Ela continua quando você voltar a ficar on-line."
   },
   "demo": {
@@ -526,10 +526,10 @@
     "disc": "Disco {n}",
     "emptyTitle": "Encontre um disco",
     "emptyText": "Busque um artista ou um título para ver onde está um disco, os discos de cada lado e a lista de faixas. Toque ou clique em um nicho para ver o que tem dentro.",
-    "remove": "Tirar da minha coleção",
-    "removeConfirm": "Tirar “{title}” da sua coleção? O lugar dele na estante fica livre. Nada muda no Discogs.",
+    "remove": "Remover da minha coleção",
+    "removeConfirm": "Remover “{title}” da sua coleção? O lugar dele na estante fica livre. Nada muda no Discogs.",
     "removeConfirmScratch": "Remover “{title}” da sua coleção? O lugar dele na estante fica livre.",
-    "removeYes": "Tirar"
+    "removeYes": "Remover"
   },
   "rail": {
     "label": "Seus {media} de {first} a {last}",
@@ -695,17 +695,17 @@
     "cd": "CDs"
   },
   "temp": {
-    "takenOut": "Você tirou o disco para {location}. O lugar dele na estante fica reservado.",
+    "takenOut": "Você tirou o disco: {location}. O lugar dele na estante fica reservado.",
     "putBack": "De volta à estante. O lugar dele está destacado no mapa.",
     "failed": "Não foi possível salvar. Tente de novo.",
-    "outBanner": "Fora da estante: em {location}.",
-    "outHint": "O lugar dele fica reservado. Quando voltar, coloque no nicho acima, entre os discos de cada lado.",
+    "outBanner": "Fora da estante: {location}.",
+    "outHint": "O lugar dele fica reservado. Quando ele voltar, coloque em {place}, entre os discos de cada lado.",
     "putBackButton": "Devolver",
     "takeOut": "Tirar…",
     "chooseTitle": "Para onde ele vai?",
     "suggestions": {
       "turntable": "Ao lado do toca-discos",
-      "gigBag": "Bolsa dos shows",
+      "gigBag": "Bolsa de DJ",
       "discards": "Caixa de descarte",
       "display": "Em exposição",
       "pile": "Pilha sem ordem"
@@ -713,11 +713,11 @@
     "otherPlaceholder": "Dê um nome ao lugar",
     "confirm": "Tirar",
     "panelTitle": {
-      "one": "{count} disco fora da estante",
-      "other": "{count} discos fora da estante"
+      "one": "{count} disco retirado",
+      "other": "{count} discos retirados"
     },
     "show": "Ver",
-    "searchOut": "Em {location}. O lugar dele: {place}",
+    "searchOut": "{location}. O lugar dele: {place}",
     "elsewhere": "Outro lugar"
   },
   "guest": {

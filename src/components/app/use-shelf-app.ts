@@ -36,7 +36,7 @@ import { replacesCollection } from "@/lib/import/replace";
 import type { CollectionKind } from "@/lib/import/confirm";
 import { ConnectionLost, SESSION_RETRIES, onStepFailure } from "@/lib/import/retry";
 import { withTimeout } from "@/lib/timeout";
-import { localizeShelfNames } from "@/lib/shelf/localize";
+import { localizeShelfNames, placeSuggestionOf, samePlaceName } from "@/lib/shelf/localize";
 import {
   buildViews,
   computeInitial,
@@ -1244,7 +1244,8 @@ export function useShelfApp(startParam: string | null) {
       if (!data || !trimmed) return null;
       setBusy(true);
       try {
-        let location = (data.locations ?? []).find((l) => l.name.toLocaleLowerCase() === trimmed.toLocaleLowerCase());
+        // The same place in any language ("Gig bag" is the "Bolso de DJ" picked in Spanish), so it isn't made twice.
+        let location = (data.locations ?? []).find((l) => samePlaceName(l.name, trimmed));
         if (mode === "remote" && supabase && userId) {
           if (!location) location = await ensureLocationRemote(supabase, userId, trimmed);
           await setRecordLocationRemote(supabase, recordId, location.id);
@@ -1257,7 +1258,9 @@ export function useShelfApp(startParam: string | null) {
         const next: AppData = { ...data, records, locations };
         if (mode !== "remote") persistLocal(next);
         setData(next);
-        setNotice({ tone: "info", msg: msg("temp.takenOut", { location: found.name }) });
+        // A suggested place is said in the language shown when the notice is read.
+        const suggestion = placeSuggestionOf(found.name);
+        setNotice({ tone: "info", msg: msg("temp.takenOut", { location: suggestion ? msg(`temp.suggestions.${suggestion}`) : found.name }) });
         return found;
       } catch (err) {
         setNotice({ tone: "warning", msg: errorMsg(err, msg("temp.failed"), msg("errors.offlineSave")) });

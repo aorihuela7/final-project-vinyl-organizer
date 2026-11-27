@@ -173,13 +173,13 @@ test("a record taken out to a temporary location shows where it is, and goes bac
   const card = recordCard(page);
   await card.getByRole("button", { name: "Take it out…" }).click();
   await card.getByRole("button", { name: "Gig bag" }).click();
-  await expect(card.getByText("Out of the shelf: in Gig bag.")).toBeVisible();
+  await expect(card.getByText("Out of the shelf: Gig bag.")).toBeVisible();
   // It stays out after a reload, listed by place.
   await page.reload();
-  await expect(page.getByText("1 record out of the shelf")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("1 record taken out")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Put it back" }).first().click();
   await expect(page.getByText(/Back on the shelf/)).toBeVisible();
-  await expect(page.getByText("1 record out of the shelf")).toHaveCount(0);
+  await expect(page.getByText("1 record taken out")).toHaveCount(0);
 });
 
 test("guest mode: a read-only link shows the shelf without an account, until it's turned off", async ({ page, browser }, testInfo) => {

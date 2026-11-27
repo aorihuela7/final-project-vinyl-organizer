@@ -2,13 +2,16 @@
 
 import { useState } from "react";
 import { displayArtist } from "@/lib/layout";
+import { PLACE_SUGGESTIONS, localizePlaceName, placeSuggestionOf } from "@/lib/shelf/localize";
 import type { StoredRecord, TempLocation } from "@/lib/shelf/model";
 import { useI18n } from "@/i18n/client";
 import { Banner, btnPrimarySm, btnSecondarySm, btnText, card, input } from "../ui";
 
-const SUGGESTIONS = ["turntable", "gigBag", "discards", "display", "pile"] as const;
-
-/** "Where is it going?": the places already used, a few suggestions, or a new name. */
+/**
+ * "Where is it going?": the places already used, a few suggestions, or a new
+ * name. Every name shows in the current language (a place picked as "Bolso de
+ * DJ" reads "Gig bag" in English), and a suggestion already used isn't offered twice.
+ */
 export function TakeOutChooser({
   locations,
   busy,
@@ -20,10 +23,15 @@ export function TakeOutChooser({
   onChoose: (name: string) => void;
   onCancel: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [name, setName] = useState("");
-  const used = new Set(locations.map((l) => l.name.toLocaleLowerCase()));
-  const options = [...locations.map((l) => l.name), ...SUGGESTIONS.map((s) => t(`temp.suggestions.${s}`)).filter((n) => !used.has(n.toLocaleLowerCase()))];
+  const usedSuggestions = new Set(locations.map((l) => placeSuggestionOf(l.name)));
+  const shown = [
+    ...locations.map((l) => localizePlaceName(l.name, locale)),
+    ...PLACE_SUGGESTIONS.filter((s) => !usedSuggestions.has(s)).map((s) => t(`temp.suggestions.${s}`)),
+  ];
+  // The same name twice (a place picked in two languages before names followed the language) is offered once.
+  const options = shown.filter((option, i) => shown.findIndex((o) => o.toLocaleLowerCase() === option.toLocaleLowerCase()) === i);
   return (
     <div className="flex flex-col gap-2 rounded-card border border-input-line p-3">
       <p className="text-sm font-semibold text-ink">{t("temp.chooseTitle")}</p>
@@ -65,14 +73,15 @@ export function TakeOutChooser({
   );
 }
 
-/** Shown in the record card while the record is out. */
-export function OutBanner({ location, busy, onPutBack }: { location: TempLocation; busy: boolean; onPutBack?: () => void }) {
-  const { t } = useI18n();
+/** Shown in the record card while the record is out: where it is, and where it goes back (`place`, its compartment). */
+export function OutBanner({ location, place, busy, onPutBack }: { location: TempLocation; place: string | null; busy: boolean; onPutBack?: () => void }) {
+  const { t, locale } = useI18n();
   return (
     <Banner className="mx-[18px] flex flex-wrap items-center justify-between gap-2">
       <span className="min-w-[12rem] flex-1">
-        <strong className="block">{t("temp.outBanner", { location: location.name })}</strong>
-        <span className="text-muted">{t("temp.outHint")}</span>
+        <strong className="block">{t("temp.outBanner", { location: localizePlaceName(location.name, locale) })}</strong>
+        {/* Named, not "the compartment above": at the shelf, with the record in hand, "above" reads as one row up. */}
+        {place && <span className="text-muted">{t("temp.outHint", { place })}</span>}
       </span>
       {onPutBack && (
         <button type="button" disabled={busy} onClick={onPutBack} className={btnPrimarySm}>
@@ -97,17 +106,19 @@ export function OutOfShelfPanel({
   onPutBack: (id: string) => void;
   onShow: (id: string) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const out = records.filter((r) => r.temp_location_id);
   if (out.length === 0) return null;
-  const byPlace = locations.map((l) => ({ location: l, items: out.filter((r) => r.temp_location_id === l.id) })).filter((g) => g.items.length > 0);
+  const byPlace = locations
+    .map((l) => ({ location: l, name: localizePlaceName(l.name, locale), items: out.filter((r) => r.temp_location_id === l.id) }))
+    .filter((g) => g.items.length > 0);
   return (
     <details className={`${card} p-3`} open={out.length <= 3}>
       <summary className="cursor-pointer font-display text-lg text-ink">{t("temp.panelTitle", { count: out.length })}</summary>
       <div className="mt-2 grid gap-3">
-        {byPlace.map(({ location, items }) => (
-          <section key={location.id} aria-label={location.name}>
-            <h3 className="mb-1 border-b-2 border-brass pb-0.5 text-[13px] font-semibold text-muted">{location.name}</h3>
+        {byPlace.map(({ location, name, items }) => (
+          <section key={location.id} aria-label={name}>
+            <h3 className="mb-1 border-b-2 border-brass pb-0.5 text-[13px] font-semibold text-muted">{name}</h3>
             <ul className="grid gap-1">
               {items.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center gap-2 text-sm">

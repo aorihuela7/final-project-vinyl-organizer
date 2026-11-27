@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { displayArtist } from "@/lib/layout";
 import { SEARCH_LIMIT, searchRecords, shelfRank } from "@/lib/search";
 import { offMapText, slotTitle } from "@/lib/shelf/describe";
+import { localizePlaceName } from "@/lib/shelf/localize";
 import { mediaInShelfOrder, offMapReasons, type MediaView, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
 import { useI18n } from "@/i18n/client";
 import { btnSecondary } from "../ui";
@@ -122,7 +123,7 @@ export function SearchPanel({
       const furniture = config.furniture.find((f) => f.key === loc.slot.shelfKey);
       const place = slotTitle(loc.slot, furniture, t);
       const out = r.temp_location_id ? locations.find((l) => l.id === r.temp_location_id) : undefined;
-      if (out) return t("temp.searchOut", { location: out.name, place });
+      if (out) return t("temp.searchOut", { location: localizePlaceName(out.name, tr.locale), place });
       return t("search.where", { place, pct: Math.round(loc.fraction * 100) });
     }
     // Off the map: the same reasons as the map's banners.

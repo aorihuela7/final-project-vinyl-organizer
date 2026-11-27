@@ -60,7 +60,7 @@ async function takeOut(page: Page, nth: number) {
   const card = recordCard(page);
   await card.getByRole("button", { name: "Take it out…" }).click();
   await card.getByRole("button", { name: "Gig bag" }).click();
-  await expect(card.getByText("Out of the shelf: in Gig bag.")).toBeVisible();
+  await expect(card.getByText("Out of the shelf: Gig bag.")).toBeVisible();
   // On phones the card is a sheet over the map.
   if (await page.getByRole("dialog").count()) await page.getByRole("dialog").getByRole("button", { name: "Close" }).first().click();
 }
@@ -76,11 +76,11 @@ test("two demo tabs keep each other's changes", async ({ page, context }) => {
 
   // One tab takes a record out: the other shows it without reloading.
   await takeOut(page, 0);
-  await expect(other.getByText("1 record out of the shelf")).toBeVisible();
+  await expect(other.getByText("1 record taken out")).toBeVisible();
   // The other tab takes out another one: neither change is lost.
   await takeOut(other, 1);
-  await expect(other.getByText("2 records out of the shelf")).toBeVisible();
-  await expect(page.getByText("2 records out of the shelf")).toBeVisible();
+  await expect(other.getByText("2 records taken out")).toBeVisible();
+  await expect(page.getByText("2 records taken out")).toBeVisible();
   await page.reload();
-  await expect(page.getByText("2 records out of the shelf")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("2 records taken out")).toBeVisible({ timeout: 60_000 });
 });
