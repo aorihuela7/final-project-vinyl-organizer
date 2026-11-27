@@ -35,6 +35,16 @@ describe.each([
   });
 });
 
+describe.each([
+  ["en", en],
+  ["es", es],
+  ["pt", pt],
+])("the %s strings", (_name, dict) => {
+  it("never join their parts with a middle dot", () => {
+    expect(keysOf(dict).filter((key) => JSON.stringify(leaf(dict, key)).includes("·"))).toEqual([]);
+  });
+});
+
 describe("translations", () => {
   it("formats numbers and plurals per language", () => {
     expect(translate("es", "common.records", { count: 1392 })).toBe("1.392 discos");

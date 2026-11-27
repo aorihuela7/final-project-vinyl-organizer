@@ -1,7 +1,12 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { SignUp } from "@clerk/nextjs";
+import { getTranslator } from "@/i18n/server";
 
-export const metadata = { title: "Sign up" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getTranslator();
+  return { title: t("header.signUp") };
+}
 
 export default function SignUpPage() {
   return (

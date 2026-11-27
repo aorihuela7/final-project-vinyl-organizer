@@ -6,18 +6,19 @@ import { SiteHeader, SiteHeaderFallback } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { InlineScript } from "@/components/inline-script";
 import { I18nProvider } from "@/i18n/client";
-import { getLocale } from "@/i18n/server";
+import { getLocale, getTranslator } from "@/i18n/server";
 import { LOCALE_COOKIE } from "@/i18n/core";
-import { APP_NAME, APP_PITCH } from "@/lib/config";
+import { APP_NAME } from "@/lib/config";
 import "./globals.css";
 
 const belleza = Belleza({ weight: "400", subsets: ["latin", "latin-ext"], variable: "--font-belleza", display: "swap" });
 const nunito = Nunito_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-nunito", display: "swap" });
 
-export const metadata: Metadata = {
-  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
-  description: APP_PITCH,
-};
+/** The description in the visitor's language; each page's title is followed by the app's name. */
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getTranslator();
+  return { title: { default: APP_NAME, template: `%s – ${APP_NAME}` }, description: t("meta.pitch") };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

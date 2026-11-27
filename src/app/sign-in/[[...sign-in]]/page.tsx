@@ -1,7 +1,12 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { SignIn } from "@clerk/nextjs";
+import { getTranslator } from "@/i18n/server";
 
-export const metadata = { title: "Sign in" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getTranslator();
+  return { title: t("header.signIn") };
+}
 
 export default function SignInPage() {
   return (

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "pitch": "Model your real record shelf, compartment by compartment, and always know where every record is and where the next one goes.",
+    "pitch": "Model your real shelf, compartment by compartment. The app works out where every record is, so you never place them one by one.",
     "myShelf": "My shelf"
   },
   "common": {
@@ -132,10 +132,10 @@
     "noAccount": "No account needed for the demo. Sign up only when you want to save.",
     "importTitle": "Import your collection from Discogs",
     "heroLabel": "An example shelf",
-    "heroCaption": "Every compartment shows its letters and how full it is. Search for a record and the app shows the compartment, how far in it is, and the records on each side.",
+    "heroCaption": "Every compartment shows its letters and how full it is. Search for a record and the app shows the compartment, how far from the left it is, and the records on each side.",
     "heroShelf": "Cube shelf, LPs (12″ and 10″)",
     "turntable": "Turntable",
-    "aboutDiscogs": "{discogs} is the largest online database of music releases, where many collectors catalog their records. If yours is there and public, import it with your Discogs username."
+    "aboutDiscogs": "{discogs} is the largest online database of music releases, where many collectors catalog their records. If your collection is there and public, import it with your Discogs username."
   },
   "notFound": {
     "title": "This page doesn't exist",

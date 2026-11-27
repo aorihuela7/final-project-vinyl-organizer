@@ -1,6 +1,6 @@
 {
   "meta": {
-    "pitch": "Arma tu repisa real de discos, compartimiento por compartimiento, y sabe siempre dónde está cada disco y dónde va el próximo.",
+    "pitch": "Arma tu repisa real, compartimiento por compartimiento. La app calcula dónde está cada disco, así que nunca los ubicas uno por uno.",
     "myShelf": "Mi repisa"
   },
   "common": {
@@ -132,10 +132,10 @@
     "noAccount": "No necesitas cuenta para la demostración. Crea una solo cuando quieras guardar.",
     "importTitle": "Importa tu colección de Discogs",
     "heroLabel": "Una repisa de ejemplo",
-    "heroCaption": "Cada compartimiento muestra sus letras y qué tan lleno está. Busca un disco y la app te muestra el compartimiento, qué tan adentro está y los discos de cada lado.",
+    "heroCaption": "Cada compartimiento muestra sus letras y qué tan lleno está. Busca un disco y la app te muestra el compartimiento, a qué distancia de la izquierda está y los discos de cada lado.",
     "heroShelf": "Estante de cubos, LP (12″ y 10″)",
     "turntable": "Tocadiscos",
-    "aboutDiscogs": "{discogs} es la base de datos de música más grande de internet, donde muchos coleccionistas registran sus discos. Si la tuya está ahí y es pública, impórtala con tu usuario de Discogs."
+    "aboutDiscogs": "{discogs} es la base de datos de música más grande de internet, donde muchos coleccionistas registran sus discos. Si tu colección está ahí y es pública, impórtala con tu usuario de Discogs."
   },
   "notFound": {
     "title": "Esta página no existe",

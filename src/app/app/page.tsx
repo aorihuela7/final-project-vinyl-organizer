@@ -1,8 +1,12 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { ShelfApp } from "@/components/app/shelf-app";
 import { getTranslator } from "@/i18n/server";
 
-export const metadata = { title: "My shelf" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getTranslator();
+  return { title: t("meta.myShelf") };
+}
 
 async function Loading() {
   const { t } = await getTranslator();

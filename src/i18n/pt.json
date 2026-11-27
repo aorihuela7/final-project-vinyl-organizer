@@ -1,6 +1,6 @@
 {
   "meta": {
-    "pitch": "Monte a sua estante de discos real, nicho por nicho, e saiba sempre onde está cada disco e onde vai o próximo.",
+    "pitch": "Monte sua estante real, nicho por nicho. O app calcula onde está cada disco, então você nunca precisa posicioná-los um por um.",
     "myShelf": "Minha estante"
   },
   "common": {
@@ -132,10 +132,10 @@
     "noAccount": "Não precisa de conta para a demonstração. Crie uma só quando quiser salvar.",
     "importTitle": "Importe sua coleção do Discogs",
     "heroLabel": "Uma estante de exemplo",
-    "heroCaption": "Cada nicho mostra suas letras e o quanto está cheio. Busque um disco e o app mostra o nicho, a que altura ele está e os discos de cada lado.",
+    "heroCaption": "Cada nicho mostra suas letras e o quanto está cheio. Busque um disco e o app mostra o nicho, a que distância da esquerda ele está e os discos de cada lado.",
     "heroShelf": "Estante de nichos, LPs (12″ e 10″)",
     "turntable": "Toca-discos",
-    "aboutDiscogs": "{discogs} é o maior banco de dados de discos da internet, onde muitos colecionadores catalogam seus discos. Se a sua está lá e é pública, importe com seu usuário do Discogs."
+    "aboutDiscogs": "{discogs} é o maior banco de dados de discos da internet, onde muitos colecionadores catalogam seus discos. Se a sua coleção está lá e é pública, importe-a com seu usuário do Discogs."
   },
   "notFound": {
     "title": "Esta página não existe",
