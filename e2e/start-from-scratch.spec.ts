@@ -284,6 +284,8 @@ test("records added one by one: once a compartment is full, the map suggests spr
   await expect(page.getByRole("heading", { name: "Build your shelf" })).toBeVisible({ timeout: 60_000 });
   await page.getByLabel("Records per compartment").fill("2");
   await page.getByRole("button", { name: "Generate map" }).click();
+  // Nothing to place yet: the confirmation says the shelf waits for its first record, not "0 records will be placed".
+  await expect(page.getByRole("dialog").getByText("No records yet: your shelf will be saved, ready for your first record.")).toBeVisible();
   const confirm = page.getByRole("dialog").getByRole("button", { name: "Generate" });
   // Enter, not a click: on phones the dev server's badge sits over the sheet's first button.
   if (await confirm.isVisible().catch(() => false)) await confirm.press("Enter");
