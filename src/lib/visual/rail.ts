@@ -4,7 +4,7 @@
  * title, or label ("#" for digits), genre names for genre, decades for year.
  * Pure: the UI translates genre names and positions the marker.
  */
-import type { ShelfIndex, SortSettings } from "@/lib/layout";
+import type { ShelfIndex, SortLevel, SortSettings } from "@/lib/layout";
 import { firstLetter } from "./plates";
 
 export type RailSegment = {
@@ -18,23 +18,18 @@ export type RailSegment = {
   firstSlotId: string;
 };
 
+/** What the rail's segments are for a first sort level (the tour names them too). */
+export function railKind(level: SortLevel): RailSegment["kind"] {
+  return level === "genre" ? "genre" : level === "year" ? "decade" : "letter";
+}
+
 export function railSegments(index: ShelfIndex, settings: SortSettings): RailSegment[] {
   const top = settings.levels[0]!;
+  const kind = railKind(top);
   const segments: RailSegment[] = [];
   index.sorted.forEach((r, i) => {
     const k = index.keys.get(r.id)!;
-    let key: string;
-    let kind: RailSegment["kind"];
-    if (top === "genre") {
-      key = k.genre;
-      kind = "genre";
-    } else if (top === "year") {
-      key = k.year === null ? "" : String(Math.floor(k.year / 10) * 10);
-      kind = "decade";
-    } else {
-      key = firstLetter(k[top]);
-      kind = "letter";
-    }
+    const key = top === "genre" ? k.genre : top === "year" ? (k.year === null ? "" : String(Math.floor(k.year / 10) * 10)) : firstLetter(k[top]);
     const last = segments[segments.length - 1];
     if (last && last.key === key) last.count++;
     else segments.push({ key, kind, count: 1, start: i, firstRecordId: r.id, firstSlotId: index.slotOf.get(r.id)!.id });

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useSupabase } from "@/lib/supabase/browser";
-import { START_TOUR_EVENT, TourOffer, TourOverlay, TourWaiting, useTourState, type TourStep } from "./tour";
+import { TourOffer, TourOverlay, TourWaiting, useTourState, useTourSteps } from "./tour";
+import { START_TOUR_EVENT, tourSelection, type TourStepId } from "@/lib/tour";
 import { useSearchParams } from "next/navigation";
 import { SignUpButton } from "@clerk/nextjs";
 import { isZeroStart } from "@/lib/config";
@@ -166,28 +167,18 @@ export function ShelfApp() {
     }, 500);
     return () => clearTimeout(timer);
   }, [wantsTour, tourReady, startTourOnMap]);
-  const sample = app.views.find((v) => v.index.sorted.length > 0)?.index.sorted[0]?.id ?? null;
-  const allTourSteps: TourStep[] = [
-    { id: "search", target: '[data-tour="search"]' },
-    { id: "rail", target: '[data-map] nav[data-tour="rail"]' },
-    { id: "compartment", target: "[data-map] [data-slot]" },
-    {
-      id: "record",
-      target: wide ? '[data-tour="record"]' : "[data-sheet]",
-      enter: () => {
-        if (sample) {
-          setOpenRecord(sample);
-          showFound(sample);
-        }
-      },
-      leave: () => setOpenRecord(null),
-    },
-    { id: "add", target: '[data-tour="add"]' },
-    { id: "setup", target: '[data-tour="setup"]' },
-    { id: "done" },
-  ];
-  // An empty map has no rail and no record to show: those steps are skipped.
-  const tourSteps = sample ? allTourSteps : allTourSteps.filter((s) => s.id !== "rail" && s.id !== "record");
+  // An empty map has no record to open and no rail: those steps are skipped.
+  const { steps: tourSteps, sample } = useTourSteps(app.views, app.data?.config ?? null, wide);
+  // While the tour runs, the map shows its example record; the user's own selection waits, untouched, until it ends.
+  const [tourStep, setTourStep] = useState<TourStepId | null>(null);
+  const touring = tour.active && mapShown;
+  const tourView = touring ? tourSelection(tourStep, sample?.id ?? null) : null;
+  const shownFound = tourView ? tourView.found : found;
+  const shownOpen = tourView ? tourView.open : openRecord;
+  const endTour = (finished: boolean) => {
+    setTourStep(null);
+    tour.end(finished);
+  };
   const tourOffer = tour.offer ? <TourOffer onAccept={tour.accept} onDecline={tour.decline} /> : null;
   // Clerk couldn't load: the demo still works here, and the visitor knows why signing up does nothing.
   const authUnavailable = app.authUnavailable ? <Banner tone="warning">{t("app.authUnavailable")}</Banner> : null;
@@ -292,7 +283,7 @@ export function ShelfApp() {
   // A format with no shelf (singles only go on singles shelves): its records stay off the map, and every count says so.
   const withoutShelf = offMap.filter((o) => o.noShelf > 0);
   const outsideSections = offMap.filter((o) => o.outsideSections > 0);
-  const recordInSheet = openRecord ? byId.get(openRecord) : undefined;
+  const recordInSheet = shownOpen ? byId.get(shownOpen) : undefined;
   // "Demo ready": said in the demo's own banner.
   const demoReady = app.mode === "local" && app.notice?.demoReady ? app.notice : null;
   const slotName = (id: string | null) => {
@@ -303,7 +294,7 @@ export function ShelfApp() {
     }
     return t("app.anotherCompartment");
   };
-  const sheetLocation = openRecord ? findLocation(views, openRecord) : null;
+  const sheetLocation = shownOpen ? findLocation(views, shownOpen) : null;
   const sortSettings = toSortSettings(config?.settings ?? { sortLevels: ["artist"], ignoreArticles: false, slackPct: 10 });
 
   /**
@@ -334,7 +325,7 @@ export function ShelfApp() {
       {authUnavailable}
       {tourOffer}
       {tourWaiting}
-      {tour.active && mapShown && <TourOverlay steps={tourSteps} onEnd={tour.end} />}
+      {touring && <TourOverlay steps={tourSteps} onEnd={endTour} onStep={setTourStep} />}
       {app.mode === "local" && (
         // One strip for the demo: right after it loads it also says what's on the shelves, and ✕ hides only that part.
         <Banner className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
@@ -530,15 +521,15 @@ export function ShelfApp() {
                   config={config}
                   views={views}
                   byId={byId}
-                  foundId={found}
-                  foundSlot={found ? (findLocation(views, found)?.slot.id ?? null) : null}
+                  foundId={shownFound}
+                  foundSlot={shownFound ? (findLocation(views, shownFound)?.slot.id ?? null) : null}
                   onOpen={(slot) => setOpenSlot(slot)}
                   flashSlot={flashSlot}
                   railFor={(view) => (
                     <BrassRail
                       view={view}
                       settings={sortSettings}
-                      foundId={found && view.index.positionOf.has(found) ? found : null}
+                      foundId={shownFound && view.index.positionOf.has(shownFound) ? shownFound : null}
                       onJump={jumpTo}
                       onPick={(id) => {
                         setOpenRecord(id);

@@ -1,30 +1,63 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { clerk } from "@clerk/testing/playwright";
 import { ensureTestUser } from "../scripts/lib/clerk-test";
 import { recordCard, skipTour } from "./fixtures";
 
+/** The tour opens a record's tracklist: an empty one, so tests don't call Discogs for it. */
+async function noTracklist(page: Page) {
+  await page.route("**/api/discogs/release/**", (route) => route.fulfill({ json: { tracklist: [] } }));
+}
+
 /** v2: the guided tour, the language selector, tracklists, and singles on their own shelf. */
-test("the tour is offered on the first demo visit and walks through seven steps", async ({ page }) => {
+test("the tour is offered on the first demo visit and walks through seven steps", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
+  await noTracklist(page);
   await page.goto("/app?start=demo");
   const offer = page.getByRole("dialog", { name: "Want a quick tour?" });
   await expect(offer).toBeVisible({ timeout: 60_000 });
-  await offer.getByRole("button", { name: "Show me around" }).click();
+  // With mocked routes Next's dev badge grows ("Cache disabled") and, on phones, covers this button: use the keyboard.
+  await offer.getByRole("button", { name: "Show me around" }).press("Enter");
+  const marker = page.locator("[data-map] [data-rail-marker]");
+  const foundSlot = page.locator('[data-map] [data-slot]:has([data-found="true"])');
+  const titles = ["Search", "The record detail", "The brass rail", "A compartment", "Add a new record", "Shelves & order", "Done"];
   for (let i = 1; i <= 7; i++) {
     const step = page.getByRole("dialog").filter({ hasText: `${i} of 7` });
     await expect(step).toBeVisible();
+    await expect(step.getByRole("heading", { name: titles[i - 1] })).toBeVisible();
     await expect(step.getByRole("button", { name: i === 7 ? "Done" : "Next" })).toBeFocused();
+    if (titles[i - 1] === "The brass rail") {
+      // The record shown just before is marked, so the rail's marker is there to explain, and how to use it is said.
+      await expect(marker).toHaveCount(1);
+      await expect(foundSlot).toHaveCount(1);
+      await expect(step.getByText("Tap or click a letter to jump there, or drag the mustard marker and let go to open the record there.")).toBeVisible();
+    }
     await step.getByRole("button", { name: i === 7 ? "Done" : "Next" }).click();
   }
+  // The tour leaves the map as it found it: nothing was picked before, so nothing is marked now.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(marker).toHaveCount(0);
+  await expect(foundSlot).toHaveCount(0);
   await page.reload();
   await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("dialog", { name: "Want a quick tour?" })).toHaveCount(0);
 
-  // Help in the header shows it again, without an account.
+  // Help in the header shows it again, without an account, and gives back the record the user had picked.
+  await page.getByLabel("Search for an artist or a title in your collection").fill("a");
+  await page.getByRole("listbox", { name: "Search results" }).getByRole("option").first().click();
+  await expect(recordCard(page)).toBeVisible();
+  // On phones the record card is a sheet over the map (and over Help).
+  if (testInfo.project.name === "mobile") await page.getByRole("dialog").getByRole("button", { name: "Close" }).first().click();
+  const picked = { slot: await foundSlot.getAttribute("data-slot"), record: await marker.getAttribute("aria-valuetext") };
   await page.getByRole("button", { name: /^Help/ }).click();
   await expect(page.getByRole("dialog").filter({ hasText: "1 of 7" })).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("dialog").filter({ hasText: "3 of 7" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog").filter({ hasText: "1 of 7" })).toHaveCount(0);
+  await expect(page.getByRole("dialog").filter({ hasText: "of 7" })).toHaveCount(0);
+  await expect(foundSlot).toHaveAttribute("data-slot", picked.slot!);
+  await expect(marker).toHaveAttribute("aria-valuetext", picked.record!);
+  if (testInfo.project.name === "desktop") await expect(recordCard(page)).toBeVisible();
 });
 
 test("changing the language keeps the open record and translates the app", async ({ page }) => {

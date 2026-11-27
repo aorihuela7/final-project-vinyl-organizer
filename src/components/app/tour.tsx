@@ -3,23 +3,56 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadPreferences, savePreferences, type TourStatus } from "@/lib/store/preferences";
+import { mediaInShelfOrder, type MediaView, type ShelfConfig } from "@/lib/shelf/model";
+import { tourSample, tourStepIds, type TourSample, type TourStepId } from "@/lib/tour";
+import { railKind } from "@/lib/visual/rail";
 import { useI18n } from "@/i18n/client";
 import { Banner, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm } from "../ui";
 import { Sheet } from "./sheet";
 
 const LOCAL_KEY = "ro:tour";
-export const START_TOUR_EVENT = "ro:start-tour";
 
-export type TourStepId = "search" | "rail" | "compartment" | "record" | "add" | "setup" | "done";
 export type TourStep = {
   id: TourStepId;
-  /** CSS selector of the element to point at; none for the closing step. */
-  target?: string;
-  /** Runs when the step opens (e.g. open a sample record). */
-  enter?: () => void;
-  /** Runs when the tour leaves the step. */
-  leave?: () => void;
+  /** The element to point at: a CSS selector, or a function that finds it. None for the closing step. */
+  target?: string | (() => Element | null);
+  /** The text, when it isn't tour.steps.{id}.text as it is (the rail's names its letters, genres, or decades). */
+  text?: string;
+  /** The element appears a moment after the step opens (the record card): wait before pointing at it. */
+  wait?: boolean;
 };
+
+/**
+ * The tour's steps, pointing at the real elements: the search, the example
+ * record (a column next to the map on larger screens, a sheet on phones), its
+ * rail, its compartment, "Add a new record", and Shelves & order.
+ */
+export function useTourSteps(views: readonly MediaView[], config: ShelfConfig | null, wide: boolean): { steps: TourStep[]; sample: TourSample | null } {
+  const { t } = useI18n();
+  const sample = config ? tourSample(views, mediaInShelfOrder(config.furniture)) : null;
+  const railText = t("tour.steps.rail.text", { part: t(`tour.railPart.${railKind(config?.settings.sortLevels[0] ?? "artist")}`) });
+  const target = (id: TourStepId): TourStep["target"] => {
+    switch (id) {
+      case "search":
+        return '[data-tour="search"]';
+      case "record":
+        return wide ? '[data-tour="record"]' : "[data-sheet]";
+      case "rail":
+        return sample ? `[data-map] [data-media="${sample.media}"] nav[data-tour="rail"]` : '[data-map] nav[data-tour="rail"]';
+      case "compartment":
+        // The example record's compartment, with its outline; the first one on an empty map.
+        return () => (sample ? document.querySelector(`[data-map] [data-slot="${CSS.escape(sample.slotId)}"]`) : null) ?? document.querySelector("[data-map] [data-slot]");
+      case "add":
+        return '[data-tour="add"]';
+      case "setup":
+        return '[data-tour="setup"]';
+      case "done":
+        return undefined;
+    }
+  };
+  const steps = tourStepIds(!!sample).map((id) => ({ id, target: target(id), wait: id === "record", text: id === "rail" ? railText : undefined }));
+  return { steps, sample };
+}
 
 function readLocal(): TourStatus | null {
   try {
@@ -159,8 +192,10 @@ const PAD = 8;
  * The tour itself: a spotlight around the real element and a popover next to
  * it, with Back, Next, Skip, and progress. Focus moves into the popover, Esc
  * closes, the arrow keys move between steps, and focus returns at the end.
+ * `onStep` tells the page which step is open, so it can show what the step
+ * talks about.
  */
-export function TourOverlay({ steps, onEnd }: { steps: TourStep[]; onEnd: (finished: boolean) => void }) {
+export function TourOverlay({ steps, onEnd, onStep }: { steps: TourStep[]; onEnd: (finished: boolean) => void; onStep?: (id: TourStepId) => void }) {
   const { t } = useI18n();
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
@@ -171,8 +206,10 @@ export function TourOverlay({ steps, onEnd }: { steps: TourStep[]; onEnd: (finis
   const last = index === steps.length - 1;
   // The steps come from the parent and are rebuilt on every render; effects read the latest ones by index.
   const stepsRef = useRef(steps);
+  const onStepRef = useRef(onStep);
   useLayoutEffect(() => {
     stepsRef.current = steps;
+    onStepRef.current = onStep;
   });
 
   useEffect(() => {
@@ -180,25 +217,25 @@ export function TourOverlay({ steps, onEnd }: { steps: TourStep[]; onEnd: (finis
     return () => returnTo.current?.focus?.();
   }, []);
 
-  // Enter and leave each step, then find and frame its element.
+  // Open each step, then find and frame its element.
   useLayoutEffect(() => {
     const step = stepsRef.current[index]!;
-    step.enter?.();
+    onStepRef.current?.(step.id);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
+    const find = () => (typeof step.target === "function" ? step.target() : step.target ? document.querySelector(step.target) : null);
     const measure = () => {
-      const el = step.target ? document.querySelector<HTMLElement>(step.target) : null;
+      const el = find();
       if (!el) return setRect(null);
       const r = el.getBoundingClientRect();
       setRect({ top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 });
     };
-    // The element may appear a moment later (the record card opens on enter).
+    // The element may appear a moment later (the record card opens with its step).
     const timer = setTimeout(() => {
-      const el = step.target ? document.querySelector<HTMLElement>(step.target) : null;
-      el?.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+      find()?.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
       measure();
       nextButton.current?.focus();
-    }, step.enter ? 350 : 30);
+    }, step.wait ? 350 : 30);
     const onMove = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(measure);
@@ -210,7 +247,6 @@ export function TourOverlay({ steps, onEnd }: { steps: TourStep[]; onEnd: (finis
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onMove, true);
       window.removeEventListener("resize", onMove);
-      step.leave?.();
     };
   }, [index]);
 
@@ -303,7 +339,7 @@ export function TourOverlay({ steps, onEnd }: { steps: TourStep[]; onEnd: (finis
           <span className="text-xs opacity-85 tabular-nums">{t("tour.progress", { n: index + 1, total: steps.length })}</span>
         </div>
         <p id="tour-text" className="px-4 pt-3 text-sm text-ink">
-          {t(`tour.steps.${step.id}.text`)}
+          {step.text ?? t(`tour.steps.${step.id}.text`)}
         </p>
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-4">
           {!last ? (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildIndex, initialLayout, traverse, type LayoutRecord, type SortSettings } from "@/lib/layout";
 import { rec, shelf } from "@/lib/layout/test-helpers";
-import { railPosition, railSegments } from "./rail";
+import { railKind, railPosition, railSegments } from "./rail";
 
 function indexFor(records: LayoutRecord[], settings: SortSettings) {
   const shelves = [shelf({ rows: 1, cols: 4, defaultCapacity: 10 })];
@@ -39,6 +39,20 @@ describe("railSegments", () => {
       ["1980", 1],
       ["", 1],
     ]);
+  });
+
+  it("names what its segments are, as the tour says: letters, genres, or decades", () => {
+    expect(railKind("artist")).toBe("letter");
+    expect(railKind("title")).toBe("letter");
+    expect(railKind("label")).toBe("letter");
+    expect(railKind("genre")).toBe("genre");
+    expect(railKind("year")).toBe("decade");
+    for (const level of ["artist", "title", "label", "genre", "year"] as const) {
+      const levels: SortSettings["levels"] = level === "artist" ? ["artist"] : [level, "artist"];
+      const s: SortSettings = { levels, ignoreArticles: false };
+      const segs = railSegments(indexFor([rec("A", { year: 1975, label: "L" }), rec("B", { year: 1984, label: "M" })], s), s);
+      expect(new Set(segs.map((seg) => seg.kind))).toEqual(new Set([railKind(level)]));
+    }
   });
 
   it("places the marker at the record's share of its group", () => {

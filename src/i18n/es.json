@@ -478,7 +478,7 @@
     "side": "Lado {side}",
     "disc": "Disco {n}",
     "emptyTitle": "Encuentra un disco",
-    "emptyText": "Busca un artista o un título para ver dónde está un disco, los discos de cada lado y su lista de canciones. Haz clic en un compartimiento para ver qué hay adentro.",
+    "emptyText": "Busca un artista o un título para ver dónde está un disco, los discos de cada lado y su lista de canciones. Toca o haz clic en un compartimiento para ver qué hay adentro.",
     "remove": "Quitar de mi colección",
     "removeConfirm": "¿Quitar “{title}” de tu colección? Su lugar en la repisa queda libre. Nada cambia en Discogs.",
     "removeYes": "Quitarlo"
@@ -575,11 +575,11 @@
       },
       "rail": {
         "title": "El riel de latón",
-        "text": "Toda tu colección de principio a fin. El marcador mostaza muestra dónde cae un disco."
+        "text": "Toda la colección de principio a fin. Toca o haz clic en {part} para ir ahí, o arrastra el marcador mostaza y suéltalo para abrir el disco que está en ese lugar."
       },
       "compartment": {
         "title": "Un compartimiento",
-        "text": "Cada compartimiento muestra su rango. Haz clic en uno para ver los discos que tiene."
+        "text": "Cada compartimiento muestra su rango. Toca o haz clic en uno para ver los discos que tiene."
       },
       "record": {
         "title": "La ficha del disco",
@@ -597,6 +597,11 @@
         "title": "Listo",
         "text": "Eso es todo. Puedes ver este recorrido de nuevo desde Ayuda, arriba en la página."
       }
+    },
+    "railPart": {
+      "letter": "una letra",
+      "genre": "un género",
+      "decade": "una década"
     }
   },
   "simulator": {

@@ -478,7 +478,7 @@
     "side": "Side {side}",
     "disc": "Disc {n}",
     "emptyTitle": "Find a record",
-    "emptyText": "Search for an artist or a title to see where a record is, the records on each side, and its tracklist. Click a compartment to see what's inside.",
+    "emptyText": "Search for an artist or a title to see where a record is, the records on each side, and its tracklist. Tap or click a compartment to see what's inside.",
     "remove": "Remove from my collection",
     "removeConfirm": "Remove “{title}” from your collection? Its place on the shelf is left free. Nothing changes on Discogs.",
     "removeYes": "Remove it"
@@ -575,11 +575,11 @@
       },
       "rail": {
         "title": "The brass rail",
-        "text": "Your whole collection from start to end. The mustard marker shows where a record falls."
+        "text": "The whole collection from start to end. Tap or click {part} to jump there, or drag the mustard marker and let go to open the record there."
       },
       "compartment": {
         "title": "A compartment",
-        "text": "Each compartment shows its range. Click one to see the records inside."
+        "text": "Each compartment shows its range. Tap or click one to see the records inside."
       },
       "record": {
         "title": "The record detail",
@@ -597,6 +597,11 @@
         "title": "Done",
         "text": "That's it. You can see this tour again from Help, at the top of the page."
       }
+    },
+    "railPart": {
+      "letter": "a letter",
+      "genre": "a genre",
+      "decade": "a decade"
     }
   },
   "simulator": {

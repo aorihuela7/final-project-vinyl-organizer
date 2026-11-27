@@ -478,7 +478,7 @@
     "side": "Lado {side}",
     "disc": "Disco {n}",
     "emptyTitle": "Encontre um disco",
-    "emptyText": "Busque um artista ou um título para ver onde está um disco, os discos de cada lado e a lista de faixas. Clique em um nicho para ver o que tem dentro.",
+    "emptyText": "Busque um artista ou um título para ver onde está um disco, os discos de cada lado e a lista de faixas. Toque ou clique em um nicho para ver o que tem dentro.",
     "remove": "Tirar da minha coleção",
     "removeConfirm": "Tirar “{title}” da sua coleção? O lugar dele na estante fica livre. Nada muda no Discogs.",
     "removeYes": "Tirar"
@@ -575,11 +575,11 @@
       },
       "rail": {
         "title": "O trilho de latão",
-        "text": "Sua coleção inteira, do começo ao fim. O marcador mostarda mostra onde fica um disco."
+        "text": "A coleção inteira, do começo ao fim. Toque ou clique em {part} para ir até lá, ou arraste o marcador mostarda e solte para abrir o disco que está ali."
       },
       "compartment": {
         "title": "Um nicho",
-        "text": "Cada nicho mostra sua faixa. Clique em um para ver os discos que tem dentro."
+        "text": "Cada nicho mostra sua faixa. Toque ou clique em um para ver os discos que tem dentro."
       },
       "record": {
         "title": "A ficha do disco",
@@ -597,6 +597,11 @@
         "title": "Pronto",
         "text": "É isso. Você pode ver este tour de novo em Ajuda, no alto da página."
       }
+    },
+    "railPart": {
+      "letter": "uma letra",
+      "genre": "um gênero",
+      "decade": "uma década"
     }
   },
   "simulator": {

@@ -94,7 +94,7 @@ export function MapView({ config, views, byId, foundId, foundSlot, onOpen, flash
         const shelves = furniture.filter((f) => f.media === group.view.media);
         if (shelves.length === 0) return null;
         return (
-          <section key={group.view.media} aria-label={t(`media.${group.view.media}`)} className="flex flex-col gap-3">
+          <section key={group.view.media} aria-label={t(`media.${group.view.media}`)} className="flex flex-col gap-3" data-media={group.view.media}>
             {multipleGroups && <h2 className="font-display text-lg text-ink">{t(`media.${group.view.media}` as const)}</h2>}
             {railFor?.(group.view)}
             <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
