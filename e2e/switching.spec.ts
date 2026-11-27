@@ -21,6 +21,24 @@ test("the demo starts even when Clerk can't load, and says signing in isn't avai
   await page.screenshot({ path: `test-results/no-clerk-${test.info().project.name}.png` });
 });
 
+test("without Clerk, starting from scratch and importing say why they wait, on the landing page and in the app", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.route(CLERK, (route) => route.abort());
+  for (const path of ["/", "/app"]) {
+    await page.goto(path);
+    // After a few seconds without Clerk: no sign-up can open, so nothing is kept for one or pops up later.
+    await expect(page.getByText("Starting from scratch needs a free account, and signing up isn't available right now. Try again later.")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Start from scratch" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Import", exact: true })).toBeDisabled();
+    await expect(page.getByRole("combobox", { name: "Your Discogs username" })).toHaveAccessibleDescription(
+      "Importing needs a free account, and signing up isn't available right now. Try again later.",
+    );
+    await page.screenshot({ path: `test-results/no-clerk-start-${path === "/" ? "landing" : "app"}-${test.info().project.name}.png`, fullPage: true });
+  }
+  // The demo still works without an account.
+  await expect(page.getByRole("button", { name: "Try the demo collection" })).toBeEnabled();
+});
+
 const pending = () => localStorage.getItem("ro:pending-import");
 
 test("a sign-up closed after “Start from scratch” is forgotten once the visitor tries the demo", async ({ page }) => {

@@ -32,7 +32,8 @@
     "placeholder": "For example, vinylcollector",
     "help": "Your collection must be public on Discogs. You'll create a free account to save it.",
     "checkUsername": "Check the username.",
-    "helpSignedIn": "Your collection must be public on Discogs."
+    "helpSignedIn": "Your collection must be public on Discogs.",
+    "unavailable": "Importing needs a free account, and signing up isn't available right now. Try again later."
   },
   "validation": {
     "usernameEmpty": "Type your Discogs username.",
@@ -822,7 +823,8 @@
   "zero": {
     "button": "Start from scratch",
     "note": "Start from scratch: an empty shelf where you add your records one by one. You'll create a free account first, so it's saved.",
-    "noteSignedIn": "Start from scratch: an empty shelf where you add your records one by one."
+    "noteSignedIn": "Start from scratch: an empty shelf where you add your records one by one.",
+    "unavailable": "Starting from scratch needs a free account, and signing up isn't available right now. Try again later."
   },
   "samples": {
     "label": "No Discogs account? Try a public collection",

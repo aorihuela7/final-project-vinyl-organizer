@@ -9,6 +9,7 @@ import { pendingImportUrl, setPendingImport } from "@/lib/local/pending";
 import { ZERO_START } from "@/lib/config";
 import { useI18n } from "@/i18n/client";
 import { AboutDiscogs } from "./about-discogs";
+import { useClerkFailed } from "./use-clerk-failed";
 import { LandingHero } from "./landing-hero";
 import { UsernameField } from "./sample-collections";
 import { btnPrimary, btnSecondary, card } from "./ui";
@@ -23,6 +24,8 @@ type Props = {
   onImport: (username: string) => void;
   /** False until Clerk knows whether the visitor is signed in: a choice that asks to sign up waits for it. */
   ready?: boolean;
+  /** Clerk couldn't load: the choices that need an account say why they wait. */
+  authUnavailable?: boolean;
   signedIn: boolean;
   initialUsername?: string;
   /** False after a failed import: on small screens the drawing doesn't come between the reason and the field. */
@@ -35,7 +38,7 @@ type Props = {
  * public one). Below lg, the example shelf comes right after the two buttons,
  * so a phone shows the product before the form; from lg, it sits on the right.
  */
-export function StartChoices({ title, notice, demo, onScratch, onImport, ready = true, signedIn, initialUsername = "", heroOnSmallScreens = true }: Props) {
+export function StartChoices({ title, notice, demo, onScratch, onImport, ready = true, authUnavailable = false, signedIn, initialUsername = "", heroOnSmallScreens = true }: Props) {
   const { t } = useI18n();
   const id = useId();
   const [username, setUsername] = useState(initialUsername);
@@ -70,7 +73,7 @@ export function StartChoices({ title, notice, demo, onScratch, onImport, ready =
         <p className="text-sm text-muted">
           {t("onboarding.demoText")} {signedIn ? "" : t("landing.noAccount")}
         </p>
-        <p className="text-sm text-muted">{signedIn ? t("zero.noteSignedIn") : t("zero.note")}</p>
+        <p className="text-sm text-muted">{authUnavailable ? t("zero.unavailable") : signedIn ? t("zero.noteSignedIn") : t("zero.note")}</p>
       </div>
 
       <div className={`lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:pt-2 ${heroOnSmallScreens ? "" : "max-lg:hidden"}`}>
@@ -109,7 +112,7 @@ export function StartChoices({ title, notice, demo, onScratch, onImport, ready =
         </div>
         {/* The field's description: what the import needs, or what's wrong with what was typed. */}
         <p id={helpId} className={`text-sm ${error ? "font-semibold text-danger" : "text-muted"}`} role={error ? "alert" : undefined}>
-          {error ? t(`validation.${error}`) : signedIn ? t("importForm.helpSignedIn") : t("importForm.help")}
+          {error ? t(`validation.${error}`) : authUnavailable ? t("importForm.unavailable") : signedIn ? t("importForm.helpSignedIn") : t("importForm.help")}
         </p>
       </form>
     </div>
@@ -127,6 +130,7 @@ export function LandingStartChoices() {
   const router = useRouter();
   const { isLoaded, isSignedIn } = useAuth();
   const clerk = useClerk();
+  const clerkFailed = useClerkFailed();
   const start = (username: string) => {
     if (!isLoaded) return;
     // Kept for the sign-up this opens (or this visit, signed in): only the app opened with its nonce imports it.
@@ -142,6 +146,7 @@ export function LandingStartChoices() {
       onScratch={() => start(ZERO_START.username)}
       onImport={start}
       ready={isLoaded}
+      authUnavailable={clerkFailed}
       signedIn={!!(isLoaded && isSignedIn)}
     />
   );

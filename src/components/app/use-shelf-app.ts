@@ -10,7 +10,8 @@ import { useAuth, useClerk } from "@clerk/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO, ZERO_START, isZeroStart } from "@/lib/config";
 import { FRESHNESS_CHECK_MS, isStale } from "@/lib/freshness";
-import { CLERK_WAIT_MS, knownSignedOut } from "@/lib/auth-hint";
+import { knownSignedOut } from "@/lib/auth-hint";
+import { useClerkFailed } from "../use-clerk-failed";
 import { NO_NOTICES, noticeSlots, type NoticeAction, type NoticeSlots } from "@/lib/notice-queue";
 import { newSince, placeNewRecords } from "@/lib/shelf/place-new";
 import { addedNotice, summarizeInsert } from "@/lib/shelf/insert-summary";
@@ -386,19 +387,7 @@ export function useShelfApp(startParam: string | null) {
   // Known to be signed out (Clerk's cookie says so): the browser demo starts at once, without waiting for Clerk.
   const signedOutHint = useSyncExternalStore(noSubscription, () => knownSignedOut(document.cookie), () => false);
   // Clerk didn't load (blocked by a filter, an outage): after a few seconds the demo runs without it.
-  const [clerkFailed, setClerkFailed] = useState(false);
-  useEffect(() => {
-    if (isLoaded) return;
-    const timer = setTimeout(() => setClerkFailed(true), CLERK_WAIT_MS);
-    const onStatus = (status: string) => {
-      if (status === "error") setClerkFailed(true);
-    };
-    clerk.on?.("status", onStatus, { notify: true });
-    return () => {
-      clearTimeout(timer);
-      clerk.off?.("status", onStatus);
-    };
-  }, [isLoaded, clerk]);
+  const clerkFailed = useClerkFailed();
   // If Clerk later says someone is signed in, the app switches to their account (the remote boot).
   const mode: "local" | "remote" | null = isLoaded ? (isSignedIn ? "remote" : "local") : signedOutHint || clerkFailed ? "local" : null;
   const modeRef = useRef(mode);
@@ -1184,12 +1173,14 @@ export function useShelfApp(startParam: string | null) {
         const replacing = hasContent(current) && replacesCollection(current?.collection, { source: "discogs", discogs_username: username });
         void startRemoteImport(supabase, { source: "discogs", username }, !!current?.config && !replacing, replacing);
       } else {
+        // Clerk didn't load: no sign-up can open (Clerk would open one later, unasked), so nothing waits for one.
+        if (clerkFailed) return;
         // Kept for this sign-up only: its redirect brings the nonce back (any other sign-in leaves it behind).
         const url = pendingImportUrl(setPendingImport(username, options));
         clerk.openSignUp({ forceRedirectUrl: url, signInForceRedirectUrl: url });
       }
     },
-    [mode, supabase, startRemoteImport, clerk],
+    [mode, supabase, startRemoteImport, clerk, clerkFailed],
   );
 
   // What the screens get: automatic shelf names in the current language (saved shelves keep what they were saved with).
@@ -1532,8 +1523,10 @@ export function useShelfApp(startParam: string | null) {
 
   return {
     mode,
+    /** Clerk knows whether someone is signed in: what asks to sign up can open Clerk's sign-up. */
+    authReady: isLoaded,
     /** Clerk couldn't load: the demo runs in this browser, and signing in isn't available right now. */
-    authUnavailable: !isLoaded && clerkFailed,
+    authUnavailable: clerkFailed,
     status,
     data: shownData,
     views,

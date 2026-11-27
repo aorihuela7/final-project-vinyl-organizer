@@ -30,6 +30,9 @@ export function Onboarding({ app }: { app: ShelfApp }) {
         demo={{ onClick: app.startDemo }}
         onScratch={app.startFromZero}
         onImport={(username) => app.importDiscogs(username)}
+        // Both open Clerk's sign-up without an account: they wait for Clerk, and say why when it can't load.
+        ready={app.authReady}
+        authUnavailable={app.authUnavailable}
         signedIn={app.mode === "remote"}
         initialUsername={previous?.username ?? app.pendingImport ?? ""}
         heroOnSmallScreens={!previous?.error}

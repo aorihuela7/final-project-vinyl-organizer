@@ -25,6 +25,8 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
   const isDemo = app.mode === "local" || collection?.source === "demo";
   // "Start from scratch" is an empty Discogs collection behind the scenes; its username never shows.
   const fromScratch = !isDemo && isZeroStart(collection?.discogs_username);
+  // Without an account, another collection waits for Clerk's sign-up: not before Clerk loads, nor when it can't.
+  const signUpWaits = app.mode === "local" && !app.authReady;
   const summary =
     app.mode === "local"
       ? t("collection.demoLocal", { count })
@@ -70,11 +72,12 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
               describedBy={error ? "replace-username-error" : undefined}
               className="flex-1"
             />
-            <button type="submit" disabled={!!app.syncJob || app.busy} className={btnPrimary}>
+            <button type="submit" disabled={!!app.syncJob || app.busy || signUpWaits} className={btnPrimary}>
               {t("common.import")}
             </button>
           </div>
           {app.syncJob && <p className="mt-1 text-xs text-muted">{t("collection.waitSync")}</p>}
+          {app.mode === "local" && app.authUnavailable && <p className="mt-1 text-xs text-muted">{t("importForm.unavailable")}</p>}
           {error && (
             <p id="replace-username-error" role="alert" className="mt-1 text-sm font-semibold text-danger">
               {error}
@@ -83,7 +86,7 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
           {!fromScratch && (
             <button
               type="button"
-              disabled={!!app.syncJob || app.busy}
+              disabled={!!app.syncJob || app.busy || signUpWaits}
               onClick={() => {
                 setError(null);
                 setConfirming(ZERO_START.username);
@@ -102,6 +105,7 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
+              disabled={signUpWaits}
               onClick={() => {
                 // Confirmed here: after signing up, the app doesn't ask again.
                 app.importDiscogs(confirming, { confirmed: true });

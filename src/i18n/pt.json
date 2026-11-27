@@ -32,7 +32,8 @@
     "placeholder": "Por exemplo, colecionadordevinil",
     "help": "Sua coleção precisa ser pública no Discogs. Você vai criar uma conta grátis para salvá-la.",
     "checkUsername": "Confira o usuário.",
-    "helpSignedIn": "Sua coleção precisa ser pública no Discogs."
+    "helpSignedIn": "Sua coleção precisa ser pública no Discogs.",
+    "unavailable": "Importar precisa de uma conta grátis, e criar uma conta não está disponível agora. Tente de novo mais tarde."
   },
   "validation": {
     "usernameEmpty": "Digite seu usuário do Discogs.",
@@ -822,7 +823,8 @@
   "zero": {
     "button": "Começar do zero",
     "note": "Começar do zero: uma estante vazia onde você adiciona seus discos um por um. Primeiro você vai criar uma conta grátis, assim ela fica salva.",
-    "noteSignedIn": "Começar do zero: uma estante vazia onde você adiciona seus discos um por um."
+    "noteSignedIn": "Começar do zero: uma estante vazia onde você adiciona seus discos um por um.",
+    "unavailable": "Começar do zero precisa de uma conta grátis, e criar uma conta não está disponível agora. Tente de novo mais tarde."
   },
   "samples": {
     "label": "Não tem conta no Discogs? Experimente uma coleção pública",

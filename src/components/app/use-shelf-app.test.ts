@@ -438,3 +438,17 @@ describe("the demo open in two tabs", () => {
     app.unmount();
   });
 });
+
+describe("without Clerk", () => {
+  it("doesn't keep a choice for a sign-up that can't open, which Clerk would pop up later", async () => {
+    env.auth = { isLoaded: false, isSignedIn: undefined, userId: undefined };
+    const app = open();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(app.result().authUnavailable).toBe(true);
+    app.result().importDiscogs("alice");
+    app.result().startFromZero();
+    expect(env.clerk.openSignUp).not.toHaveBeenCalled();
+    expect(browser.storage.has("ro:pending-import")).toBe(false);
+    app.unmount();
+  });
+});
