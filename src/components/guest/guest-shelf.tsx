@@ -16,7 +16,7 @@ import { BrassRail } from "../app/brass-rail";
 import { CompartmentSheet } from "../app/compartment-sheet";
 import { focusRecordCard, focusSearch, jumpToSlot, slotButton } from "../app/map-focus";
 import { MapView } from "../app/map-view";
-import { RecordCard, RecordCardEmpty, findLocation } from "../app/record-details";
+import { RecordCard, RecordCardEmpty, findLocation, recordCardLabelledBy } from "../app/record-details";
 import { SearchPanel } from "../app/search-panel";
 import { Sheet } from "../app/sheet";
 import { TourOverlay, useTourSteps } from "../app/tour";
@@ -243,7 +243,7 @@ export function GuestShelf({ token }: { token: string }) {
         <Sheet
           bare
           title={record!.title}
-          labelledBy="record-sheet-title"
+          labelledBy={recordCardLabelledBy("record-sheet-title")}
           onClose={() => closeSheet(record!.id)}
           focusAfter={() => (touring ? null : slotButton(location?.slot.id))}
         >

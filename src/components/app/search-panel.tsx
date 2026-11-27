@@ -194,7 +194,7 @@ export function SearchPanel({
                     onClick={() => pick(r.id, false)}
                     className={`flex cursor-pointer items-center gap-3 rounded-[3px] px-2 py-2 ${i === active ? "bg-mustard-soft outline-2 -outline-offset-2 outline-ink" : ""}`}
                   >
-                    <Cover src={r.thumb_url ?? r.cover_url} artist={r.artist} title={r.title} size="sm" />
+                    <Cover src={r.thumb_url ?? r.cover_url} artist={r.artist} title={r.title} size="sm" decorative />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold text-ink">{displayArtist(r.artist)}</span>
                       <span className="block truncate text-sm text-ink">{r.title}</span>

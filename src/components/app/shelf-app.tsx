@@ -26,7 +26,7 @@ import { OutOfShelfPanel } from "./temporary";
 import { ShareCard } from "./share-card";
 import { toSortSettings } from "@/lib/shelf/model";
 import { Onboarding } from "./onboarding";
-import { RecordCard, RecordCardEmpty, findLocation } from "./record-details";
+import { RecordCard, RecordCardEmpty, findLocation, recordCardLabelledBy } from "./record-details";
 import { TryRecords } from "./try-records";
 import { useMediaQuery } from "./use-media-query";
 import { SearchRow } from "./search-panel";
@@ -509,6 +509,8 @@ export function ShelfApp() {
         </div>
       ) : (
         <>
+          {/* The page's heading, for screen readers (the map's sections start at h2). */}
+          <h1 className="sr-only">{t("meta.myShelf")}</h1>
           <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1 rounded-pill border border-input-line bg-paper p-1 text-sm" role="group" aria-label={t("app.views")}>
             {(
@@ -745,7 +747,7 @@ export function ShelfApp() {
         <Sheet
           bare
           title={recordInSheet.title}
-          labelledBy="record-sheet-title"
+          labelledBy={recordCardLabelledBy("record-sheet-title")}
           onClose={() => closeRecordSheet(recordInSheet.id)}
           focusAfter={() => (touring ? null : slotButton(sheetLocation?.slot.id))}
         >

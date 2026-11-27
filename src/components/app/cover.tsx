@@ -8,6 +8,8 @@ import { useI18n } from "@/i18n/client";
  * A record cover, straight from the Discogs URL (never downloaded or proxied,
  * never altered). Same square frame, radius, and shadow everywhere. Without a
  * cover, or if it fails to load: our own placeholder, never a broken image.
+ * `decorative` where the artist and title are written right next to it (a
+ * search result, a neighbor): screen readers skip it instead of reading them twice.
  */
 export function Cover({
   src,
@@ -15,12 +17,14 @@ export function Cover({
   title,
   size = "md",
   className = "",
+  decorative = false,
 }: {
   src: string | null | undefined;
   artist: string;
   title: string;
   size?: "sm" | "md" | "lg" | "detail" | "fill";
   className?: string;
+  decorative?: boolean;
 }) {
   const { t } = useI18n();
   const [failed, setFailed] = useState(false);
@@ -30,8 +34,9 @@ export function Cover({
   if (!src || failed) {
     return (
       <div
-        role="img"
-        aria-label={t("cover.none", { artist, title })}
+        role={decorative ? undefined : "img"}
+        aria-label={decorative ? undefined : t("cover.none", { artist, title })}
+        aria-hidden={decorative || undefined}
         className={`${box} flex aspect-square shrink-0 items-center justify-center rounded-cover font-semibold shadow-cover ${text} ${className}`}
         style={{ background: spineColor(hashIndex(artist)), color: onSpineColor(hashIndex(artist)) }}
       >
@@ -43,7 +48,7 @@ export function Cover({
     // eslint-disable-next-line @next/next/no-img-element -- covers come straight from Discogs, without next/image optimization.
     <img
       src={src}
-      alt={`${artist}, ${title}`}
+      alt={decorative ? "" : `${artist}, ${title}`}
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"

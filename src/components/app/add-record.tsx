@@ -345,7 +345,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                       onClick={() => choose(r)}
                       className={`flex w-full items-start gap-3 rounded-[3px] px-2 py-2 text-left hover:bg-mustard-soft disabled:opacity-50 ${loadingRelease === r.discogs_release_id ? "bg-mustard-soft" : ""}`}
                     >
-                      <Cover src={r.thumb_url ?? r.cover_url} artist={r.artist} title={r.title} size="sm" />
+                      <Cover src={r.thumb_url ?? r.cover_url} artist={r.artist} title={r.title} size="sm" decorative />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-ink">{displayArtist(r.artist)}</span>
                         <span className="block truncate text-sm text-ink">{r.title}</span>

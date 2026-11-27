@@ -27,6 +27,12 @@ export function findLocation(views: MediaView[], recordId: string): Location | n
   return null;
 }
 
+/** The id of the record's title in a card whose place heading is `headingId`. */
+export const recordTitleId = (headingId: string) => `${headingId}-record`;
+
+/** What names a card, or the sheet it's in: the record's title, then its place ("Abbey Road, Living room, row 1, column 2"). */
+export const recordCardLabelledBy = (headingId: string) => `${recordTitleId(headingId)} ${headingId}`;
+
 /** Where focus goes after each action in the card (see focusNext). */
 const FOCUS_TARGETS = {
   chooser: "[data-take-out] button",
@@ -135,7 +141,7 @@ export function RecordCard({
   const detailAspect = view?.media === "cd" ? CD_ROW_ASPECT : 1.6;
 
   return (
-    <article ref={root} className={`${card} grid gap-3.5 overflow-hidden pb-[18px]`} aria-labelledby={headingId} data-record-card>
+    <article ref={root} className={`${card} grid gap-3.5 overflow-hidden pb-[18px]`} aria-labelledby={recordCardLabelledBy(headingId)} data-record-card>
       <header className="surface-walnut flex items-start justify-between gap-3 px-[18px] py-3">
         <div className="min-w-0">
           {onClose && <span aria-hidden className="mx-auto mb-2 block h-1 w-10 rounded-pill bg-on-walnut/40 sm:hidden" />}
@@ -164,7 +170,9 @@ export function RecordCard({
       <div className="mx-[18px] grid grid-cols-[104px_1fr] items-center gap-3.5">
         <Cover src={record.cover_url ?? record.thumb_url} artist={record.artist} title={record.title} size="detail" />
         <div className="min-w-0">
-          <h3 className="font-display text-2xl leading-[1.1] text-ink">{record.title}</h3>
+          <h3 id={recordTitleId(headingId)} className="font-display text-2xl leading-[1.1] text-ink">
+            {record.title}
+          </h3>
           <p className="mt-1 text-sm text-muted">
             {displayArtist(record.artist)}, {record.year ?? t("record.yearUnknown")}
             {record.label && (
@@ -338,7 +346,7 @@ function Neighbors({
           const elsewhere = slot ? slotTitle(slot, config.furniture.find((f) => f.key === slot.shelfKey), t) : null;
           const body = (
             <>
-              <Cover src={r.thumb_url ?? r.cover_url} artist={r.artist} title={r.title} size="fill" className={c.me ? "outline-3 outline-mustard" : ""} />
+              <Cover src={r.thumb_url ?? r.cover_url} artist={r.artist} title={r.title} size="fill" className={c.me ? "outline-3 outline-mustard" : ""} decorative />
               <span className="mt-1 line-clamp-2">{r.title}</span>
               {/* The shelf is scanned by artist: a neighbor by someone else says who (titles like "Greatest Hits" don't). */}
               <span className="truncate">{!c.me && artistIdentity(r.artist) !== artistIdentity(record.artist) ? displayArtist(r.artist) : null}</span>
