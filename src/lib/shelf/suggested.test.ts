@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeInitial, cubeShape, cubeShelves, growForRecords, resizeAndRename, sizeLabel, suggestedConfig, uniqueShelfName, type StoredRecord } from "./model";
+import { computeInitial, cubeShape, cubeShelves, growForRecords, mediaInShelfOrder, newFurniture, resizeAndRename, sizeLabel, suggestedConfig, uniqueShelfName, type StoredRecord } from "./model";
 
 const records = (n: number, group: "lp" | "single" | "cd", from = 0) =>
   Array.from({ length: n }, (_, i) => ({ id: `${group}${from + i}`, media: group === "cd" ? "cd" : "vinyl", format_group: group, artist: `Artist ${String(from + i).padStart(5, "0")}`, title: "T" }) as unknown as StoredRecord);
@@ -53,6 +53,31 @@ describe("suggested shelves", () => {
     expect(cds.map((f) => f.media)).toEqual(["cd"]);
     expect([cds[0]!.cols, cds[0]!.rows]).toEqual([2, 2]);
     expect(cds[0]!.name).toBe("CD shelf 2×1");
+  });
+});
+
+describe("the order of format groups", () => {
+  it("suggests the biggest group's shelves first: a CD collection opens on its CDs", () => {
+    // Like wooda: 30 LPs, 15 singles, 1,137 CDs.
+    const config = suggestedConfig([...records(30, "lp"), ...records(15, "single"), ...records(1137, "cd")]);
+    expect(config.furniture.map((f) => [f.media, f.sortIndex])).toEqual([
+      ["cd", 0],
+      ["lp", 1],
+      ["single", 2],
+    ]);
+    // An LP collection keeps LPs first, and ties keep LPs, singles, CDs.
+    expect(suggestedConfig([...records(500, "lp"), ...records(100, "cd")]).furniture.map((f) => f.media)).toEqual(["lp", "cd"]);
+    expect(suggestedConfig([...records(20, "cd"), ...records(20, "single")]).furniture.map((f) => f.media)).toEqual(["single", "cd"]);
+  });
+
+  it("puts each group where its first shelf is in the user's order, and groups without a shelf last", () => {
+    const shelves = [newFurniture("kallax_4x4", 0, "lp"), newFurniture("tower_1x5", 1, "cd"), newFurniture("record_box", 2, "single")];
+    expect(mediaInShelfOrder(shelves)).toEqual(["lp", "cd", "single"]);
+    // The CD shelf moved to the top.
+    expect(mediaInShelfOrder(shelves.map((f) => ({ ...f, sortIndex: f.media === "cd" ? 0 : f.sortIndex + 1 })))).toEqual(["cd", "lp", "single"]);
+    // A group's first shelf counts, wherever its other shelves are.
+    expect(mediaInShelfOrder([{ media: "cd", sortIndex: 3 }, { media: "lp", sortIndex: 1 }, { media: "cd", sortIndex: 0 }])).toEqual(["cd", "lp", "single"]);
+    expect(mediaInShelfOrder([])).toEqual(["lp", "single", "cd"]);
   });
 });
 

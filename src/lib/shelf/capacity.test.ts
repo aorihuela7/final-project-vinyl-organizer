@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { groupFills, shelfHolds } from "./capacity";
-import { newFurniture } from "./model";
+import { eatsIntoFreeSpace, groupFills, shelfHolds } from "./capacity";
+import { computeInitial, demoConfig, type StoredRecord } from "./model";
+import { traverse } from "@/lib/layout";
+import { newFurniture, toShelfSpecs } from "./model";
 
 describe("shelfHolds", () => {
   it("counts available compartments, blocked ones, and per-compartment capacity", () => {
@@ -48,5 +50,39 @@ describe("groupFills", () => {
     const fill = groupFills([rock, tower, rest], records, 10)[0]!;
     // The tower holds 5 × 80 = 400, 360 with the free space: 88 Jazz records won't fit.
     expect(fill).toMatchObject({ records: 871, noShelf: 0, sections: [], wontFit: 88 });
+  });
+});
+
+describe("count badges", () => {
+  it("turn mustard only once a compartment eats into its free space, or is full", () => {
+    // 10% free: 27 of 30 is as planned, 28 of 30 isn't.
+    expect(eatsIntoFreeSpace(26, 30, 10)).toBe(false);
+    expect(eatsIntoFreeSpace(27, 30, 10)).toBe(false);
+    expect(eatsIntoFreeSpace(28, 30, 10)).toBe(true);
+    expect(eatsIntoFreeSpace(72, 80, 10)).toBe(false);
+    expect(eatsIntoFreeSpace(73, 80, 10)).toBe(true);
+    // A share that isn't whole is rounded up, as the layout rounds it: 23 of 25 is planned.
+    expect(eatsIntoFreeSpace(23, 25, 10)).toBe(false);
+    expect(eatsIntoFreeSpace(24, 25, 10)).toBe(true);
+    // Without free space, only a full compartment; over capacity always; never without capacity.
+    expect(eatsIntoFreeSpace(29, 30, 0)).toBe(false);
+    expect(eatsIntoFreeSpace(30, 30, 0)).toBe(true);
+    expect(eatsIntoFreeSpace(31, 30, 10)).toBe(true);
+    expect(eatsIntoFreeSpace(0, 0, 10)).toBe(false);
+  });
+
+  it("stay quiet on every compartment of a freshly generated map, even filled right up to the free space", () => {
+    // 134 CDs in rows of 30 with 10% free: five rows of 27 and 26, the case that used to light up every other badge.
+    for (const n of [134, 135, 140]) {
+      const cds = Array.from({ length: n }, (_, i) => ({ id: `cd${i}`, media: "cd", format_group: "cd", artist: `Artist ${String(i).padStart(4, "0")}`, title: "T" }) as unknown as StoredRecord);
+      const config = demoConfig(cds);
+      const { layout } = computeInitial(cds, config);
+      const counts = new Map<string, number>();
+      for (const position of layout.placement.values()) counts.set(position, (counts.get(position) ?? 0) + 1);
+      expect(Math.max(...counts.values())).toBeGreaterThanOrEqual(n === 140 ? 23 : 27);
+      for (const slot of traverse(toShelfSpecs(config.furniture), "cd")) {
+        expect(eatsIntoFreeSpace(counts.get(slot.position) ?? 0, slot.capacity, config.settings.slackPct)).toBe(false);
+      }
+    }
   });
 });

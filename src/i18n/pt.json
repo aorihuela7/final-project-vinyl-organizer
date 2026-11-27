@@ -255,7 +255,8 @@
     "shelfTitle": "{name}, {media}",
     "groupTitle": "{media}",
     "legend": "Cada nicho mostra suas letras; a faixa completa está na visualização do nicho.",
-    "shelfTitleSection": "{name}, {media}, seção {section}"
+    "shelfTitleSection": "{name}, {media}, seção {section}",
+    "shelfSection": "{name}, seção {section}"
   },
   "place": {
     "rowCol": "linha {row}, coluna {col}",

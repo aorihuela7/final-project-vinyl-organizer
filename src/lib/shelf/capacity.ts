@@ -31,6 +31,19 @@ export function shelfHolds(f: Pick<FurnitureConfig, "compartments" | "defaultCap
   return { places, open, blocked, overrides };
 }
 
+/**
+ * Whether a compartment's count badge turns mustard: once it holds more than
+ * its share with the free space kept (capacity × (1 − slack), rounded up as
+ * the layout rounds it), or it's full. A freshly laid-out map fills every
+ * compartment it uses right up to that share, so its badges stay quiet: with
+ * 10% free space, 27 of 30 is as planned and 28 of 30 is eating into it.
+ */
+export function eatsIntoFreeSpace(count: number, capacity: number, slackPct: number): boolean {
+  if (capacity <= 0) return false;
+  const slack = Math.min(Math.max(slackPct, 0), 90) / 100;
+  return count >= capacity || count > Math.ceil(capacity * (1 - slack) - 1e-9);
+}
+
 export type GroupFill = {
   media: ShelfMedia;
   /** Places the records that have a shelf would take (records, or discs with thickness by format). */

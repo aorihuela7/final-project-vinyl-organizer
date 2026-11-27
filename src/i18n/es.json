@@ -255,7 +255,8 @@
     "shelfTitle": "{name}, {media}",
     "groupTitle": "{media}",
     "legend": "Cada compartimiento muestra sus letras; el rango completo está en la vista del compartimiento.",
-    "shelfTitleSection": "{name}, {media}, sección {section}"
+    "shelfTitleSection": "{name}, {media}, sección {section}",
+    "shelfSection": "{name}, sección {section}"
   },
   "place": {
     "rowCol": "fila {row}, columna {col}",

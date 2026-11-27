@@ -113,7 +113,13 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
               onPick={onPickRecord}
             />
             {/* The same count as on the map, in the same corner. */}
-            <CountBadge count={records.length} capacity={slot.capacity} long={t("map.badge", { count: records.length, capacity: slot.capacity })} short={n(records.length)} />
+            <CountBadge
+              count={records.length}
+              capacity={slot.capacity}
+              slackPct={config.settings.slackPct}
+              long={t("map.badge", { count: records.length, capacity: slot.capacity })}
+              short={n(records.length)}
+            />
             {shown && hover && (
               <div
                 role="tooltip"

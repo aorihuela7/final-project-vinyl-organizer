@@ -464,20 +464,28 @@ function cubeShelf(shape: [number, number], sortIndex: number, media: ShelfMedia
  * never so little that a record doesn't fit. LPs get the smallest rectangle
  * of cubes that holds them (several shelves past 5×5), singles a record box
  * with as many compartments as they need (or cubes, past three boxes' worth),
- * and CDs cubes of two rows each. An empty collection (started from scratch)
- * gets one cube for LPs.
+ * and CDs cubes of two rows each, the biggest group first. An empty collection
+ * (started from scratch) gets one cube for LPs.
  */
 export function suggestedConfig(records: readonly StoredRecord[], names: SuggestedNames = SUGGESTED_NAMES): ShelfConfig {
-  const count = (g: string) => records.filter((r) => groupOf(r) === g).length;
-  const lps = count("lp");
-  const singles = count("single");
-  const cds = count("cd");
+  // The biggest format group first, so its shelves come first on the map (LPs, singles, CDs on ties).
+  const groups = SHELF_MEDIA.map((media) => ({ media, n: records.filter((r) => groupOf(r) === media).length }))
+    .filter((g) => g.n > 0)
+    .sort((a, b) => b.n - a.n);
+  if (groups.length === 0) groups.push({ media: "lp", n: 0 });
   const furniture: FurnitureConfig[] = [];
-  const add = (media: ShelfMedia, n: number) => furniture.push(...suggestedShelves(media, n, furniture.length, names));
-  if (lps > 0 || singles + cds === 0) add("lp", lps);
-  if (singles > 0) add("single", singles);
-  if (cds > 0) add("cd", cds);
+  for (const { media, n } of groups) furniture.push(...suggestedShelves(media, n, furniture.length, names));
   return { furniture, settings: DEFAULT_SETTINGS };
+}
+
+/**
+ * The format groups in the user's order of shelves: a group goes where its
+ * first shelf is (the map shows them so), and groups without a shelf go last.
+ * Records still flow through each group's own shelves only.
+ */
+export function mediaInShelfOrder(furniture: ReadonlyArray<Pick<FurnitureConfig, "media" | "sortIndex">>): ShelfMedia[] {
+  const first = (media: ShelfMedia) => Math.min(...furniture.filter((f) => f.media === media).map((f) => f.sortIndex));
+  return [...SHELF_MEDIA].sort((a, b) => (first(a) === first(b) ? 0 : first(a) < first(b) ? -1 : 1));
 }
 
 /**

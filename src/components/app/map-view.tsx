@@ -2,7 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import type { ShelfMedia, Slot } from "@/lib/layout";
-import { discsOf, drawingSize, toSortSettings, type FurnitureConfig, type MediaView, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
+import { discsOf, drawingSize, mediaInShelfOrder, toSortSettings, type FurnitureConfig, type MediaView, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
 import { slotPlace } from "@/lib/shelf/describe";
 import { compartmentAspect, rowsPerCube } from "@/lib/shelf/templates";
 import { plateLabels, plateLines, type Plate as PlateData } from "@/lib/visual/plates";
@@ -78,6 +78,9 @@ export function MapView({ config, views, byId, foundId, foundSlot, onOpen, flash
   const { t, n, locale } = useI18n();
   const groups = useGroupData(views, config, byId);
   const furniture = [...config.furniture].sort((a, b) => a.sortIndex - b.sortIndex);
+  // Format groups in the user's order of shelves: a CD shelf moved to the top puts the CDs first.
+  const order = mediaInShelfOrder(config.furniture);
+  const ordered = [...groups].sort((a, b) => order.indexOf(a.view.media) - order.indexOf(b.view.media));
   const multipleGroups = groups.filter((g) => furniture.some((f) => f.media === g.view.media)).length > 1;
   const genre = (g: string) => genreName(locale, g);
   const genresCount = (count: number) => t("map.genresCount", { count });
@@ -87,7 +90,7 @@ export function MapView({ config, views, byId, foundId, foundSlot, onOpen, flash
 
   return (
     <div className="@container flex flex-col gap-2" data-map>
-      {groups.map((group) => {
+      {ordered.map((group) => {
         const shelves = furniture.filter((f) => f.media === group.view.media);
         if (shelves.length === 0) return null;
         return (
@@ -107,6 +110,8 @@ export function MapView({ config, views, byId, foundId, foundSlot, onOpen, flash
                   onOpen={onOpen}
                   plateLines={(p) => plateLines(p, genre, genresCount)}
                   cell={cell}
+                  underHeading={multipleGroups}
+                  slackPct={config.settings.slackPct}
                   t={t}
                   n={n}
                   locale={locale}
@@ -131,6 +136,8 @@ function ShelfFurniture({
   onOpen,
   plateLines,
   cell,
+  underHeading,
+  slackPct,
   t,
   n,
   locale,
@@ -145,21 +152,27 @@ function ShelfFurniture({
   plateLines: (p: PlateData) => PlateLineText[];
   /** Compartment width shared by every shelf on the map (sharedCell). */
   cell: string;
+  /** The group's heading already names what it holds. */
+  underHeading: boolean;
+  slackPct: number;
   t: ReturnType<typeof useI18n>["t"];
   n: ReturnType<typeof useI18n>["n"];
   locale: ReturnType<typeof useI18n>["locale"];
 }) {
   let total = 0;
   let capacity = 0;
+  let compartments = 0;
   for (let row = 0; row < f.rows; row++)
     for (let col = 0; col < f.cols; col++) {
       const s = group.slotAt.get(`${f.key}:${row}:${col}`);
       if (s) {
         total += (group.drawings.get(s.id) ?? EMPTY).reduce((n, r) => n + (r.places ?? 1), 0);
         capacity += s.capacity;
+        compartments++;
       }
     }
   const aspect = aspectOf(f);
+  const section = f.section ? sectionLabel(f.section, (g) => genreName(locale, g)) : "";
 
   const compartment = (row: number, col: number): CompartmentProps => {
     const slot = group.slotAt.get(`${f.key}:${row}:${col}`);
@@ -184,7 +197,7 @@ function ShelfFurniture({
       children: (
         <>
           <CompartmentDrawing records={records} capacity={slot.capacity} width={100 * aspect} height={100} foundId={isFound ? foundId : null} />
-          <CountBadge count={count} capacity={slot.capacity} long={t("map.badge", { count, capacity: slot.capacity })} short={n(count)} />
+          <CountBadge count={count} capacity={slot.capacity} slackPct={slackPct} long={t("map.badge", { count, capacity: slot.capacity })} short={n(count)} />
         </>
       ),
     };
@@ -196,11 +209,17 @@ function ShelfFurniture({
       maxCell={cell}
       label={f.name}
       title={
-        f.section
-          ? t("map.shelfTitleSection", { name: f.name, media: t(`mediaHeader.${media}`), section: sectionLabel(f.section, (g) => genreName(locale, g)) })
-          : t("map.shelfTitle", { name: f.name, media: t(`mediaHeader.${media}`) })
+        // Under a group heading ("CDs") the shelf's name is enough; on its own it says what it holds.
+        underHeading
+          ? f.section
+            ? t("map.shelfSection", { name: f.name, section })
+            : f.name
+          : f.section
+            ? t("map.shelfTitleSection", { name: f.name, media: t(`mediaHeader.${media}`), section })
+            : t("map.shelfTitle", { name: f.name, media: t(`mediaHeader.${media}`) })
       }
-      aside={t("map.holdsOf", { count: total, capacity })}
+      // A single compartment already shows its count in its badge.
+      aside={compartments > 1 ? t("map.holdsOf", { count: total, capacity }) : undefined}
     >
       {/* On CD shelves built from cubes, each cube's two rows of CDs are drawn together, so cubes can be counted as at the shelf. */}
       {shelfCells(f.rows, f.cols, rowsPerCube(f.template, f.media), compartment)}

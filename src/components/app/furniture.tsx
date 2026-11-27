@@ -2,6 +2,8 @@
 
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import type { PlateLineText } from "@/lib/visual/plates";
+import { DEFAULT_SLACK_PCT } from "@/lib/config";
+import { eatsIntoFreeSpace } from "@/lib/shelf/capacity";
 
 /** Widest a compartment gets on the map, so a tower doesn't fill the screen. */
 export const MAX_CELL_PX = 190;
@@ -241,9 +243,25 @@ export function Plate({ lines, title }: { lines: Array<string | PlateLineText>; 
   );
 }
 
-/** The count in a compartment's top-right corner; mustard from 90% full. */
-export function CountBadge({ count, capacity, long, short }: { count: number; capacity: number; long: string; short: string }) {
-  const tight = capacity > 0 && count / capacity >= 0.9;
+/**
+ * The count in a compartment's top-right corner: mustard once the compartment
+ * has eaten into its free space, or is full (eatsIntoFreeSpace), so a freshly
+ * generated map doesn't light up every other compartment.
+ */
+export function CountBadge({
+  count,
+  capacity,
+  long,
+  short,
+  slackPct = DEFAULT_SLACK_PCT,
+}: {
+  count: number;
+  capacity: number;
+  long: string;
+  short: string;
+  slackPct?: number;
+}) {
+  const tight = eatsIntoFreeSpace(count, capacity, slackPct);
   return (
     <span
       aria-hidden

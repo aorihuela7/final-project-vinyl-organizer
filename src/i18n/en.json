@@ -255,7 +255,8 @@
     "shelfTitle": "{name}, {media}",
     "groupTitle": "{media}",
     "legend": "Each compartment shows its letters; the full range is in the compartment view.",
-    "shelfTitleSection": "{name}, {media}, {section} section"
+    "shelfTitleSection": "{name}, {media}, {section} section",
+    "shelfSection": "{name}, {section} section"
   },
   "place": {
     "rowCol": "row {row}, column {col}",

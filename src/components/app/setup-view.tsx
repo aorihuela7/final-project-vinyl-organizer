@@ -278,8 +278,9 @@ export function SetupView({
 
   const add = (id: TemplateId) => {
     const hasSinglesShelf = draft.furniture.some((f) => f.media === "single");
-    const media: ShelfMedia =
-      id === "record_box" && counts.single > 0 && !hasSinglesShelf ? "single" : counts.lp === 0 && counts.cd > 0 ? "cd" : "lp";
+    // A new shelf holds the biggest format group (LPs on ties, and when there are no records), or singles for a record box when they have no shelf yet.
+    const biggest = (["single", "cd"] as const).reduce<ShelfMedia>((best, m) => (counts[m] > counts[best] ? m : best), "lp");
+    const media: ShelfMedia = id === "record_box" && counts.single > 0 && !hasSinglesShelf ? "single" : biggest;
     const shelf = newFurniture(id, draft.furniture.length, media, uniqueShelfName(shelfName(t, id), draft.furniture.map((f) => f.name)));
     setDraft((d) => ({ ...d, furniture: [...d.furniture, shelf] }));
     setOpenKey(shelf.key);
