@@ -847,7 +847,8 @@
     "tooManySearches": "Demasiadas búsquedas seguidas. Espera unos segundos y vuelve a intentarlo.",
     "tooManySearchesRetrying": "Demasiadas búsquedas seguidas. Volvemos a intentarlo en unos segundos…",
     "demoBusy": "Mucha gente está probando la demostración en este momento. Volvemos a intentarlo en unos segundos…",
-    "tooBig": "Esta colección es demasiado grande para Record Organizer: una cuenta puede tener hasta 25.000 discos."
+    "tooBig": "Esta colección es demasiado grande para Record Organizer: una cuenta puede tener hasta 25.000 discos.",
+    "collectionChanged": "Tu colección cambió en otra pestaña o en otro dispositivo. Vuelve a cargar la página para verla."
   },
   "clerk": {
     "signUpTitle": "Crea tu cuenta",

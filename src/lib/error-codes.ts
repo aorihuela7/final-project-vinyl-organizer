@@ -19,6 +19,8 @@ export type ApiErrorCode =
   | "discogs_down"
   | "cross_site"
   | "json_only"
+  /** A sync asked for a collection the account no longer has (replaced in another tab or on another device). */
+  | "collection_changed"
   | "server";
 
 /** A Discogs error status as an import error code (the username is on the job). */

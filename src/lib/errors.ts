@@ -73,6 +73,7 @@ export function errorReason(err: unknown, fallback: Msg, offline: Msg = msg("err
   if (err.code === "signed_out") return msg("errors.signedOut");
   if (err.code === "too_many") return msg("errors.tooMany");
   if (err.code === "release_not_found") return msg("errors.releaseNotFound");
+  if (err.code === "collection_changed") return msg("errors.collectionChanged");
   return discogsMsg(err.code) ?? (err.status === 502 || err.status === 503 || err.status === 504 ? msg("notices.discogsDown") : fallback);
 }
 

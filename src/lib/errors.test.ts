@@ -4,6 +4,7 @@ import { ApiError, apiError, discogsErrorCode, errorReason, importFailure, isOff
 
 const en = translator("en").t;
 const es = translator("es").t;
+const pt = translator("pt").t;
 const fallback = msg("notices.addFailed");
 
 describe("API errors", () => {
@@ -65,6 +66,9 @@ describe("what people are told", () => {
     expect(renderMsg(es, errorReason(new ApiError(404, "release_not_found", null), fallback))).toBe("Esa edición ya no está en Discogs.");
     expect(renderMsg(en, errorReason(new ApiError(503, "discogs_busy", null), fallback))).toBe("Discogs is busy right now. Try again in a minute.");
     expect(renderMsg(en, errorReason(new ApiError(502, null, null), fallback))).toBe("Discogs didn't answer. Try again later.");
+    expect(renderMsg(pt, errorReason(new ApiError(409, "collection_changed", null), fallback))).toBe(
+      "Sua coleção mudou em outra aba ou em outro dispositivo. Recarregue a página para vê-la.",
+    );
   });
 
   it("falls back to the caller's message for anything else", () => {

@@ -847,7 +847,8 @@
     "tooManySearches": "Too many searches in a row. Wait a few seconds and try again.",
     "tooManySearchesRetrying": "Too many searches in a row. Trying again in a few seconds…",
     "demoBusy": "A lot of people are trying the demo right now. Trying again in a few seconds…",
-    "tooBig": "This collection is too big for Record Organizer: an account can hold up to 25,000 records."
+    "tooBig": "This collection is too big for Record Organizer: an account can hold up to 25,000 records.",
+    "collectionChanged": "Your collection changed in another tab or on another device. Reload the page to see it."
   },
   "clerk": {
     "signUpTitle": "Create your account",

@@ -64,18 +64,34 @@ async function activeJob(supabase: SupabaseClient): Promise<ImportJob | null> {
   return (data as ImportJob | null) ?? null;
 }
 
-/** Starts an import, or returns the active one (one active job per user). */
+/** A sync that can't go on: the account's collection isn't the one it was asked for anymore. */
+const collectionChanged = (why: string) => new ImportError(why, 409, "collection_changed");
+
+/**
+ * Starts an import, or returns the active one (one active job per user).
+ * `sync`: a background update of the collection the account has. It's refused
+ * (409, collection_changed) when that's another collection now, or while
+ * another collection is being imported, so a tab that kept an older
+ * collection in memory can never turn its sync into a replacement.
+ */
 export async function startImport(
   supabase: SupabaseClient,
   userId: string,
-  input: { source: "discogs"; username: string } | { source: "demo" },
+  input: ({ source: "discogs"; username: string } | { source: "demo" }) & { sync?: boolean },
 ): Promise<ImportJob> {
+  const username = input.source === "demo" ? DEMO.username : input.username;
+  const wanted = { source: input.source, discogs_username: username };
+  if (input.sync) {
+    const { data: collection, error: collectionError } = await supabase.from("collections").select("source, discogs_username").maybeSingle();
+    if (collectionError) throw new ImportError(collectionError.message, 500);
+    if (!collection || replacesCollection(collection, wanted)) throw collectionChanged("The account's collection changed since this sync was asked for.");
+  }
+
   const existing = await activeJob(supabase);
   if (existing) {
-    const same =
-      existing.source === input.source &&
-      (input.source === "demo" || existing.discogs_username.toLowerCase() === input.username.toLowerCase());
-    if (same) return existing;
+    if (!replacesCollection(existing, wanted)) return existing;
+    // A replacement started elsewhere: a sync never retires it.
+    if (input.sync) throw collectionChanged("Another collection is being imported.");
     // A different collection was asked for: retire the active job and start the new one.
     const { error: retireError } = await supabase
       .from("import_jobs")
@@ -84,7 +100,6 @@ export async function startImport(
     if (retireError) throw new ImportError(retireError.message, 500);
   }
 
-  const username = input.source === "demo" ? DEMO.username : input.username;
   // One collection per user. An existing one keeps its source and username until
   // the new import finishes (finishSync), so a typo or a private collection
   // never replaces what the user already has.
@@ -112,6 +127,7 @@ export async function startImport(
     // Unique violation: another request created the active job first.
     if (error.code === "23505") {
       const again = await activeJob(supabase);
+      if (again && input.sync && replacesCollection(again, wanted)) throw collectionChanged("Another collection is being imported.");
       if (again) return again;
     }
     // Check violation: the database's limit on imports started per hour.
