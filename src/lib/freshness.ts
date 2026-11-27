@@ -82,3 +82,18 @@ export function createAutoRetry(): AutoRetry {
     },
   };
 }
+
+/**
+ * When a copy of Discogs data fetched at different moments counts as fetched:
+ * the oldest of them (the browser demo, and records added by hand that
+ * couldn't be refreshed with it). A missing or unreadable time counts as `unknown`.
+ */
+export function oldestFetch(times: ReadonlyArray<string | null | undefined>, unknown: string): string {
+  const fallback = Date.parse(unknown);
+  let oldest = Infinity;
+  for (const t of times) {
+    const at = t ? Date.parse(t) : NaN;
+    oldest = Math.min(oldest, Number.isFinite(at) ? at : fallback);
+  }
+  return Number.isFinite(oldest) ? new Date(oldest).toISOString() : unknown;
+}

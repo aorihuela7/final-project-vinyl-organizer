@@ -2,7 +2,7 @@
  * A background sync updates the collection the account has, as the database
  * says now. Never one a tab kept in memory: another tab or device may have
  * replaced it since, and an import of the old one would replace the new one
- * (finishSync deletes what the job didn't see, records added by hand and
+ * (finishPages deletes what the job didn't see, records added by hand and
  * shelves included). Shared by the browser and the server.
  */
 import { isStale } from "@/lib/freshness";

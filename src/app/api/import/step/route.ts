@@ -12,8 +12,10 @@ export async function POST(request: Request) {
   const session = await getServerSession();
   if (!session) return Response.json({ code: "signed_out" }, { status: 401 });
 
-  // Steps are sequential, one Discogs request each. The whole app shares 60
-  // requests a minute, so one person's import can't take more than 50 of them.
+  // Steps are sequential: a page each (one Discogs request), then a few records
+  // added by hand each, stopping early while the shared budget runs low. The
+  // whole app shares 60 requests a minute; one person's import gets at most 50
+  // steps a minute.
   const limit = rateLimit(`import-step:${session.userId}`, 50, 60_000);
   if (!limit.ok) return Response.json({ job: null, code: "too_many", retryAfterMs: limit.retryAfterMs }, { status: 429 });
 

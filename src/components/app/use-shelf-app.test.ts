@@ -303,6 +303,98 @@ describe("a background sync that fails", () => {
   });
 });
 
+describe("records added by hand stay within six hours", () => {
+  it("a sync that leaves some of them old (Discogs refused) is tried again after a wait, not at every check", async () => {
+    const own = ownCollection();
+    // Done, but the collection's sync time is still its oldest record added by hand, over six hours old.
+    env.account.state = { ...own, collection: { ...own.collection!, last_synced_at: at(-7 * HOUR) } };
+    const done = job({ source: "discogs", discogs_username: "alice-records", status: "done", next_page: 2, total_pages: 1 });
+    browser.answer((path) => {
+      if (path === "/api/import/start") return json({ job: { ...done, status: "queued" } });
+      if (path === "/api/import/step") return json({ job: done });
+      return undefined;
+    });
+    const app = open();
+    await settle();
+    expect(browser.bodies("/api/import/start")).toHaveLength(1);
+    for (let i = 0; i < 10; i++) {
+      await vi.advanceTimersByTimeAsync(30_000);
+      browser.window.dispatchEvent(new Event("focus"));
+    }
+    // Five minutes: after 1 and 3 minutes, not every minute.
+    expect(browser.bodies("/api/import/start")).toHaveLength(3);
+    app.unmount();
+  });
+
+  describe("in the browser demo", () => {
+    /** A demo saved seven hours ago with three records added by hand, refreshed 9, 8 and 7 hours ago. */
+    function savedDemo() {
+      const records = [
+        ...demoPayload(3).records.map((r) => ({ ...r, id: `d${r.discogs_instance_id}`, origin: "import" as const })),
+        { ...record(1, "added"), id: "a9", discogs_release_id: 709, synced_at: at(-9 * HOUR) },
+        { ...record(2, "added"), id: "a8", discogs_release_id: 708, synced_at: at(-8 * HOUR) },
+        { ...record(3, "added"), id: "a7", discogs_release_id: 707, synced_at: at(-7 * HOUR) },
+      ];
+      const config = demoConfig(records);
+      const placement = [...computeInitial(records, config).byPosition];
+      browser.storage.set("ro:local-v1", JSON.stringify({ version: 2, records, fetchedAt: at(-7 * HOUR), config, placement, events: [], locations: [] }));
+    }
+    /** The demo route, and the release route answering with `release(id)`. */
+    function routes(release: (id: number) => Response) {
+      browser.answer((path) => {
+        if (path === "/api/demo") return json({ ...demoPayload(3), fetchedAt: new Date().toISOString() });
+        const id = /^\/api\/discogs\/release\?id=(\d+)$/.exec(path)?.[1];
+        return id ? release(Number(id)) : undefined;
+      });
+    }
+    const fresh = (id: number) => {
+      const { id: _id, origin: _origin, synced_at: _synced, ...input } = { ...record(id, "added"), discogs_release_id: id, title: `Fresh ${id}` };
+      void [_id, _origin, _synced];
+      return json({ record: input, fetchedAt: new Date().toISOString() });
+    };
+    const releases = () => browser.requests.filter((r) => r.path.startsWith("/api/discogs/release")).map((r) => Number(r.path.split("=")[1]));
+
+    it("refreshes them one at a time, oldest first, and stops once one is refused", async () => {
+      env.auth = signedOut();
+      savedDemo();
+      let allowed = 1;
+      routes((id) => (allowed-- > 0 ? fresh(id) : json({ code: "too_many", retryAfterMs: 40_000 }, 429)));
+      const app = open();
+      await settle();
+      expect(releases()).toEqual([709, 708]);
+      // The copy is as old as the record left as it was: still over six hours, so it's tried again after a wait.
+      expect(app.result().data?.fetchedAt).toBe(at(-8 * HOUR));
+      expect(app.result().data?.records.find((r) => r.id === "a9")?.title).toBe("Fresh 709");
+
+      allowed = 10;
+      await vi.advanceTimersByTimeAsync(30_000);
+      browser.window.dispatchEvent(new Event("focus"));
+      await settle();
+      expect(releases()).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(31_000);
+      browser.window.dispatchEvent(new Event("focus"));
+      await settle();
+      // The two left behind go first.
+      expect(releases().slice(2)).toEqual([708, 707, 709]);
+      expect(Date.now() - Date.parse(app.result().data!.fetchedAt!)).toBeLessThan(HOUR);
+      app.unmount();
+    });
+
+    it("drops one whose release is gone from Discogs", async () => {
+      env.auth = signedOut();
+      savedDemo();
+      routes((id) => (id === 708 ? json({ code: "release_not_found" }, 404) : fresh(id)));
+      const app = open();
+      await settle();
+      expect(releases()).toEqual([709, 708, 707]);
+      expect(app.result().data?.records.some((r) => r.id === "a8")).toBe(false);
+      expect(app.result().data?.placement.has("a8")).toBe(false);
+      expect(Date.now() - Date.parse(app.result().data!.fetchedAt!)).toBeLessThan(HOUR);
+      app.unmount();
+    });
+  });
+});
+
 describe("one sync at a time", () => {
   it("doesn't start a second sync while the first one is still being started", async () => {
     env.account.state = account({ last_synced_at: at(-7 * HOUR) });

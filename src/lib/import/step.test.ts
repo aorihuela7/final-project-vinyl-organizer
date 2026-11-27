@@ -15,7 +15,7 @@ vi.mock("@/lib/discogs/client", async (original) => ({
 }));
 
 const discogs = await import("@/lib/discogs/client");
-const { startImport, stepImport } = await import("./service");
+const { startImport, stepImport, syncedThrough } = await import("./service");
 const { DiscogsError } = discogs;
 
 const HOUR = 60 * 60 * 1000;
@@ -152,5 +152,119 @@ describe("a replacement that stops halfway", () => {
     expect(next).toMatchObject({ discogs_username: "bob", status: "queued" });
     expect(db.tables.import_jobs!.find((j) => j.id === "job-1")).toMatchObject({ status: "error", last_error: "replaced" });
     expect(ids(db.tables.records)).toEqual(["d1", "d2"]);
+  });
+});
+
+describe("a sync's records added by hand", () => {
+  /** What Discogs answers for a release: its current data, and how much of the shared budget is left. */
+  function release(id: number, remaining = 59) {
+    return { remaining, data: { id, title: `Fresh ${id}`, artists: [{ name: "Fresh artist" }], formats: [{ name: "Vinyl", descriptions: ["LP"] }] } };
+  }
+  const added = (n: number, syncedAt: string) => record(`a${n}`, { origin: "added", discogs_release_id: 500 + n, synced_at: syncedAt });
+
+  /** The account's own collection (records 1 and 2) and these records added by hand; a sync of it starts at T0. */
+  function account(addedRecords: Row[], over: Row = {}) {
+    return fakeSupabase({
+      collections: [{ ...own }],
+      records: [record("i1", { discogs_instance_id: 1 }), record("i2", { discogs_instance_id: 2 }), ...addedRecords],
+      import_jobs: [job({ discogs_username: "aorihuelar", ...over })],
+    });
+  }
+
+  /** Steps the job until it's done (at most `max` steps), a second apart; the steps' answers. */
+  async function run(client: Parameters<typeof stepImport>[0], max = 20) {
+    const steps = [];
+    for (let i = 0; i < max; i++) {
+      vi.setSystemTime(Date.now() + 1000);
+      const step = await stepImport(client, "user_a", "job-1");
+      steps.push(step);
+      if (step.job.status !== "running") break;
+    }
+    return steps;
+  }
+
+  it("are all refreshed after the pages, oldest first, a few per step, so nothing is older than the sync", async () => {
+    // Twelve records added over the last day, the last one five hours after the last sync (two hours old).
+    const records = Array.from({ length: 11 }, (_, i) => added(i, at(-(20 - i) * HOUR)));
+    const { client, db } = account([...records, added(11, at(-2 * HOUR))]);
+    vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([1, 2], 1, 2));
+    vi.mocked(discogs.getRelease).mockImplementation(async (id) => release(id));
+    const steps = await run(client);
+    // The page, then ten records, then the last two.
+    expect(steps.map((s) => s.job.status)).toEqual(["running", "running", "done"]);
+    expect(vi.mocked(discogs.getRelease).mock.calls.map(([id]) => id)).toEqual([500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511]);
+    const rows = db.tables.records!.filter((r) => r.origin === "added");
+    expect(rows.every((r) => r.title === `Fresh ${r.discogs_release_id}` && Date.parse(r.synced_at as string) > T0)).toBe(true);
+    // The collection is as fresh as its oldest record: the first one refreshed, at the second step.
+    const oldest = Math.min(...rows.map((r) => Date.parse(r.synced_at as string)));
+    expect(db.tables.collections![0]!.last_synced_at).toBe(new Date(oldest).toISOString());
+  });
+
+  it("leave the rest of Discogs' shared budget to other people, going on after a pause", async () => {
+    const { client } = account([added(1, at(-7 * HOUR)), added(2, at(-7 * HOUR)), added(3, at(-7 * HOUR))]);
+    vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([1, 2], 1, 2));
+    vi.mocked(discogs.getRelease).mockImplementation(async (id) => release(id, 12));
+    const steps = await run(client);
+    // One release per step while the budget is under the import's pace, each followed by a pause.
+    expect(steps.map((s) => s.job.status)).toEqual(["running", "running", "running", "done"]);
+    expect(steps[1]!.retryAfterMs).toBeGreaterThan(0);
+  });
+
+  it("lose a record whose release is gone from Discogs, instead of showing its data forever", async () => {
+    const { client, db } = account([added(1, at(-7 * HOUR)), added(2, at(-7 * HOUR))]);
+    vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([1, 2], 1, 2));
+    vi.mocked(discogs.getRelease).mockImplementation(async (id) => (id === 501 ? Promise.reject(new DiscogsError("Release not found.", 404)) : release(id)));
+    const steps = await run(client);
+    expect(steps.at(-1)!.job.status).toBe("done");
+    expect(ids(db.tables.records)).toEqual(["a2", "i1", "i2"]);
+    expect(Date.parse(db.tables.collections![0]!.last_synced_at as string)).toBeGreaterThan(T0);
+  });
+
+  it("stay as they were when Discogs keeps refusing, and the collection's sync time says how old they are", async () => {
+    const { client, db } = account([added(1, at(-7 * HOUR)), added(2, at(-6.5 * HOUR))]);
+    vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([1, 2], 1, 2));
+    vi.mocked(discogs.getRelease).mockRejectedValue(new DiscogsError("Discogs is busy right now.", 429, 4000));
+    const steps = await run(client);
+    // The page, four tries that wait as Discogs says, then the job ends: the pages were read.
+    expect(steps.map((s) => s.job.status)).toEqual(["running", "running", "running", "running", "running", "done"]);
+    expect(steps[1]!.retryAfterMs).toBe(4000);
+    expect(db.tables.collections![0]!.last_synced_at).toBe(at(-7 * HOUR));
+  });
+
+  it("are refreshed for a collection started from scratch, and for the demo, past its last page", async () => {
+    // Started from scratch: the Discogs collection behind it is empty, every record was added by hand.
+    const scratch = fakeSupabase({
+      collections: [{ ...own, discogs_username: "aorihuelam" }],
+      records: [added(1, at(-7 * HOUR))],
+      import_jobs: [job({ discogs_username: "aorihuelam" })],
+    });
+    vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([], 1, 0));
+    vi.mocked(discogs.getRelease).mockImplementation(async (id) => release(id));
+    expect((await run(scratch.client)).map((s) => s.job.status)).toEqual(["running", "done"]);
+    expect(scratch.db.tables.records![0]!.title).toBe("Fresh 501");
+
+    // The demo stops at its tenth page; the refresh after it is still a valid job.
+    const demoAccount = fakeSupabase({
+      collections: [{ ...demo }],
+      records: [added(2, at(-7 * HOUR))],
+      import_jobs: [job({ source: "demo", sort_order: "desc", max_pages: 10, next_page: 10, total_pages: 10 })],
+    });
+    vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([7], 12));
+    const steps = await run(demoAccount.client);
+    expect(steps.map((s) => [s.job.status, s.job.next_page])).toEqual([
+      ["running", 11],
+      ["done", 11],
+    ]);
+    expect(demoAccount.db.tables.records!.find((r) => r.id === "a2")!.title).toBe("Fresh 502");
+  });
+});
+
+describe("a collection's sync time", () => {
+  it("is the oldest Discogs data it keeps, never later than now", () => {
+    const now = T0;
+    expect(syncedThrough(now, null)).toBe(at(0));
+    expect(syncedThrough(now, at(-2 * HOUR))).toBe(at(-2 * HOUR));
+    expect(syncedThrough(now, at(HOUR))).toBe(at(0));
+    expect(syncedThrough(now, "not a date")).toBe(at(0));
   });
 });

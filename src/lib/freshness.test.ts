@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FRESHNESS_MS } from "@/lib/config";
-import { AUTO_RETRY_MAX_MS, STORE_MAX_AGE_MS, autoRetryDelay, createAutoRetry, freshEnoughToStore, isStale } from "./freshness";
+import { AUTO_RETRY_MAX_MS, STORE_MAX_AGE_MS, autoRetryDelay, createAutoRetry, freshEnoughToStore, isStale, oldestFetch } from "./freshness";
 
 describe("the six-hour rule", () => {
   const fetched = "2026-12-01T12:00:00.000Z";
@@ -58,5 +58,15 @@ describe("updating again by itself after a failure", () => {
     expect(retry.due(3 * MIN)).toBe(true);
     retry.failed(3 * MIN);
     expect(retry.due(4 * MIN)).toBe(true);
+  });
+});
+
+describe("a copy fetched at different moments", () => {
+  it("is as fresh as its oldest part, and a part of unknown age counts as the copy's previous time", () => {
+    const previous = "2026-12-01T06:00:00.000Z";
+    expect(oldestFetch(["2026-12-01T12:00:00.000Z", "2026-12-01T09:30:00.000Z", "2026-12-01T11:00:00.000Z"], previous)).toBe("2026-12-01T09:30:00.000Z");
+    expect(oldestFetch(["2026-12-01T12:00:00.000Z", null], previous)).toBe(previous);
+    expect(oldestFetch(["2026-12-01T12:00:00.000Z", "soon"], previous)).toBe(previous);
+    expect(oldestFetch([], previous)).toBe(previous);
   });
 });

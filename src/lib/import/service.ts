@@ -1,11 +1,12 @@
 /**
  * Import jobs: one page of 100 per step, upserted by discogs_instance_id.
  * The browser asks for the next step; if the tab closes, the job stays in the
- * database and resumes. When a full sync finishes, records the job didn't see
- * are deleted (and lose their placement through the foreign key).
+ * database and resumes. When a full sync has read every page, records the job
+ * didn't see are deleted (and lose their placement through the foreign key),
+ * then the records added by hand are refreshed from Discogs, a few per step.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DEMO, FRESHNESS_MS, isZeroStart } from "@/lib/config";
+import { DEMO, isZeroStart } from "@/lib/config";
 import { DiscogsError, IMPORT_PACE, getCollectionPage, getRelease } from "@/lib/discogs/client";
 import { mapCollectionItem, mapRelease } from "@/lib/discogs/map";
 import type { DiscogsCollectionItem, DiscogsCollectionPage } from "@/lib/discogs/types";
@@ -38,8 +39,8 @@ export type ImportJob = {
 export type StepResult = { job: ImportJob; retryAfterMs?: number };
 
 const MAX_ATTEMPTS = 5;
-/** Added records refreshed per finished sync (each costs one Discogs request). */
-const MAX_ADDED_REFRESH = 25;
+/** Records added by hand refreshed per step once the pages are read (each costs one Discogs request). */
+const REFRESH_PER_STEP = 10;
 
 /** A failure a route answers with `code` (the message is only for the logs). */
 export class ImportError extends Error {
@@ -103,7 +104,7 @@ export async function startImport(
   }
 
   // One collection per user. An existing one keeps its source and username until
-  // the new import finishes (finishSync), so a typo or a private collection
+  // the new import finishes (finishPages), so a typo or a private collection
   // never replaces what the user already has.
   const collection = await ensureCollection(supabase, userId, input.source, username);
 
@@ -178,6 +179,8 @@ export async function stepImport(supabase: SupabaseClient, userId: string, jobId
     const failed = await updateJob(supabase, job.id, { status: "error", last_error: "invalid" satisfies ImportErrorCode, finished_at: new Date().toISOString() });
     return { job: failed ?? job };
   }
+  // Every page is read (next_page is past the last one): what's left is refreshing the records added by hand.
+  if (job.total_pages !== null && job.next_page > job.total_pages) return refreshAdded(supabase, job);
 
   const page = job.next_page;
   let pageData;
@@ -226,7 +229,15 @@ export async function stepImport(supabase: SupabaseClient, userId: string, jobId
   }
 
   const isLast = page >= totalPages || rows.length === 0;
-  if (isLast) await finishSync(supabase, job, itemsTotal);
+  // After the last page a replacement is done; a sync goes on to refresh the records added by hand, in steps of
+  // their own, and is done (with its collection stamped) when there are none to refresh.
+  let refresh = false;
+  if (isLast) {
+    const replaced = await finishPages(supabase, job, itemsTotal);
+    refresh = !replaced && (await addedToRefresh(supabase, job)) > 0;
+    if (!replaced && !refresh) await stampSynced(supabase, job);
+  }
+  const done = isLast && !refresh;
 
   const updated = await updateJob(
     supabase,
@@ -234,12 +245,13 @@ export async function stepImport(supabase: SupabaseClient, userId: string, jobId
     {
       next_page: page + 1,
       items_done: Math.min(job.items_done + rows.length, itemsTotal),
-      total_pages: totalPages,
+      // At the end, never past the page just read: next_page past total_pages marks the refresh that follows.
+      total_pages: isLast ? Math.min(totalPages, page) : totalPages,
       items_total: itemsTotal,
       attempts: 0,
       last_error: null,
-      status: isLast ? "done" : "running",
-      ...(isLast ? { finished_at: new Date().toISOString() } : {}),
+      status: done ? "done" : "running",
+      ...(done ? { finished_at: new Date().toISOString() } : {}),
     },
     page,
   );
@@ -297,8 +309,14 @@ async function discardReplacement(supabase: SupabaseClient, job: Pick<ImportJob,
   if (deleteError) throw new ImportError(deleteError.message, 500);
 }
 
-/** End of a full sync: sweep unseen records, refresh added ones, stamp the collection. */
-async function finishSync(supabase: SupabaseClient, job: ImportJob, expected: number) {
+/**
+ * Every page is read. A replacement replaces the collection: every record this
+ * job didn't see goes, records added by hand and shelves included, and the
+ * collection takes the job's source (true). A sync sweeps the records its
+ * collection no longer has (false); refreshing the records added by hand and
+ * stamping the collection come after (refreshAdded).
+ */
+async function finishPages(supabase: SupabaseClient, job: ImportJob, expected: number): Promise<boolean> {
   const { data: collection, error: collectionError } = await supabase
     .from("collections")
     .select("source, discogs_username")
@@ -310,7 +328,7 @@ async function finishSync(supabase: SupabaseClient, job: ImportJob, expected: nu
     // One collection per user: the new one replaces the old one entirely. Every
     // record this job didn't see goes, including records added by hand, and so do
     // the shelves (their compartments and placements cascade); the user builds
-    // shelves again for the new collection.
+    // shelves again for the new collection. Everything left was read just now.
     const { error: recordsError } = await supabase.from("records").delete().eq("user_id", job.user_id).or(`last_seen_job_id.is.null,last_seen_job_id.neq.${job.id}`);
     if (recordsError) throw new ImportError(recordsError.message, 500);
     const { error: furnitureError } = await supabase.from("furniture").delete().eq("user_id", job.user_id);
@@ -320,7 +338,7 @@ async function finishSync(supabase: SupabaseClient, job: ImportJob, expected: nu
       .update({ source: job.source, discogs_username: job.discogs_username, last_synced_at: new Date().toISOString() })
       .eq("id", job.collection_id);
     if (stampError) throw new ImportError(stampError.message, 500);
-    return;
+    return true;
   }
 
   // Pages are offsets: if a record was removed on Discogs mid-import, later ones
@@ -340,32 +358,109 @@ async function finishSync(supabase: SupabaseClient, job: ImportJob, expected: nu
       .or(`last_seen_job_id.is.null,last_seen_job_id.neq.${job.id}`);
     if (sweepError) throw new ImportError(sweepError.message, 500);
   }
+  return false;
+}
 
-  // Records added by hand aren't in the Discogs collection: refresh them from
-  // /releases so they also meet the 6-hour freshness rule.
-  const staleBefore = new Date(Date.now() - FRESHNESS_MS).toISOString();
-  const { data: added } = await supabase
-    .from("records")
-    .select("id, discogs_release_id")
-    .eq("origin", "added")
-    .lt("synced_at", staleBefore)
-    .limit(MAX_ADDED_REFRESH);
-  for (const record of added ?? []) {
-    if (!record.discogs_release_id) continue;
+/** The records added by hand this job hasn't refreshed yet (older than the job), oldest first. */
+const notRefreshed = (supabase: SupabaseClient, job: ImportJob, columns: string, options?: { count: "exact"; head: true }) =>
+  supabase.from("records").select(columns, options).eq("origin", "added").not("discogs_release_id", "is", null).lt("synced_at", job.created_at);
+
+async function addedToRefresh(supabase: SupabaseClient, job: ImportJob): Promise<number> {
+  const { count, error } = await notRefreshed(supabase, job, "id", { count: "exact", head: true });
+  if (error) throw new ImportError(error.message, 500);
+  return count ?? 0;
+}
+
+/**
+ * When a record refreshed by this job is stamped: now, and always after the
+ * job started (by the database's clock), so a server clock a moment behind
+ * can't leave it looking unrefreshed and refreshed again and again.
+ */
+function refreshedAt(job: ImportJob, now = Date.now()): string {
+  return new Date(Math.max(now, Date.parse(job.created_at) + 1)).toISOString();
+}
+
+/**
+ * Records added by hand aren't in the Discogs collection, so a sync refreshes
+ * them from /releases: every one it hasn't refreshed yet, oldest first, a few
+ * per step, at the import's pace (the browser waits between steps as the shared
+ * budget asks). After a sync nothing shown is older than the sync, so the
+ * six-hour rule holds until the next one. A release gone from Discogs (404)
+ * takes its record with it: its data can't be kept fresh, just as a record
+ * removed from a Discogs collection goes at the next sync. When Discogs keeps
+ * refusing, the job ends with the rest as they were, and the collection's sync
+ * time (stampSynced) says how old they are, so the next check comes in time.
+ */
+async function refreshAdded(supabase: SupabaseClient, job: ImportJob): Promise<StepResult> {
+  const { data, error } = await notRefreshed(supabase, job, "id, discogs_release_id").order("synced_at", { ascending: true }).limit(REFRESH_PER_STEP);
+  if (error) throw new ImportError(error.message, 500);
+  const batch = (data ?? []) as unknown as Array<{ id: string; discogs_release_id: number }>;
+  let remaining: number | null = null;
+  let handled = 0;
+  for (const record of batch) {
     try {
-      const { data, remaining } = await getRelease(record.discogs_release_id, "import");
-      const fresh = mapRelease(data);
-      await supabase
+      const fetched = await getRelease(record.discogs_release_id, "import");
+      remaining = fetched.remaining;
+      const { error: saveError } = await supabase
         .from("records")
-        .update({ ...fresh, discogs_instance_id: null, synced_at: new Date().toISOString() })
+        .update({ ...mapRelease(fetched.data), discogs_instance_id: null, synced_at: refreshedAt(job) })
         .eq("id", record.id);
-      // Leave the rest of the shared budget to other people; the next sync refreshes the others.
-      if (remaining !== null && remaining < IMPORT_PACE) break;
+      if (saveError) throw new ImportError(saveError.message, 500);
     } catch (err) {
-      // Keep the old copy; the next sync tries again. Discogs being busy stops the refresh.
-      if (err instanceof DiscogsError && err.status === 429) break;
+      if (!(err instanceof DiscogsError)) throw err;
+      if (err.status === 404) {
+        const { error: deleteError } = await supabase.from("records").delete().eq("id", record.id);
+        if (deleteError) throw new ImportError(deleteError.message, 500);
+      } else {
+        // Busy or down: try again after a pause, a few times; then the rest stays as it was until the next sync.
+        const attempts = job.attempts + 1;
+        if (attempts >= MAX_ATTEMPTS) return finishRefresh(supabase, job);
+        const updated = await updateJob(supabase, job.id, { attempts, last_error: discogsErrorCode(err.status) });
+        return { job: updated ?? job, retryAfterMs: err.retryAfterMs ?? 3000 };
+      }
     }
+    handled++;
+    // Leave the rest of the shared budget to other people: the next step goes on after a pause.
+    if (remaining !== null && remaining < IMPORT_PACE) break;
   }
+  if (handled < batch.length || batch.length === REFRESH_PER_STEP) {
+    const updated = await updateJob(supabase, job.id, { attempts: 0, last_error: null });
+    return { job: updated ?? job, retryAfterMs: importPause(remaining) };
+  }
+  return finishRefresh(supabase, job);
+}
 
-  await supabase.from("collections").update({ last_synced_at: new Date().toISOString() }).eq("id", job.collection_id);
+async function finishRefresh(supabase: SupabaseClient, job: ImportJob): Promise<StepResult> {
+  await stampSynced(supabase, job);
+  const updated = await updateJob(supabase, job.id, { status: "done", attempts: 0, last_error: null, finished_at: new Date().toISOString() });
+  return { job: updated ?? job };
+}
+
+/**
+ * The collection's sync time is the oldest Discogs data it keeps: the job read
+ * every imported record just now, and each record added by hand carries its own
+ * time (refreshed by this job, added since, or left as it was while Discogs
+ * refused). The open tab, the next visit, and guest links go by it.
+ */
+async function stampSynced(supabase: SupabaseClient, job: ImportJob) {
+  const { data: oldest, error } = await supabase
+    .from("records")
+    .select("synced_at")
+    .eq("origin", "added")
+    .not("discogs_release_id", "is", null)
+    .order("synced_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new ImportError(error.message, 500);
+  const { error: stampError } = await supabase
+    .from("collections")
+    .update({ last_synced_at: syncedThrough(Date.now(), (oldest?.synced_at as string | undefined) ?? null) })
+    .eq("id", job.collection_id);
+  if (stampError) throw new ImportError(stampError.message, 500);
+}
+
+/** A collection synced `now` whose oldest record added by hand was refreshed at `oldestAdded`: the earlier of the two. */
+export function syncedThrough(now: number, oldestAdded: string | null): string {
+  const oldest = oldestAdded ? Date.parse(oldestAdded) : NaN;
+  return new Date(Number.isFinite(oldest) ? Math.min(now, oldest) : now).toISOString();
 }

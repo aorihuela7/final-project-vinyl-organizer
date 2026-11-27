@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncE
 import { useAuth, useClerk } from "@clerk/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO, ZERO_START, isZeroStart } from "@/lib/config";
-import { FRESHNESS_CHECK_MS, createAutoRetry, isStale } from "@/lib/freshness";
+import { FRESHNESS_CHECK_MS, createAutoRetry, isStale, oldestFetch } from "@/lib/freshness";
 import { knownSignedOut } from "@/lib/auth-hint";
 import { useClerkFailed } from "../use-clerk-failed";
 import { NO_NOTICES, noticeSlots, type NoticeAction, type NoticeSlots } from "@/lib/notice-queue";
@@ -456,33 +456,41 @@ export function useShelfApp(startParam: string | null) {
     }
   }, [persistLocal, demoNames, isCurrent]);
 
-  /** Re-fetches the demo when the browser copy is older than 6 hours, keeping the shelves. */
+  /**
+   * Re-fetches the demo when the browser copy is older than 6 hours, keeping the shelves. Records added by hand
+   * stay, and their Discogs data is refreshed too, one at a time and oldest first (a visitor may fetch only so many
+   * releases a minute): once one is refused, the rest wait for the next refresh, and the copy counts as old as the
+   * oldest record it keeps, so that refresh comes in time.
+   */
   const refreshLocalDemo = useCallback(
     async (snapshot: LocalSnapshot) => {
       const gen = generation.current;
+      const wanted = () => isCurrent(gen) && modeRef.current === "local";
       syncs.begin();
       setSyncJob({ id: "local", status: "running" } as JobRow);
       try {
         const payload = await api<{ records: RecordInput[]; fetchedAt: string }>("/api/demo");
-        // Records added by hand stay; refresh their Discogs data too (6-hour rule).
-        const added = await Promise.all(
-          snapshot.records
-            .filter((r) => r.origin === "added")
-            .map(async (r) => {
-              try {
-                const { record } = await api<{ record: RecordInput }>(`/api/discogs/release?id=${r.discogs_release_id}`);
-                return { ...record, id: r.id, origin: "added" as const, synced_at: new Date().toISOString() };
-              } catch {
-                return r;
-              }
-            }),
-        );
-        if (!isCurrent(gen) || modeRef.current !== "local") return;
+        const refreshed = new Map<string, StoredRecord>();
+        const gone = new Set<string>();
+        const fetchedOf = (r: StoredRecord) => Date.parse(r.synced_at ?? snapshot.fetchedAt) || 0;
+        const added = snapshot.records.filter((r) => r.origin === "added").sort((a, b) => fetchedOf(a) - fetchedOf(b));
+        for (const r of added) {
+          if (!wanted()) return;
+          try {
+            const { record, fetchedAt } = await api<{ record: RecordInput; fetchedAt?: string }>(`/api/discogs/release?id=${r.discogs_release_id}`);
+            refreshed.set(r.id, { ...record, id: r.id, origin: "added", synced_at: fetchedAt ?? new Date().toISOString() });
+          } catch (err) {
+            // Gone from Discogs: its data can't be kept fresh, so it goes, as in an account. Anything else (too many
+            // in a minute, Discogs busy): the rest keep their copy until the next refresh.
+            if (err instanceof ApiError && err.code === "release_not_found") gone.add(r.id);
+            else break;
+          }
+        }
+        if (!wanted()) return;
         // The user may have added, taken out, or regenerated while we fetched:
         // merge into what's saved now, not into the snapshot we started from.
         const latest = loadLocal() ?? snapshot;
-        const refreshedAdded = new Map(added.map((r) => [r.id, r]));
-        const addedNow = latest.records.filter((r) => r.origin === "added").map((r) => refreshedAdded.get(r.id) ?? r);
+        const addedNow = latest.records.filter((r) => r.origin === "added" && !gone.has(r.id)).map((r) => refreshed.get(r.id) ?? r);
         // Records taken out to a temporary location stay out after the refresh.
         const outside = new Map(latest.records.filter((r) => r.temp_location_id).map((r) => [r.id, r]));
         const fresh = withoutOtherFormats([...demoRecords(payload), ...addedNow]).map((r) => {
@@ -492,17 +500,21 @@ export function useShelfApp(startParam: string | null) {
         const ids = new Set(fresh.map((r) => r.id));
         const kept = new Map([...new Map(latest.placement)].filter(([id]) => ids.has(id)));
         const placed = placeNewRecords(fresh, latest.config, kept);
+        // As fresh as the oldest Discogs data it keeps: the demo's, or a record added by hand left as it was.
+        const fetchedAt = oldestFetch([payload.fetchedAt, ...addedNow.map((r) => r.synced_at)], latest.fetchedAt);
         const next: AppData = {
           records: fresh,
           config: latest.config,
           placement: placed.placement,
           collection: null,
-          fetchedAt: payload.fetchedAt,
+          fetchedAt,
           locations: latest.locations ?? [],
         };
         persistLocal(next, placed.moves.length ? { kind: "insert", movedCount: placed.moves.length } : undefined);
         setData(next);
-        autoRetry.reset();
+        // Some of it still over six hours old: the next try waits, as after a failure.
+        if (isStale(fetchedAt)) autoRetry.failed();
+        else autoRetry.reset();
       } catch {
         // Keep showing the old copy; the next check tries again, after a wait.
         if (isCurrent(gen)) autoRetry.failed();
