@@ -123,9 +123,11 @@ export function StartChoices({ title, notice, demo, onScratch, onImport, ready =
  * The landing page's choices. What to import is saved, then the app opens,
  * asking to sign up first if needed (the import job lives in the database).
  * Until Clerk knows whether the visitor is signed in, a tap would only store
- * the choice and show nothing, so those buttons wait.
+ * the choice and show nothing, so those buttons wait. `signedInHint`: what
+ * Clerk's cookie said with the request, so someone signed in reads their own
+ * lines from the first paint instead of the ones about creating an account.
  */
-export function LandingStartChoices() {
+export function LandingStartChoices({ signedInHint = false }: { signedInHint?: boolean }) {
   const { t } = useI18n();
   const router = useRouter();
   const { isLoaded, isSignedIn } = useAuth();
@@ -147,7 +149,7 @@ export function LandingStartChoices() {
       onImport={start}
       ready={isLoaded}
       authUnavailable={clerkFailed}
-      signedIn={!!(isLoaded && isSignedIn)}
+      signedIn={isLoaded ? !!isSignedIn : signedInHint}
     />
   );
 }

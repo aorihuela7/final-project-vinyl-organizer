@@ -198,6 +198,24 @@ test("signed in, the start screen and the account menu speak the visitor's langu
   await expect(page.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
 });
 
+test("signed in, the landing page's start lines are the signed-in ones from the first paint", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Runs once.");
+  test.setTimeout(120_000);
+  const email = `e2e-landing-${Date.now().toString(36)}+clerk_test@example.com`;
+  await ensureTestUser(email);
+  await page.goto("/");
+  await clerk.signIn({ page, emailAddress: email });
+  // The page as the server sends it, before any script runs (Clerk's included): nothing promises an account to create.
+  const html = await (await page.request.get("/")).text();
+  expect(html).toContain("Start from scratch: an empty shelf where you add your records one by one.");
+  expect(html).not.toContain("free account first");
+  expect(html).not.toContain("free account to save it");
+  // The same lines once Clerk has loaded.
+  await page.goto("/");
+  await expect(page.getByText("Your collection must be public on Discogs.", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("free account", { exact: false })).toHaveCount(0);
+});
+
 test("Help on the app's first screen runs the tour on the demo", async ({ page }) => {
   test.setTimeout(90_000);
   await page.route("**/api/demo", (route) => route.fulfill({ json: demoPayload() }));
