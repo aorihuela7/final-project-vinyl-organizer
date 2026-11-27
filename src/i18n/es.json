@@ -31,7 +31,8 @@
     "label": "Tu usuario de Discogs",
     "placeholder": "Por ejemplo, coleccionistadevinilos",
     "help": "Tu colección tiene que ser pública en Discogs. Vas a crear una cuenta gratis para guardarla.",
-    "checkUsername": "Revisa el usuario."
+    "checkUsername": "Revisa el usuario.",
+    "helpSignedIn": "Tu colección tiene que ser pública en Discogs."
   },
   "validation": {
     "usernameEmpty": "Escribe tu usuario de Discogs.",
@@ -40,10 +41,7 @@
   },
   "onboarding": {
     "title": "Armemos el mapa de tu repisa",
-    "demoText": "Unos 1.000 discos reales en repisas ya armadas.",
-    "importTitle": "Importa tu colección de Discogs",
-    "importLabel": "Tu usuario de Discogs (la colección tiene que ser pública)",
-    "importAccount": "Primero vas a crear una cuenta gratis, así tu repisa queda guardada."
+    "demoText": "Unos 1.000 discos reales en repisas ya armadas."
   },
   "importing": {
     "demoTitle": "Cargando la colección de demostración",
@@ -815,7 +813,9 @@
     "updating": "Actualizando…"
   },
   "zero": {
-    "button": "Empezar de cero"
+    "button": "Empezar de cero",
+    "note": "Empezar de cero: una repisa vacía donde agregas tus discos uno por uno. Primero vas a crear una cuenta gratis, así queda guardada.",
+    "noteSignedIn": "Empezar de cero: una repisa vacía donde agregas tus discos uno por uno."
   },
   "samples": {
     "label": "¿No tienes cuenta en Discogs? Prueba con una colección pública",

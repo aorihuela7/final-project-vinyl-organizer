@@ -43,7 +43,7 @@ test("an old pending import expires, and one from an earlier page is dropped whi
   await page.evaluate(() => localStorage.setItem("ro:pending-import", JSON.stringify({ username: "wooda", at: Date.now() - 31 * 60_000, confirmed: false })));
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: "Let's map your shelf" })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByLabel("Your Discogs username (the collection must be public)")).toHaveValue("");
+  await expect(page.getByLabel("Your Discogs username")).toHaveValue("");
   expect(await page.evaluate(pending)).toBeNull();
 
   // Asked for on the landing page a moment ago, then the sign-up was closed: the next page drops it.

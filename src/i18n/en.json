@@ -31,7 +31,8 @@
     "label": "Your Discogs username",
     "placeholder": "For example, vinylcollector",
     "help": "Your collection must be public on Discogs. You'll create a free account to save it.",
-    "checkUsername": "Check the username."
+    "checkUsername": "Check the username.",
+    "helpSignedIn": "Your collection must be public on Discogs."
   },
   "validation": {
     "usernameEmpty": "Type your Discogs username.",
@@ -40,10 +41,7 @@
   },
   "onboarding": {
     "title": "Let's map your shelf",
-    "demoText": "About 1,000 real records on prebuilt shelves.",
-    "importTitle": "Import your collection from Discogs",
-    "importLabel": "Your Discogs username (the collection must be public)",
-    "importAccount": "You'll create a free account first, so your shelf is saved."
+    "demoText": "About 1,000 real records on prebuilt shelves."
   },
   "importing": {
     "demoTitle": "Loading the demo collection",
@@ -815,7 +813,9 @@
     "updating": "Updating…"
   },
   "zero": {
-    "button": "Start from scratch"
+    "button": "Start from scratch",
+    "note": "Start from scratch: an empty shelf where you add your records one by one. You'll create a free account first, so it's saved.",
+    "noteSignedIn": "Start from scratch: an empty shelf where you add your records one by one."
   },
   "samples": {
     "label": "No Discogs account? Try a public collection",

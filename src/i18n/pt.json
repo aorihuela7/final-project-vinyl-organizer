@@ -31,7 +31,8 @@
     "label": "Seu usuário do Discogs",
     "placeholder": "Por exemplo, colecionadordevinil",
     "help": "Sua coleção precisa ser pública no Discogs. Você vai criar uma conta grátis para salvá-la.",
-    "checkUsername": "Confira o usuário."
+    "checkUsername": "Confira o usuário.",
+    "helpSignedIn": "Sua coleção precisa ser pública no Discogs."
   },
   "validation": {
     "usernameEmpty": "Digite seu usuário do Discogs.",
@@ -40,10 +41,7 @@
   },
   "onboarding": {
     "title": "Vamos mapear a sua estante",
-    "demoText": "Cerca de 1.000 discos reais em estantes já montadas.",
-    "importTitle": "Importe sua coleção do Discogs",
-    "importLabel": "Seu usuário do Discogs (a coleção precisa ser pública)",
-    "importAccount": "Primeiro você vai criar uma conta grátis, assim sua estante fica salva."
+    "demoText": "Cerca de 1.000 discos reais em estantes já montadas."
   },
   "importing": {
     "demoTitle": "Carregando a coleção de demonstração",
@@ -815,7 +813,9 @@
     "updating": "Atualizando…"
   },
   "zero": {
-    "button": "Começar do zero"
+    "button": "Começar do zero",
+    "note": "Começar do zero: uma estante vazia onde você adiciona seus discos um por um. Primeiro você vai criar uma conta grátis, assim ela fica salva.",
+    "noteSignedIn": "Começar do zero: uma estante vazia onde você adiciona seus discos um por um."
   },
   "samples": {
     "label": "Não tem conta no Discogs? Experimente uma coleção pública",
