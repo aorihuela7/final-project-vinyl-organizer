@@ -51,11 +51,12 @@
     "importing": "Importing your collection…",
     "starting": "Starting the import…",
     "loadingDemo": "Loading the demo collection…",
-    "progress": "{done} of {total} records",
-    "progressPages": "{done} of {total} records, page {page} of {pages}",
     "talking": "Talking to Discogs…",
     "closeTab": "You can close this tab: the import continues from here when you come back.",
-    "scratch": "Preparing your empty collection…"
+    "scratch": "Preparing your empty collection…",
+    "page": "Page {page} of {pages}",
+    "retrying": "Connection lost. Retrying…",
+    "lost": "The connection dropped. Nothing is lost: this goes on when you're back online, or the next time you open Record Organizer."
   },
   "app": {
     "loadingShelf": "Loading your shelf…",
@@ -66,7 +67,6 @@
     "demoBanner": "This demo lives only in this browser. Sign up to save it and to import your own collection.",
     "signUpToSave": "Sign up to save",
     "updating": "Updating from Discogs…",
-    "updatingCount": "Updating from Discogs: {done} of {total}",
     "buildTitle": "Build your shelf",
     "buildText": "{count} records imported. Pick your furniture and your sort order, and the app computes where every record goes.",
     "views": "Views",
@@ -108,7 +108,9 @@
     "toolsText": "These save on their own; they don't need “Generate map”.",
     "buildTextEmpty": "Your collection is empty for now. Pick your furniture and your sort order, then add your records one by one: the app tells you where each one goes.",
     "emptyShelf": "Your shelf is empty. Add your first record and the app tells you where it goes.",
-    "undo": "Undo"
+    "undo": "Undo",
+    "updatingPage": "Updating from Discogs: page {page} of {pages}",
+    "updatingRetrying": "Updating from Discogs: connection lost, retrying…"
   },
   "levels": {
     "genre": "genre",
@@ -188,7 +190,8 @@
     "mapGeneratedEmpty": "Map generated. Your shelf is ready for your first record.",
     "undone": "Undone: “{title}” is off your shelf, and everything is back where it was.",
     "removed": "“{title}” is off your shelf. Nothing else moved, and nothing changed on Discogs.",
-    "removeFailed": "Couldn't remove the record. Try again."
+    "removeFailed": "Couldn't remove the record. Try again.",
+    "syncPaused": "The connection dropped, so the update from Discogs paused. It goes on when you're back online."
   },
   "demo": {
     "living": "Living room",

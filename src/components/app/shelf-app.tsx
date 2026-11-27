@@ -240,7 +240,14 @@ export function ShelfApp() {
     return (
       <div className="flex flex-col gap-4">
         {tourWaiting}
-        <ImportProgress job={app.status.job} message={renderMsg(t, app.status.message)} scratch={app.status.scratch} />
+        <ImportProgress
+          job={app.status.job}
+          message={renderMsg(t, app.status.message)}
+          scratch={app.status.scratch}
+          retrying={app.connection === "retrying"}
+          lost={app.status.lost}
+          onRetry={app.resumeImport}
+        />
       </div>
     );
   if (app.status.kind === "error" || !app.data) {
@@ -334,7 +341,11 @@ export function ShelfApp() {
       {app.syncJob && !isZeroStart(app.syncJob.discogs_username) && (
         <Banner className="flex items-center gap-2">
           <span className="size-3 animate-spin rounded-full border-2 border-brass-light border-t-walnut" aria-hidden />
-          {app.syncJob.items_total ? t("app.updatingCount", { done: app.syncJob.items_done, total: app.syncJob.items_total }) : t("app.updating")}
+          {app.connection === "retrying"
+            ? t("app.updatingRetrying")
+            : app.syncJob.total_pages
+              ? t("app.updatingPage", { page: Math.min(app.syncJob.next_page, app.syncJob.total_pages), pages: app.syncJob.total_pages })
+              : t("app.updating")}
         </Banner>
       )}
       {app.notice && (

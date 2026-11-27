@@ -3,7 +3,7 @@ import { formatNumber, msg, renderMsg, translate, translator } from "./core";
 
 describe("translate", () => {
   it("looks up dotted keys and fills placeholders", () => {
-    expect(translate("en", "importing.progress", { done: 820, total: 1725 })).toBe("820 of 1,725 records");
+    expect(translate("en", "importing.page", { page: 3, pages: 1725 })).toBe("Page 3 of 1,725");
   });
 
   it("picks the plural form from count", () => {
@@ -18,7 +18,7 @@ describe("translate", () => {
   });
 
   it("leaves unknown placeholders alone", () => {
-    expect(translate("en", "importing.progress", { done: 1 })).toBe("1 of {total} records");
+    expect(translate("en", "importing.page", { page: 1 })).toBe("Page 1 of {pages}");
   });
 });
 

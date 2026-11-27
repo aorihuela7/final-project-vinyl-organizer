@@ -10,7 +10,7 @@ import { useAuth, useClerk } from "@clerk/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO, FRESHNESS_MS, ZERO_START, isZeroStart } from "@/lib/config";
 import { msg, type Msg } from "@/i18n/core";
-import { ApiError, apiError, errorReason, importFailure, isOffline, retryDelay } from "@/lib/errors";
+import { ApiError, apiError, errorReason, importFailure, retryDelay } from "@/lib/errors";
 import { useI18n } from "@/i18n/client";
 import type { RecordInput } from "@/lib/discogs/map";
 import {
@@ -39,6 +39,7 @@ import {
 } from "@/lib/store/remote";
 import { replacesCollection } from "@/lib/import/replace";
 import type { CollectionKind } from "@/lib/import/confirm";
+import { ConnectionLost, SESSION_RETRIES, onStepFailure } from "@/lib/import/retry";
 import { withTimeout } from "@/lib/timeout";
 import { localizeShelfNames } from "@/lib/shelf/localize";
 import {
@@ -75,8 +76,11 @@ export type AppData = {
 export type Status =
   | { kind: "loading"; message: Msg }
   | { kind: "onboarding"; error?: Msg; username?: string }
-  /** scratch: starting from scratch (an import behind the scenes that the screen never calls one). */
-  | { kind: "importing"; job: JobRow | null; message: Msg; scratch?: boolean }
+  /**
+   * scratch: starting from scratch (an import behind the scenes that the screen never calls one).
+   * lost: the connection dropped for good; the job is saved and goes on with "Try again" or once back online.
+   */
+  | { kind: "importing"; job: JobRow | null; message: Msg; scratch?: boolean; lost?: boolean }
   /** Another collection was asked for (from the landing page) while the user has one: confirm before replacing it. */
   | { kind: "confirmReplace"; target: ReplaceTarget; count: number; current: CollectionKind }
   | { kind: "ready" }
@@ -172,8 +176,45 @@ const hasContent = (d: AppData | null | undefined) => !!d && (d.records.length >
 // scenes: its username and its Discogs errors never reach the screen.
 
 /** Why an import failed, as the user sees it (from the job's code). */
-const importError = (username: string | undefined, error: string | null | undefined): Msg =>
-  isZeroStart(username) ? msg("notices.zeroFailed") : (importFailure(error, username ?? "") ?? msg("notices.importFailed"));
+function importError(job: Pick<JobRow, "source" | "discogs_username">, error: string | null | undefined): Msg {
+  if (job.source === "demo") return msg("notices.demoFailed");
+  if (isZeroStart(job.discogs_username)) return msg("notices.zeroFailed");
+  return importFailure(error, job.discogs_username) ?? msg("notices.importFailed");
+}
+
+/** How an import is followed: quietly behind the shelf (a sync), and whether it replaces the collection on screen. */
+type FollowOptions = { background: boolean; replacing: boolean };
+
+/** Refreshes the Clerk session token, which also renews the cookie the API routes read. */
+async function refreshSession(clerk: { session?: { getToken: (options?: { skipCache?: boolean }) => Promise<string | null> } | null } | null) {
+  await clerk?.session?.getToken({ skipCache: true }).catch(() => null);
+  await sleep(500);
+}
+
+/** Starts an import. Right after signing up the server may not see the session yet: refresh it and ask again. */
+async function startJob(input: { source: "discogs"; username: string } | { source: "demo" }, clerk: Parameters<typeof refreshSession>[0]): Promise<JobRow> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return (await api<{ job: JobRow }>("/api/import/start", input)).job;
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 401) || attempt >= SESSION_RETRIES) throw err;
+      await refreshSession(clerk);
+    }
+  }
+}
+
+/** Waits `ms`, or less if the browser comes back online first. */
+function waitOrOnline(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    window.addEventListener("online", done);
+  });
+}
 
 /** The username to put back in the field after a failed import. */
 const retryUsername = (username: string | undefined): string | undefined => (isZeroStart(username) ? undefined : username);
@@ -271,6 +312,11 @@ export function useShelfApp(startParam: string | null) {
   /** Shelf names for the demo, in the language at the moment they're created. */
   const demoNames = useCallback(() => ({ living: tRef.current("demo.living"), studio: tRef.current("demo.studio"), singles: tRef.current("demo.singles") }), []);
   const clerk = useClerk();
+  // For actions started from an older render: refreshing the session token mid-import.
+  const clerkRef = useRef(clerk);
+  useEffect(() => {
+    clerkRef.current = clerk;
+  }, [clerk]);
   const supabase = useSupabase();
   const [data, setData] = useState<AppData | null>(null);
   useEffect(() => {
@@ -278,6 +324,10 @@ export function useShelfApp(startParam: string | null) {
   }, [data]);
   const [status, setStatus] = useState<Status>({ kind: "loading", message: msg("app.loadingShelf") });
   const [syncJob, setSyncJob] = useState<JobRow | null>(null);
+  // An import step failed and is being tried again (shown on the progress screen or in the sync banner).
+  const [connection, setConnection] = useState<"ok" | "retrying">("ok");
+  // An import whose connection dropped for good: "Try again", or coming back online, picks it up.
+  const lostJob = useRef<{ client: SupabaseClient; job: JobRow; options: FollowOptions } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const started = useRef<string | null>(null);
@@ -414,35 +464,52 @@ export function useShelfApp(startParam: string | null) {
     return { state, next };
   }, []);
 
-  const runJob = useCallback(
-    async (client: SupabaseClient, job: JobRow, background: boolean): Promise<JobRow> => {
-      let current = job;
-      while (alive.current && (current.status === "queued" || current.status === "running")) {
-        let step: { job: JobRow; retryAfterMs?: number };
-        try {
-          step = await api<{ job: JobRow; retryAfterMs?: number }>("/api/import/step", { jobId: current.id });
-        } catch (err) {
+  /**
+   * Asks for the job's next page until it's done. A dropped connection or a
+   * server hiccup is tried again (the job is safe in the database); when every
+   * try fails, it throws ConnectionLost with the job as it was last seen.
+   */
+  const runJob = useCallback(async (job: JobRow, background: boolean): Promise<JobRow> => {
+    let current = job;
+    let failures = 0;
+    while (alive.current && (current.status === "queued" || current.status === "running")) {
+      let step: { job: JobRow; retryAfterMs?: number };
+      try {
+        step = await api<{ job: JobRow; retryAfterMs?: number }>("/api/import/step", { jobId: current.id });
+      } catch (err) {
+        const next = onStepFailure(err, failures, navigator.onLine !== false);
+        if (next.action === "fail") throw err;
+        if (next.action === "lost") throw new ConnectionLost(current, err);
+        if (next.action === "wait") {
           // Too fast: wait and try the same step again.
-          if ((err as { status?: number }).status === 429) {
-            await sleep((err as { retryAfterMs?: number }).retryAfterMs ?? 3000);
-            continue;
-          }
-          throw err;
+          await sleep(next.ms);
+          continue;
         }
-        current = step.job;
-        if (!alive.current) break;
-        if (background) setSyncJob(current);
-        else {
-          const scratch = isZeroStart(current.discogs_username);
-          setStatus({ kind: "importing", job: current, message: msg(scratch ? "importing.scratch" : "importing.importing"), scratch });
+        if (next.action === "refresh") {
+          // The server saw no session (its cookie a moment late, or expired in a background tab): refresh it and ask again.
+          failures++;
+          await refreshSession(clerkRef.current);
+          continue;
         }
-        if (step.retryAfterMs) await sleep(step.retryAfterMs);
+        if (alive.current) setConnection("retrying");
+        if (next.action === "retry") failures++;
+        // Offline: wait for the connection (it doesn't use up a try), checking again every minute.
+        await waitOrOnline(next.action === "offline" ? 60_000 : next.ms);
+        continue;
       }
-      void client;
-      return current;
-    },
-    [],
-  );
+      failures = 0;
+      current = step.job;
+      if (!alive.current) break;
+      setConnection("ok");
+      if (background) setSyncJob(current);
+      else {
+        const scratch = isZeroStart(current.discogs_username);
+        setStatus({ kind: "importing", job: current, message: msg(scratch ? "importing.scratch" : "importing.importing"), scratch });
+      }
+      if (step.retryAfterMs) await sleep(step.retryAfterMs);
+    }
+    return current;
+  }, []);
 
   /** After an import: save a local demo into the account, build the demo shelves, or place new records. */
   const afterImport = useCallback(
@@ -542,41 +609,99 @@ export function useShelfApp(startParam: string | null) {
     });
   }, []);
 
+  /** Follows an import job to its end, then does what comes after: the shelf, or why it failed. */
+  const followJob = useCallback(
+    async (client: SupabaseClient, job: JobRow, options: FollowOptions) => {
+      const { background, replacing } = options;
+      const username = job.source === "demo" ? DEMO_KEY : job.discogs_username;
+      if (background) setSyncJob(job);
+      try {
+        let finished: JobRow;
+        try {
+          finished = await runJob(job, background);
+        } catch (err) {
+          if (!alive.current) return;
+          if (err instanceof ConnectionLost) {
+            // Nothing is lost: the job is saved and goes on once back online (or on the next visit).
+            console.error(err.reason);
+            lostJob.current = { client, job: err.job as JobRow, options };
+            if (background) setNotice({ tone: "warning", msg: msg("notices.syncPaused") });
+            else setStatus((s) => (s.kind === "importing" ? { ...s, job: err.job as JobRow, lost: true } : s));
+            return;
+          }
+          if (background) setNotice(syncFailedNotice(username, errorMsg(err, msg("notices.discogsDown"))));
+          else if (replacing) failReplacement(username, errorMsg(err, msg("notices.importFailed")));
+          else setStatus({ kind: "onboarding", error: errorMsg(err, importError(job, null)), username: job.source === "discogs" ? retryUsername(job.discogs_username) : undefined });
+          return;
+        }
+        if (!alive.current || (finished.status !== "done" && finished.status !== "error")) return;
+        if (finished.status === "error") {
+          if (background) setNotice(syncFailedNotice(username, jobFailure(username, finished.last_error)));
+          else if (replacing) failReplacement(username, importError(job, finished.last_error));
+          else setStatus({ kind: "onboarding", error: importError(job, finished.last_error), username: job.source === "discogs" ? retryUsername(job.discogs_username) : undefined });
+          return;
+        }
+        try {
+          await afterImport(client);
+        } catch (err) {
+          if (!alive.current) return;
+          // The import finished on the server; only loading the result here failed.
+          if (background) setNotice(syncFailedNotice(username, errorMsg(err, msg("notices.loadFailed"))));
+          else setStatus({ kind: "error", message: errorMsg(err, msg("notices.loadFailed")) });
+          return;
+        }
+        if (replacing && alive.current) setNotice(replacedNotice(username));
+      } finally {
+        if (alive.current) {
+          setConnection("ok");
+          if (background) setSyncJob(null);
+        }
+      }
+    },
+    [afterImport, runJob, failReplacement],
+  );
+
   const startRemoteImport = useCallback(
     async (client: SupabaseClient, input: { source: "discogs"; username: string } | { source: "demo" }, background: boolean, replacing = false) => {
       const username = input.source === "discogs" ? input.username : DEMO_KEY;
       const scratch = input.source === "discogs" && isZeroStart(input.username);
+      // A new import takes over from one whose connection dropped.
+      lostJob.current = null;
       if (!background)
         setStatus({ kind: "importing", job: null, message: msg(input.source === "demo" ? "importing.loadingDemo" : scratch ? "importing.scratch" : "importing.starting"), scratch });
+      let job: JobRow;
       try {
-        const { job } = await api<{ job: JobRow }>("/api/import/start", input);
-        if (background) setSyncJob(job);
-        const finished = await runJob(client, job, background);
-        if (!alive.current || (finished.status !== "done" && finished.status !== "error")) return;
-        if (finished.status === "error") {
-          if (background) setNotice(syncFailedNotice(username, jobFailure(username, finished.last_error)));
-          else if (replacing) failReplacement(username, importError(username, finished.last_error));
-          else setStatus({ kind: "onboarding", error: importError(username, finished.last_error), username: input.source === "discogs" ? retryUsername(input.username) : undefined });
-          return;
-        }
-        await afterImport(client);
-        if (replacing && alive.current) setNotice(replacedNotice(username));
+        job = await startJob(input, clerkRef.current);
       } catch (err) {
+        // It didn't even start: nothing changed.
         if (!alive.current) return;
         if (background) setNotice(syncFailedNotice(username, errorMsg(err, msg("notices.discogsDown"))));
         else if (replacing) failReplacement(username, errorMsg(err, msg("notices.importFailed")));
         else
           setStatus({
             kind: "onboarding",
-            error: isZeroStart(username) && !isOffline(err) ? msg("notices.zeroFailed") : errorMsg(err, msg("notices.importFailed")),
+            error: errorMsg(err, input.source === "demo" ? msg("notices.demoFailed") : scratch ? msg("notices.zeroFailed") : msg("notices.importFailed")),
             username: input.source === "discogs" ? retryUsername(input.username) : undefined,
           });
-      } finally {
-        if (alive.current && background) setSyncJob(null);
+        return;
       }
+      await followJob(client, job, { background, replacing });
     },
-    [afterImport, runJob, failReplacement],
+    [followJob, failReplacement],
   );
+
+  /** "Try again" after the connection dropped for good, and coming back online: the saved import goes on. */
+  const resumeImport = useCallback(() => {
+    const lost = lostJob.current;
+    if (!lost || !alive.current) return;
+    lostJob.current = null;
+    if (!lost.options.background) setStatus((s) => (s.kind === "importing" ? { ...s, lost: false } : s));
+    void followJob(lost.client, lost.job, lost.options);
+  }, [followJob]);
+  useEffect(() => {
+    window.addEventListener("online", resumeImport);
+    return () => window.removeEventListener("online", resumeImport);
+  }, [resumeImport]);
 
   // ------------------------------------------------------------ boot
   // Signed out once Clerk knows: a pending import from an earlier page had its sign-up closed without an account.
@@ -656,34 +781,23 @@ export function useShelfApp(startParam: string | null) {
         }
         if (state.activeJob) {
           // A different collection than the one they have replaces it: show it as a full import, not a quiet re-sync.
-          const replacing = hasShelf && replacesCollection(state.collection, state.activeJob);
+          const job = state.activeJob;
+          const replacing = hasShelf && replacesCollection(state.collection, job);
           const background = !!state.config && !replacing;
           if (hasShelf) setData(next);
-          if (background) {
-            setStatus({ kind: "ready" });
-            setSyncJob(state.activeJob);
+          if (background) setStatus({ kind: "ready" });
+          else {
+            const scratch = isZeroStart(job.discogs_username);
+            setStatus({ kind: "importing", job, message: msg(scratch ? "importing.scratch" : "importing.importing"), scratch });
           }
-          const finished = await runJob(client, state.activeJob, background);
-          if (!alive.current) return;
-          const username = finished.source === "demo" ? DEMO_KEY : finished.discogs_username;
-          if (finished.status === "error") {
-            if (background) setNotice(syncFailedNotice(username, jobFailure(username, finished.last_error)));
-            else if (replacing) failReplacement(username, importError(username, finished.last_error));
-            else setStatus({ kind: "onboarding", error: importError(finished.discogs_username, finished.last_error), username: retryUsername(finished.discogs_username) });
-            setSyncJob(null);
-            return;
-          }
-          setSyncJob(null);
-          if (finished.status === "done") {
-            await afterImport(client);
-            if (replacing && alive.current) setNotice(replacedNotice(username));
-          }
+          await followJob(client, job, { background, replacing });
           return;
         }
         if (!hasShelf && state.lastJob?.status === "error") {
           // The last import failed (a typo, a private collection) and there's nothing to show: let them fix it.
           // With shelves (an empty collection started from scratch), the shelf shows instead.
-          setStatus({ kind: "onboarding", error: importError(state.lastJob.discogs_username, state.lastJob.last_error), username: retryUsername(state.lastJob.discogs_username) });
+          const job = state.lastJob;
+          setStatus({ kind: "onboarding", error: importError(job, job.last_error), username: job.source === "discogs" ? retryUsername(job.discogs_username) : undefined });
           return;
         }
         if (!state.collection) {
@@ -718,7 +832,7 @@ export function useShelfApp(startParam: string | null) {
         if (alive.current) setStatus({ kind: "error", message: errorMsg(err, msg("notices.loadFailed")) });
       }
     })();
-  }, [mode, userId, supabase, startRequest, startLocalDemo, refreshLocalDemo, reloadRemote, startRemoteImport, runJob, afterImport, failReplacement, demoNames]);
+  }, [mode, userId, supabase, startRequest, startLocalDemo, refreshLocalDemo, reloadRemote, startRemoteImport, followJob, afterImport, demoNames]);
 
   // ------------------------------------------------------------ actions
   /** The user confirmed: the other collection replaces theirs. */
@@ -1096,6 +1210,8 @@ export function useShelfApp(startParam: string | null) {
     data: shownData,
     views,
     syncJob,
+    /** "retrying" while an import step is tried again after a dropped connection. */
+    connection,
     notice,
     busy,
     pendingImport: typeof window === "undefined" ? null : (retryUsername(peekPendingImport()?.username) ?? null),
@@ -1105,6 +1221,7 @@ export function useShelfApp(startParam: string | null) {
     startFromZero: () => importDiscogs(ZERO_START.username),
     confirmReplace,
     keepCollection,
+    resumeImport,
     previewMap,
     generateMap,
     undoLayout,

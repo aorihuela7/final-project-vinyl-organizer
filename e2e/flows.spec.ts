@@ -57,13 +57,19 @@ test("an import resumes after the tab is closed", async ({ browser }, testInfo) 
   const page = await context.newPage();
   await setupClerkTestingToken({ page });
   const account = newAccount("resume");
+  // The connection drops for one step: the import says so, tries again on its own, and goes on.
+  let dropped = 0;
+  await page.route("**/api/import/step", (route) => (dropped++ === 1 ? route.abort("internetdisconnected") : route.continue()));
   await page.goto("/");
   await page.getByLabel("Your Discogs username").fill("aorihuelar");
   await page.getByRole("button", { name: "Import", exact: true }).click();
   await page.locator("input[name=emailAddress]").fill(account.email);
   await page.locator("input[name=password]").fill(account.password);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByText(/of [\d,]+ records/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Connection lost. Retrying…")).toBeVisible({ timeout: 60_000 });
+  // Progress counts pages: Discogs' item count includes formats the app ignores.
+  await expect(page.getByText(/^Page \d+ of \d+$/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Let's map your shelf")).toHaveCount(0);
 
   // Close the tab mid-import.
   await page.close();

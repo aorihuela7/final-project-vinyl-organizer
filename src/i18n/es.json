@@ -51,11 +51,12 @@
     "importing": "Importando tu colección…",
     "starting": "Empezando la importación…",
     "loadingDemo": "Cargando la colección de demostración…",
-    "progress": "{done} de {total} discos",
-    "progressPages": "{done} de {total} discos, página {page} de {pages}",
     "talking": "Conectando con Discogs…",
     "closeTab": "Puedes cerrar esta pestaña: la importación sigue desde aquí cuando vuelvas.",
-    "scratch": "Preparando tu colección vacía…"
+    "scratch": "Preparando tu colección vacía…",
+    "page": "Página {page} de {pages}",
+    "retrying": "Se perdió la conexión. Reintentando…",
+    "lost": "Se cortó la conexión. No se perdió nada: esto sigue cuando vuelvas a estar en línea, o la próxima vez que abras Record Organizer."
   },
   "app": {
     "loadingShelf": "Cargando tu repisa…",
@@ -66,7 +67,6 @@
     "demoBanner": "Esta demostración vive solo en este navegador. Crea una cuenta para guardarla e importar tu propia colección.",
     "signUpToSave": "Crear cuenta para guardar",
     "updating": "Actualizando desde Discogs…",
-    "updatingCount": "Actualizando desde Discogs: {done} de {total}",
     "buildTitle": "Arma tu repisa",
     "buildText": "{count} discos importados. Elige tus muebles y tu orden, y la app calcula dónde va cada disco.",
     "views": "Vistas",
@@ -108,7 +108,9 @@
     "toolsText": "Esto se guarda solo; no necesita “Generar el mapa”.",
     "buildTextEmpty": "Por ahora tu colección está vacía. Elige tus muebles y tu orden, y después agrega tus discos uno por uno: la app te dice dónde va cada uno.",
     "emptyShelf": "Tu repisa está vacía. Agrega tu primer disco y la app te dice dónde va.",
-    "undo": "Deshacer"
+    "undo": "Deshacer",
+    "updatingPage": "Actualizando desde Discogs: página {page} de {pages}",
+    "updatingRetrying": "Actualizando desde Discogs: se perdió la conexión, reintentando…"
   },
   "levels": {
     "genre": "género",
@@ -188,7 +190,8 @@
     "mapGeneratedEmpty": "Mapa generado. Tu repisa está lista para tu primer disco.",
     "undone": "Deshecho: “{title}” salió de tu repisa y todo volvió a su lugar.",
     "removed": "“{title}” salió de tu repisa. Ningún otro disco se movió y nada cambió en Discogs.",
-    "removeFailed": "No se pudo quitar el disco. Vuelve a intentarlo."
+    "removeFailed": "No se pudo quitar el disco. Vuelve a intentarlo.",
+    "syncPaused": "Se cortó la conexión, así que la actualización desde Discogs se pausó. Sigue cuando vuelvas a estar en línea."
   },
   "demo": {
     "living": "Sala",
