@@ -21,6 +21,16 @@ export function helpHref(pathname: string, visitor: { signedOut: boolean; hasLoc
   return visitor.signedOut && !visitor.hasLocalDemo ? "/app?start=demo&tour=1" : "/app?tour=1";
 }
 
+/**
+ * What Help does on the app before there's a map. A visitor without an
+ * account on the first screen gets the tour on the demo at once, as from the
+ * landing page. Otherwise the tour waits for the shelf: Help never imports the
+ * demo into an account, and never interrupts an import or a question.
+ */
+export function helpBeforeMap(app: { mode: "local" | "remote" | null; screen: string }): "demo" | "wait" {
+  return app.mode === "local" && app.screen === "onboarding" ? "demo" : "wait";
+}
+
 export type TourStepId = "search" | "record" | "rail" | "compartment" | "add" | "setup" | "done";
 
 /**

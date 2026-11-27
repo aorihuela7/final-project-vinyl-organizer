@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildIndex, initialLayout, traverse, type LayoutRecord, type ShelfMedia, type SortSettings } from "@/lib/layout";
 import { numbered, rec, shelf } from "@/lib/layout/test-helpers";
 import type { MediaView } from "@/lib/shelf/model";
-import { helpHref, tourSample, tourSelection, tourStepIds } from "./tour";
+import { helpBeforeMap, helpHref, tourSample, tourSelection, tourStepIds } from "./tour";
 
 const settings: SortSettings = { levels: ["artist"], ignoreArticles: false };
 
@@ -31,6 +31,21 @@ describe("helpHref", () => {
     expect(helpHref("/", { signedOut: true, hasLocalDemo: true })).toBe("/app?tour=1");
     expect(helpHref("/", { signedOut: false, hasLocalDemo: false })).toBe("/app?tour=1");
     expect(helpHref("/", { signedOut: false, hasLocalDemo: true })).toBe("/app?tour=1");
+  });
+});
+
+describe("helpBeforeMap", () => {
+  it("runs the tour on the demo for a visitor without an account on the first screen", () => {
+    expect(helpBeforeMap({ mode: "local", screen: "onboarding" })).toBe("demo");
+  });
+
+  it("waits for the shelf otherwise: never the demo into an account, never over an import or a question", () => {
+    expect(helpBeforeMap({ mode: "remote", screen: "onboarding" })).toBe("wait");
+    expect(helpBeforeMap({ mode: "remote", screen: "importing" })).toBe("wait");
+    expect(helpBeforeMap({ mode: "remote", screen: "confirmReplace" })).toBe("wait");
+    expect(helpBeforeMap({ mode: "local", screen: "loading" })).toBe("wait");
+    expect(helpBeforeMap({ mode: "local", screen: "error" })).toBe("wait");
+    expect(helpBeforeMap({ mode: null, screen: "onboarding" })).toBe("wait");
   });
 });
 

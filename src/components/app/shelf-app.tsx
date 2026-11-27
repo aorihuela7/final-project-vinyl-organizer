@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useAuth } from "@clerk/nextjs";
 import { useSupabase } from "@/lib/supabase/browser";
 import { TourOffer, TourOverlay, TourWaiting, useTourState, useTourSteps } from "./tour";
-import { START_TOUR_EVENT, tourSelection, type TourStepId } from "@/lib/tour";
+import { START_TOUR_EVENT, helpBeforeMap, tourSelection, type TourStepId } from "@/lib/tour";
 import { useSearchParams } from "next/navigation";
 import { SignUpButton } from "@clerk/nextjs";
 import { isZeroStart } from "@/lib/config";
@@ -190,9 +190,14 @@ export function ShelfApp() {
     hasMap: mapShown,
   });
   const { start: startTour, accept: acceptTour } = tour;
+  const { mode, startDemo } = app;
+  const screen = app.status.kind;
   const startTourOnMap = useCallback(() => {
-    // Before the first map (onboarding, an import): start as soon as the shelf is ready.
-    if (!mapShown) return acceptTour();
+    // Before the first map: start as soon as the shelf is ready; on the first screen without an account, on the demo.
+    if (!mapShown) {
+      if (helpBeforeMap({ mode, screen }) === "demo") startDemo();
+      return acceptTour();
+    }
     setTab("map");
     setOpenSlot(null);
     setAdding(false);
@@ -200,7 +205,7 @@ export function ShelfApp() {
     setPendingAdd(null);
     setPrepared(null);
     startTour();
-  }, [mapShown, startTour, acceptTour]);
+  }, [mapShown, startTour, acceptTour, mode, screen, startDemo]);
   // "Help" in the header, or /app?tour=1 from another page.
   useEffect(() => {
     const onStart = () => startTourOnMap();
