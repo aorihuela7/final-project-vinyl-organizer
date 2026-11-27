@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { countChanges } from "@/lib/layout";
+import { localizeShelfNames } from "./localize";
 import {
   buildViews,
   changeMedia,
@@ -15,6 +16,7 @@ import {
   prepareShelves,
   preparedAlready,
   sameShelfConfig,
+  savedShelvesKey,
   relayoutMoves,
   resizeAndRename,
   type CompartmentConfig,
@@ -351,6 +353,26 @@ describe("flowOrder: the numbers in the builder's drawing", () => {
 
   it("counts a compartment missing from the list as open, as the layout does", () => {
     expect(flowOrder(shelf("rows", [])).size).toBe(4);
+  });
+});
+
+describe("savedShelvesKey: what unsaved edits are tied to", () => {
+  it("changes when the saved shelves or settings change, even with the same keys (the browser demo's Undo)", () => {
+    const saved = demoConfig();
+    const byYear = { ...saved, settings: { ...saved.settings, sortLevels: ["year" as const] } };
+    expect(savedShelvesKey(byYear)).not.toBe(savedShelvesKey(saved));
+    const smaller = structuredClone(saved);
+    smaller.furniture[0]!.defaultCapacity = 70;
+    expect(savedShelvesKey(smaller)).not.toBe(savedShelvesKey(saved));
+    // Saved again with new keys (signed in): another base too.
+    const rekeyed = { ...saved, furniture: saved.furniture.map((f) => ({ ...f, key: `db-${f.key}` })) };
+    expect(savedShelvesKey(rekeyed)).not.toBe(savedShelvesKey(saved));
+    expect(savedShelvesKey(null)).toBeNull();
+  });
+
+  it("stays the same across a language switch, which only renames automatic names", () => {
+    const saved = demoConfig();
+    expect(savedShelvesKey(localizeShelfNames(saved, "pt"))).toBe(savedShelvesKey(saved));
   });
 });
 

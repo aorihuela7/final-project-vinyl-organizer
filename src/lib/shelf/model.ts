@@ -361,6 +361,32 @@ export function sameShelfConfig(a: ShelfConfig, b: ShelfConfig): boolean {
   return shelfSignature(a) === shelfSignature(b);
 }
 
+/**
+ * Saved shelves as unsaved edits are tied to them: each shelf's key and
+ * everything that shapes it, and the settings, but not the names. Edits are
+ * dropped once this changes (a recompute or its Undo saved, here or in
+ * another tab), even when the keys stay (the browser demo keeps its shelves'
+ * keys); a language switch, which only renames automatic names, keeps them.
+ */
+export function savedShelvesKey(config: ShelfConfig | null): string | null {
+  if (!config) return null;
+  const s = config.settings;
+  const furniture = [...config.furniture]
+    .sort((a, b) => a.sortIndex - b.sortIndex)
+    .map((f) => [
+      f.key,
+      f.template,
+      f.media,
+      f.rows,
+      f.cols,
+      f.traversal,
+      f.defaultCapacity,
+      f.section ?? null,
+      [...f.compartments].sort((a, b) => a.row - b.row || a.col - b.col).map((c) => [c.row, c.col, c.status, c.capacity ?? null]),
+    ]);
+  return JSON.stringify([furniture, s.sortLevels, s.ignoreArticles, s.slackPct, !!s.thicknessByFormat]);
+}
+
 /** "Kallax" is a brand: shelves still named after it (saved before) get the common name. */
 export function withoutBrandNames(config: ShelfConfig, cubeShelf: string): ShelfConfig {
   if (!config.furniture.some((f) => /^Kallax(\s|$)/.test(f.name))) return config;

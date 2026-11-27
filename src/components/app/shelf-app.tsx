@@ -14,7 +14,7 @@ import { clearSetupDraft, loadSetupDraft, saveSetupDraft } from "@/lib/local/set
 import { hintDone, markHintDone, subscribeHints } from "@/lib/local/hints";
 import { suggestSpreading } from "@/lib/shelf/spread-hint";
 import type { ShelfMedia, Slot } from "@/lib/layout";
-import { groupOf, mediaInShelfOrder, offMapCounts, offMapReasons, preparedAlready, prepareShelves, sameShelfConfig, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
+import { groupOf, mediaInShelfOrder, offMapCounts, offMapReasons, preparedAlready, prepareShelves, sameShelfConfig, savedShelvesKey, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
 import { randomRecordId, tryArtists } from "@/lib/try-records";
 import { recordSummary, sectionNames, slotTitle } from "@/lib/shelf/describe";
 import { CompartmentSheet } from "./compartment-sheet";
@@ -109,13 +109,9 @@ export function ShelfApp() {
   // Before the first map: the suggested shelves (made once, so their keys stay put while they're edited).
   const suggestion = useMemo(() => (records && !hasConfig ? suggestedConfig(records, suggestedNames) : null), [records, hasConfig, suggestedNames]);
   const setupInitial = savedConfig ?? suggestion;
-  // Edits belong to this account, this collection, and these saved shelves: when any of them changes, they're dropped.
-  const draftBase = JSON.stringify([
-    app.mode,
-    app.data?.collection?.source ?? null,
-    app.data?.collection?.discogs_username ?? null,
-    savedConfig ? savedConfig.furniture.map((f) => f.key).sort() : null,
-  ]);
+  // Edits belong to this account, this collection, and these saved shelves: when any of them changes (a recompute
+  // or its Undo saved, here or in another tab), they're dropped. Shelf names don't count: a language switch keeps them.
+  const draftBase = JSON.stringify([app.mode, app.data?.collection?.source ?? null, app.data?.collection?.discogs_username ?? null, savedShelvesKey(savedConfig)]);
   // Leaving the app (the browser's back button, the brand link) is a client-side navigation nothing can stop or warn
   // about. Next keeps a page it just left alive, but not once other pages were visited, nor after a full load (a
   // reload, a bookmark): so the edits are also kept for the tab, per account, and come back when the app opens again
