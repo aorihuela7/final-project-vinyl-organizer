@@ -231,6 +231,18 @@ describe("a sync's records added by hand", () => {
     expect(db.tables.collections![0]!.last_synced_at).toBe(at(-7 * HOUR));
   });
 
+  it("keep going while Discogs refuses only now and then", async () => {
+    const { client, db } = account(Array.from({ length: 6 }, (_, i) => added(i, at(-(10 - i) * HOUR))));
+    vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([1, 2], 1, 2));
+    // Every other request is refused: each step refreshes one record, then waits.
+    let n = 0;
+    vi.mocked(discogs.getRelease).mockImplementation(async (id) => (n++ % 2 === 1 ? Promise.reject(new DiscogsError("Discogs is busy right now.", 429, 2000)) : release(id)));
+    const steps = await run(client);
+    expect(steps.at(-1)!.job.status).toBe("done");
+    expect(db.tables.records!.filter((r) => r.origin === "added").every((r) => Date.parse(r.synced_at as string) > T0)).toBe(true);
+    expect(Date.parse(db.tables.collections![0]!.last_synced_at as string)).toBeGreaterThan(T0);
+  });
+
   it("are refreshed for a collection started from scratch, and for the demo, past its last page", async () => {
     // Started from scratch: the Discogs collection behind it is empty, every record was added by hand.
     const scratch = fakeSupabase({

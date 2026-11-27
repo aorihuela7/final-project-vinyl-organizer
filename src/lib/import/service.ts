@@ -412,8 +412,9 @@ async function refreshAdded(supabase: SupabaseClient, job: ImportJob): Promise<S
         const { error: deleteError } = await supabase.from("records").delete().eq("id", record.id);
         if (deleteError) throw new ImportError(deleteError.message, 500);
       } else {
-        // Busy or down: try again after a pause, a few times; then the rest stays as it was until the next sync.
-        const attempts = job.attempts + 1;
+        // Busy or down: try again after a pause, a few times in a row without progress; then the rest stays as it
+        // was until the next sync.
+        const attempts = handled > 0 ? 1 : job.attempts + 1;
         if (attempts >= MAX_ATTEMPTS) return finishRefresh(supabase, job);
         const updated = await updateJob(supabase, job.id, { attempts, last_error: discogsErrorCode(err.status) });
         return { job: updated ?? job, retryAfterMs: err.retryAfterMs ?? 3000 };
