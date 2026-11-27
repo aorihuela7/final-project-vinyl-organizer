@@ -188,6 +188,16 @@ export function templateSizeLabel(id: TemplateId): string {
 }
 
 /**
+ * A template's name as the builder's Template select shows it for a shelf:
+ * with its size ("Tower 1×5") while the shelf still has that size, and the
+ * kind alone ("Tower") once it's resized, so it never contradicts the size in
+ * the shelf's own name ("Tower 3×5"). Names without a size stay as they are.
+ */
+export function templateLabel(name: string, f: Pick<FurnitureConfig, "rows" | "cols" | "template" | "media">): string {
+  return sizeLabel(f) === templateSizeLabel(f.template) ? name : name.replace(/ \d+×\d+$/, "");
+}
+
+/**
  * Keeps a shelf's name in step with its size: a name with the old size in it
  * ("Tower 1×5", or "Tower 1x5" typed by hand) gets the new one ("Tower 3×5").
  * A name without a size stays as it is.

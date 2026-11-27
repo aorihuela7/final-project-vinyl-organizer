@@ -4,6 +4,7 @@
  */
 import { SHELF_MEDIA, sectionKeyOf, type RecordMedia, type ShelfMedia } from "@/lib/layout";
 import type { FurnitureConfig } from "./model";
+import { rowsPerCube } from "./templates";
 
 export type ShelfHolds = {
   /** Records the shelf holds (available compartments, honoring per-compartment capacity). */
@@ -32,6 +33,18 @@ export function shelfHolds(f: Pick<FurnitureConfig, "compartments" | "defaultCap
 }
 
 /**
+ * What a shelf's card counts: its available compartments or, on CD shelves
+ * built from cubes (two rows of CDs per cube, see rowsPerCube), its cubes, the
+ * way the builder's "Rows of cubes" and the shelf's name count them. A cube
+ * counts while at least one of its two rows is available.
+ */
+export function openUnits(f: Pick<FurnitureConfig, "compartments" | "template" | "media">): { count: number; unit: "compartment" | "cube" } {
+  const open = f.compartments.filter((c) => c.status !== "blocked");
+  if (rowsPerCube(f.template, f.media) === 1) return { count: open.length, unit: "compartment" };
+  return { count: new Set(open.map((c) => `${Math.floor(c.row / 2)}:${c.col}`)).size, unit: "cube" };
+}
+
+/**
  * Whether a compartment's count badge turns mustard: once it holds more than
  * its share with the free space kept (capacity × (1 − slack), rounded up as
  * the layout rounds it), or it's full. A freshly laid-out map fills every
@@ -46,14 +59,16 @@ export function eatsIntoFreeSpace(count: number, capacity: number, slackPct: num
 
 export type GroupFill = {
   media: ShelfMedia;
-  /** Places the records that have a shelf would take (records, or discs with thickness by format). */
+  /** Records that have a shelf, each counted once. */
   records: number;
+  /** Places those records take: as many as records, or more with thickness by format (a double album takes two). */
+  taken: number;
   places: number;
-  /** Records ÷ places, as a whole percent (0 when there are no places). */
+  /** Places taken ÷ places, as a whole percent (0 when there are no places). */
   pct: number;
   /** Places minus the free space to leave. */
   usable: number;
-  /** Places that won't fit with the free space (0 when they fit), counted in each section on its own. */
+  /** Places missing to keep the free space (0 when they fit), counted in each section on its own. */
   wontFit: number;
   /**
    * Records with no shelf at all: their format has no open compartment, or
@@ -89,31 +104,38 @@ export function groupFills(furniture: readonly FurnitureConfig[], records: reado
       }
     }
     const sections = [...parts.keys()].filter((k): k is string => k !== null);
+    // Places needed in each part, and how many records need them.
     const needed = new Map<string | null, number>();
+    let shelved = 0;
     let noShelf = 0;
     for (const r of records) {
       if (r.media !== media) continue;
       const part = sectionKeyOf(r, sections);
-      if (!parts.has(part)) noShelf++;
-      else needed.set(part, (needed.get(part) ?? 0) + r.places);
+      if (!parts.has(part)) {
+        noShelf++;
+        continue;
+      }
+      shelved++;
+      needed.set(part, (needed.get(part) ?? 0) + r.places);
     }
     let places = 0;
     let usable = 0;
-    let placeable = 0;
+    let taken = 0;
     let wontFit = 0;
     for (const [key, part] of parts) {
       const room = Math.floor(part.usable + 1e-9);
       const need = needed.get(key) ?? 0;
       places += part.places;
       usable += room;
-      placeable += need;
+      taken += need;
       wontFit += Math.max(0, need - room);
     }
     return {
       media,
-      records: placeable,
+      records: shelved,
+      taken,
       places,
-      pct: places > 0 ? Math.round((placeable / places) * 100) : 0,
+      pct: places > 0 ? Math.round((taken / places) * 100) : 0,
       usable,
       wontFit,
       noShelf,

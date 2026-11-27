@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eatsIntoFreeSpace, groupFills, shelfHolds } from "./capacity";
+import { eatsIntoFreeSpace, groupFills, openUnits, shelfHolds } from "./capacity";
 import { computeInitial, demoConfig, type StoredRecord } from "./model";
 import { traverse } from "@/lib/layout";
 import { newFurniture, toShelfSpecs } from "./model";
@@ -15,6 +15,28 @@ describe("shelfHolds", () => {
   });
 });
 
+describe("openUnits", () => {
+  it("counts the available compartments a shelf's card names", () => {
+    const living = newFurniture("kallax_4x4", 0, "lp");
+    living.compartments = living.compartments.map((c) => (c.row === 1 && c.col > 0 && c.col < 3 ? { ...c, status: "blocked" as const } : c));
+    expect(openUnits(living)).toEqual({ count: 14, unit: "compartment" });
+    expect(openUnits(newFurniture("record_box", 1, "single"))).toEqual({ count: 3, unit: "compartment" });
+  });
+
+  it("counts cubes on CD shelves built from cubes, as their names and the builder do", () => {
+    // A tower for CDs: five cubes of two rows of CDs each.
+    const studio = newFurniture("tower_1x5", 0, "cd");
+    expect(studio.rows).toBe(10);
+    expect(openUnits(studio)).toEqual({ count: 5, unit: "cube" });
+    // One row of a cube blocked: the cube still holds CDs. Both rows: it's out.
+    const block = (rows: number[]) => ({ ...studio, compartments: studio.compartments.map((c) => (rows.includes(c.row) ? { ...c, status: "blocked" as const } : c)) });
+    expect(openUnits(block([3]))).toEqual({ count: 5, unit: "cube" });
+    expect(openUnits(block([2, 3]))).toEqual({ count: 4, unit: "cube" });
+    // Crates and boxes hold CDs in one row: compartments.
+    expect(openUnits(newFurniture("crates", 0, "cd"))).toEqual({ count: 4, unit: "compartment" });
+  });
+});
+
 describe("groupFills", () => {
   const many = (n: number, media: "lp" | "single" | "cd", genre: string | null = "Rock") => Array.from({ length: n }, () => ({ media, genre, places: 1 }));
 
@@ -23,8 +45,8 @@ describe("groupFills", () => {
     const singles = newFurniture("record_box", 1, "single");
     const fills = groupFills([lp, singles], [...many(1392, "lp"), ...many(157, "single")], 10);
     expect(fills).toEqual([
-      { media: "lp", records: 1392, places: 1280, pct: 109, usable: 1152, wontFit: 240, noShelf: 0, sections: [] },
-      { media: "single", records: 157, places: 300, pct: 52, usable: 270, wontFit: 0, noShelf: 0, sections: [] },
+      { media: "lp", records: 1392, taken: 1392, places: 1280, pct: 109, usable: 1152, wontFit: 240, noShelf: 0, sections: [] },
+      { media: "single", records: 157, taken: 157, places: 300, pct: 52, usable: 270, wontFit: 0, noShelf: 0, sections: [] },
     ]);
   });
 
@@ -34,9 +56,13 @@ describe("groupFills", () => {
     expect(fills[1]).toMatchObject({ records: 0, places: 0, pct: 0, wontFit: 0, noShelf: 12 });
   });
 
-  it("counts places, not records, with thickness by format", () => {
+  it("keeps records and the places they take apart, with thickness by format", () => {
     const fills = groupFills([newFurniture("record_box", 0, "single")], [{ media: "single", genre: null, places: 2 }, { media: "single", genre: null, places: 1 }], 0);
-    expect(fills[0]).toMatchObject({ records: 3, places: 300, pct: 1 });
+    expect(fills[0]).toMatchObject({ records: 2, taken: 3, places: 300, pct: 1 });
+    // What doesn't fit is counted in places: 70 double LPs take 140 places of a crate's 126 with 10% free.
+    const doubles = Array.from({ length: 70 }, () => ({ media: "lp" as const, genre: null, places: 2 }));
+    const crate = { ...newFurniture("crates", 0, "lp"), cols: 1, compartments: [{ row: 0, col: 0, status: "available" as const, capacity: 140 }] };
+    expect(groupFills([crate], doubles, 10)[0]).toMatchObject({ records: 70, taken: 140, places: 140, pct: 100, usable: 126, wontFit: 14 });
   });
 
   it("knows sections: records outside them have no shelf when every shelf has one, and each section fills on its own", () => {
