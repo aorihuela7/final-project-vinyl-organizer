@@ -280,6 +280,14 @@
     "placeholder": "Busca un artista o un título en tu colección",
     "results": "Resultados de la búsqueda",
     "noMatch": "Ningún disco coincide con “{query}”.",
+    "count": {
+      "one": "{count} resultado",
+      "other": "{count} resultados"
+    },
+    "more": {
+      "one": "Mostrando {shown} de {count}. Escribe más del nombre o del título para afinar la búsqueda.",
+      "other": "Mostrando {shown} de {count}. Escribe más del nombre o del título para afinar la búsqueda."
+    },
     "where": "{place}, a un {pct}% desde la izquierda",
     "noSinglesShelf": "Fuera del mapa hasta que agregues una repisa de singles",
     "noCdShelf": "Fuera del mapa hasta que agregues una repisa de CD",

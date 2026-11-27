@@ -280,6 +280,14 @@
     "placeholder": "Search for an artist or a title in your collection",
     "results": "Search results",
     "noMatch": "No records match “{query}”.",
+    "count": {
+      "one": "{count} result",
+      "other": "{count} results"
+    },
+    "more": {
+      "one": "Showing {shown} of {count}. Type more of the name or title to narrow it down.",
+      "other": "Showing {shown} of {count}. Type more of the name or title to narrow it down."
+    },
     "where": "{place}, about {pct}% in from the left",
     "noSinglesShelf": "Off the map until you add a singles shelf",
     "noCdShelf": "Off the map until you add a CD shelf",

@@ -7,11 +7,30 @@ export function fold(value: string): string {
 
 type Searchable = { id: string; artist: string; title: string; label?: string | null; year?: number | null };
 
-/** Every word of the query must appear in artist, title, label, or year. Artist/title prefix matches rank first. */
-export function searchRecords<T extends Searchable>(records: readonly T[], query: string, limit = 20): T[] {
+/** How many results the collection search lists; the rest are counted, and narrowing the query finds them. */
+export const SEARCH_LIMIT = 50;
+
+export type SearchResult<T> = {
+  /** The best matches, at most `limit`. */
+  results: T[];
+  /** How many records matched in all. */
+  total: number;
+};
+
+/**
+ * Every word of the query must appear in artist, title, label, or year.
+ * Artist/title prefix matches rank first. Equal scores follow `rank` (lower
+ * first: where the record stands on the shelf, see shelfRank), so an artist's
+ * records read left to right like the shelf; then artist and title.
+ */
+export function searchRecords<T extends Searchable>(
+  records: readonly T[],
+  query: string,
+  { limit = SEARCH_LIMIT, rank }: { limit?: number; rank?: (id: string) => number } = {},
+): SearchResult<T> {
   const words = fold(query).split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
-  const scored: Array<{ r: T; score: number }> = [];
+  if (words.length === 0) return { results: [], total: 0 };
+  const scored: Array<{ r: T; score: number; at: number }> = [];
   for (const r of records) {
     const artist = fold(displayArtist(r.artist));
     const title = fold(r.title);
@@ -23,8 +42,36 @@ export function searchRecords<T extends Searchable>(records: readonly T[], query
       else if (artist.includes(` ${w}`) || title.includes(` ${w}`)) score += 2;
       else score += 1;
     }
-    scored.push({ r, score });
+    scored.push({ r, score, at: rank ? rank(r.id) : Infinity });
   }
-  scored.sort((a, b) => b.score - a.score || a.r.artist.localeCompare(b.r.artist));
-  return scored.slice(0, limit).map((s) => s.r);
+  scored.sort(
+    (a, b) =>
+      b.score - a.score ||
+      // Infinity (off the map) never subtracts: compare instead.
+      (a.at === b.at ? 0 : a.at < b.at ? -1 : 1) ||
+      displayArtist(a.r.artist).localeCompare(displayArtist(b.r.artist)) ||
+      a.r.title.localeCompare(b.r.title),
+  );
+  return { results: scored.slice(0, limit).map((s) => s.r), total: scored.length };
+}
+
+/**
+ * Where each record stands on the map, as one number for ordering: the
+ * format groups in the order given (the map's), then each record's place in
+ * its group. Records off the map get Infinity, so they come last.
+ */
+export function shelfRank(groups: ReadonlyArray<ReadonlyMap<string, number>>): (id: string) => number {
+  const offsets: number[] = [];
+  let offset = 0;
+  for (const positions of groups) {
+    offsets.push(offset);
+    offset += positions.size;
+  }
+  return (id) => {
+    for (let i = 0; i < groups.length; i++) {
+      const at = groups[i]!.get(id);
+      if (at !== undefined) return offsets[i]! + at;
+    }
+    return Infinity;
+  };
 }
