@@ -603,19 +603,11 @@
     "removeYes": "Quitarlo"
   },
   "rail": {
-    "label": "Tus {media} de {first} a {last}",
+    "label": "Los {media} de {first} a {last}",
     "decade": "Años {decade}",
-    "segment": {
-      "one": "{label}: {count} disco",
-      "other": "{label}: {count} discos"
-    },
     "segmentGo": {
       "one": "{label}: {count} disco. Ir a donde empieza",
       "other": "{label}: {count} discos. Ir a donde empiezan"
-    },
-    "range": {
-      "one": "De {first} a {last}: {count} disco",
-      "other": "De {first} a {last}: {count} discos"
     },
     "rangeGo": {
       "one": "De {first} a {last}: {count} disco. Ir a donde empieza",

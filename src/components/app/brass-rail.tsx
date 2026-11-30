@@ -152,13 +152,15 @@ export function RailBar({
 
   return (
     <div className="pb-3.5 min-[900px]:sticky min-[900px]:top-0 min-[900px]:z-10 min-[900px]:-mx-2 min-[900px]:bg-wall/90 min-[900px]:px-2 min-[900px]:pt-2 min-[900px]:pb-4 min-[900px]:backdrop-blur-sm">
+      {/* Named once, on the landmark: the toolbar inside it (one tab stop, arrow keys) would only say the same again. */}
       <nav aria-label={ariaLabel} className="relative" data-tour="rail">
-        <div ref={rail} role="toolbar" aria-label={ariaLabel} className="surface-rail relative flex h-[34px] overflow-hidden rounded-[17px] font-display text-sm">
+        <div ref={rail} role="toolbar" className="surface-rail relative flex h-[34px] overflow-hidden rounded-[17px] font-display text-sm">
           {buttons.map((b, i) => {
             const first = items[b.first]!;
             const last = items[b.last]!;
             const vars = { first: first.label, last: last.label, label: first.label, count: b.count };
-            const single = b.first === b.last;
+            // The tooltip says the same as the name, so screen readers don't hear the count twice (once more as a description).
+            const name = b.first === b.last ? t("rail.segmentGo", vars) : t("rail.rangeGo", vars);
             return (
               <button
                 key={first.key}
@@ -173,8 +175,8 @@ export function RailBar({
                 }}
                 onKeyDown={(e) => onKeyDown(e, i)}
                 onFocus={() => setCurrent(i)}
-                title={single ? t("rail.segment", vars) : t("rail.range", vars)}
-                aria-label={single ? t("rail.segmentGo", vars) : t("rail.rangeGo", vars)}
+                title={name}
+                aria-label={name}
                 // The focus ring is drawn inside the button: the rail's rounded, clipped edge would hide one outside.
                 className={`relative flex h-full min-w-0 basis-0 items-center justify-center first:rounded-l-[17px] last:rounded-r-[17px] hover:bg-white/15 focus-visible:z-10 focus-visible:bg-white/30 focus-visible:-outline-offset-3 focus-visible:shadow-none ${
                   i > 0 ? "before:absolute before:top-2 before:bottom-2 before:left-0 before:w-px before:bg-(--color-rail-line)" : ""

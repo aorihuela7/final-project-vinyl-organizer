@@ -77,6 +77,12 @@ describe("translations", () => {
     expect(translate("en", "app.buildText", { count: 1 })).toMatch(/^1 record imported\./);
   });
 
+  it("names a rail's collection without saying whose, so it reads right to a guest too", () => {
+    expect(translate("en", "rail.label", { media: translate("en", "mediaShort.lp"), first: "A", last: "Z" })).toBe("The LPs from A to Z");
+    expect(translate("es", "rail.label", { media: translate("es", "mediaShort.single"), first: "B", last: "Z" })).toBe("Los singles de B a Z");
+    expect(translate("pt", "rail.label", { media: translate("pt", "mediaShort.cd"), first: "A", last: "Y" })).toBe("Os CDs de A a Y");
+  });
+
   it("says how full a compartment is with the noun its capacity takes", () => {
     expect(translate("en", "map.compartmentHolds", { held: 1, count: 1 })).toBe("1 of 1 record");
     expect(translate("en", "map.compartmentHolds", { held: 3, count: 80 })).toBe("3 of 80 records");

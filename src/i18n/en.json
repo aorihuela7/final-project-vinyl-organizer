@@ -603,19 +603,11 @@
     "removeYes": "Remove it"
   },
   "rail": {
-    "label": "Your {media} from {first} to {last}",
+    "label": "The {media} from {first} to {last}",
     "decade": "{decade}s",
-    "segment": {
-      "one": "{label}: {count} record",
-      "other": "{label}: {count} records"
-    },
     "segmentGo": {
       "one": "{label}: {count} record. Go to where it starts",
       "other": "{label}: {count} records. Go to where they start"
-    },
-    "range": {
-      "one": "{first} to {last}: {count} record",
-      "other": "{first} to {last}: {count} records"
     },
     "rangeGo": {
       "one": "{first} to {last}: {count} record. Go to where it starts",

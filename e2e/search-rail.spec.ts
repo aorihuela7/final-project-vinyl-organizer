@@ -216,6 +216,10 @@ test("the rail names every button, is one tab stop, and its marker previews with
   }
   expect(sizes.some(({ text }) => /^.–.$/.test(text))).toBe(true);
   await expect(buttons.and(page.locator('[tabindex="0"]'))).toHaveCount(1);
+  // Named once, on the landmark, in words that suit a guest too; each tooltip says what the button's name says.
+  await expect(rail).toHaveAttribute("aria-label", /^The LPs from . to .$/);
+  await expect(rail.getByRole("toolbar")).not.toHaveAttribute("aria-label", /./);
+  for (const button of await buttons.all()) expect(await button.getAttribute("title")).toBe(await button.getAttribute("aria-label"));
   await page.screenshot({ path: `test-results/rail-ranges-${testInfo.project.name}.png` });
 
   // The arrow keys move along the rail; Enter jumps, and focus goes to the compartment where it starts.
