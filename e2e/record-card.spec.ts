@@ -84,21 +84,21 @@ async function seed(
 
 /**
  * Answers the tracklist route with `tracks` tracks and lists the releases asked for; busy() makes the next answer
- * "too many". `serverNow`: the server's clock, which says when Discogs sent each tracklist.
+ * "too many" (this visitor's limit), or Discogs' own limit with "discogs". `serverNow`: the server's clock, which says
+ * when Discogs sent each tracklist.
  */
 async function tracklists(page: Page, tracks = 12, serverNow = () => Date.now()) {
   const calls: number[] = [];
-  let busy = 0;
+  const busy: Array<"route" | "discogs"> = [];
   const items = Array.from({ length: tracks }, (_, i) => ({ kind: "track", position: `A${i + 1}`, title: `Song ${i + 1}`, duration: "3:00" }));
   await page.route(/\/api\/discogs\/release\/\d+$/, (route) => {
     calls.push(Number(new URL(route.request().url()).pathname.split("/").pop()));
-    if (busy > 0) {
-      busy--;
-      return route.fulfill({ status: 429, json: { code: "too_many", retryAfterMs: 1500 } });
-    }
+    const refused = busy.shift();
+    if (refused === "route") return route.fulfill({ status: 429, json: { code: "too_many", retryAfterMs: 1500 } });
+    if (refused === "discogs") return route.fulfill({ status: 503, json: { code: "discogs_busy", retryAfterMs: 1500 } });
     return route.fulfill({ json: { tracklist: [{ side: null, items }], fetchedAt: new Date(serverNow()).toISOString() } });
   });
-  return { calls, busy: () => void busy++ };
+  return { calls, busy: (who: "route" | "discogs" = "route") => void busy.push(who) };
 }
 
 async function open(page: Page) {
@@ -263,6 +263,14 @@ test("tracklists: only where the card stays, once per record, and a busy minute 
   await expect(card.getByText("Song 1", { exact: true })).toBeVisible();
   await expect(card.getByText("Too many tracklists in a minute; this one loads in a few seconds.")).toHaveCount(0);
   expect(calls).toEqual([600_000, 600_004, 600_012, 600_012]);
+
+  // Discogs' own limit, as the route now tells it apart from Discogs being down: the same wait, then it loads.
+  busy("discogs");
+  await closeSheet(page);
+  await pick(page, label, "zoe");
+  await expect(card.getByText("Too many tracklists in a minute; this one loads in a few seconds.")).toBeVisible();
+  await expect(card.getByText("Song 1", { exact: true })).toBeVisible();
+  expect(calls).toEqual([600_000, 600_004, 600_012, 600_012, 600_015, 600_015]);
 });
 
 test("a tracklist on screen goes six hours after Discogs sent it, even when the computer slept meanwhile", async ({ page }) => {
