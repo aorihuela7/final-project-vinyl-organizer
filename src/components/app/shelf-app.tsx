@@ -850,15 +850,17 @@ function NoticeBar({
   const moves = notice.moves ?? [];
   // A single move is said right away; only a list waits behind "See the moves".
   const list = moves.length > 1;
+  const actions = undo || list;
   return (
     <Banner tone={notice.tone === "warning" ? "warning" : "info"}>
-      {/* The message and ✕ on one line; on phones the actions go under the message instead of squeezing it into a narrow column. */}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-0.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+      {/* The message and ✕ on one line; on phones the actions go under the message instead of squeezing it into a narrow column.
+          Without actions there's no column for them, so the ✕ sits right after the message's column on every screen. */}
+      <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-0.5 ${actions ? "sm:grid-cols-[minmax(0,1fr)_auto_auto]" : ""}`}>
         <div className="col-start-1 row-start-1">
           <p>{renderMsg(t, notice.msg)}</p>
           {moves.length === 1 && <SingleMove move={moves[0]!} byId={byId} slotName={slotName} className="mt-0.5 text-ink" />}
         </div>
-        {(undo || list) && (
+        {actions && (
           <div className="col-span-2 row-start-2 -ml-2 flex flex-wrap gap-1 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:ml-0">
             {undo && (
               <button type="button" disabled={busy} onClick={() => onUndo(notice)} className={btnText}>
@@ -872,7 +874,7 @@ function NoticeBar({
             )}
           </div>
         )}
-        <button type="button" onClick={onDismiss} aria-label={t("common.dismiss")} className={`${btnText} col-start-2 row-start-1 sm:col-start-3`}>
+        <button type="button" onClick={onDismiss} aria-label={t("common.dismiss")} className={`${btnText} col-start-2 row-start-1 ${actions ? "sm:col-start-3" : ""}`}>
           ✕
         </button>
       </div>
