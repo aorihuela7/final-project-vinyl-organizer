@@ -515,9 +515,9 @@ export function useShelfApp(startParam: string | null) {
             );
             refreshed.set(r.id, { ...record, id: r.id, origin: "added", synced_at: fetchedAt ?? new Date().toISOString() });
           } catch (err) {
-            // Gone from Discogs (asked twice): its data can't be kept fresh, so it goes, as in an account. Too many in a minute, or
-            // Discogs busy: the rest keep their copy until the next refresh. Anything else (this release can't be
-            // served right now, no connection): this one keeps its copy, and the next ones are still tried.
+            // Gone from Discogs (asked twice): its data can't be kept fresh, so it goes, as in an account. Too many in
+            // a minute, or Discogs busy: the rest keep their copy until the next refresh. Anything else (this release
+            // can't be served right now, no connection): this one keeps its copy, and the next ones are still tried.
             if (err instanceof ApiError && err.code === "release_not_found") gone.add(r.id);
             else if (err instanceof ApiError && (err.status === 429 || err.code === "discogs_busy")) break;
           }
