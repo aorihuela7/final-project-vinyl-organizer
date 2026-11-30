@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RecordInput } from "@/lib/discogs/map";
+import { syncStamp } from "@/lib/freshness";
 import type { Move, Placement, ShelfMedia } from "@/lib/layout";
 import { withoutOtherFormats, withoutRemovedOptions, type CompartmentConfig, type FurnitureConfig, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
 import { DEFAULT_SETTINGS } from "@/lib/shelf/model";
@@ -251,10 +252,13 @@ export async function addRecordRemote(supabase: SupabaseClient, userId: string, 
 /**
  * The collection is as fresh as the oldest Discogs data it keeps: a record
  * stored from a copy older than the collection's sync time brings that time
- * back to `at`, so the next sync comes in time. Never moves it forward.
+ * back to `at`, so the next sync comes in time. Never moves it forward, and
+ * never further back than a day before `now`: the nightly purge of inactive
+ * accounts reads the same time (syncStamp).
  */
-export async function lowerSyncedAtRemote(supabase: SupabaseClient, collectionId: string, at: string): Promise<void> {
-  const { error } = await supabase.from("collections").update({ last_synced_at: at }).eq("id", collectionId).gt("last_synced_at", at);
+export async function lowerSyncedAtRemote(supabase: SupabaseClient, collectionId: string, at: string, now = Date.now()): Promise<void> {
+  const stamp = syncStamp(Date.parse(at), now);
+  const { error } = await supabase.from("collections").update({ last_synced_at: stamp }).eq("id", collectionId).gt("last_synced_at", stamp);
   if (error) throw new Error(error.message);
 }
 

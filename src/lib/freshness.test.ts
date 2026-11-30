@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FRESHNESS_MS } from "@/lib/config";
-import { AUTO_RETRY_MAX_MS, STORE_MAX_AGE_MS, autoRetryDelay, createAutoRetry, freshEnoughToStore, isStale, oldestFetch } from "./freshness";
+import { AUTO_RETRY_MAX_MS, STORE_MAX_AGE_MS, autoRetryDelay, createAutoRetry, freshEnoughToStore, isStale, loweredSyncTime, oldestFetch, syncStamp } from "./freshness";
 
 describe("the six-hour rule", () => {
   const fetched = "2026-12-01T12:00:00.000Z";
@@ -68,5 +68,36 @@ describe("a copy fetched at different moments", () => {
     expect(oldestFetch(["2026-12-01T12:00:00.000Z", null], previous)).toBe(previous);
     expect(oldestFetch(["2026-12-01T12:00:00.000Z", "soon"], previous)).toBe(previous);
     expect(oldestFetch([], previous)).toBe(previous);
+  });
+});
+
+describe("a collection's sync time", () => {
+  const HOUR = 60 * 60 * 1000;
+  const DAY = 24 * HOUR;
+  const now = new Date("2026-11-30T10:00:00.000Z").getTime();
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+
+  it("says when its oldest Discogs data was fetched, never later than now", () => {
+    expect(syncStamp(now - 2 * HOUR, now)).toBe(ago(2 * HOUR));
+    expect(syncStamp(now + HOUR, now)).toBe(ago(0));
+    expect(syncStamp(NaN, now)).toBe(ago(0));
+  });
+
+  it("goes no further back than a day, so the purge of inactive accounts never takes an active one for abandoned", () => {
+    // A record added by hand 100 days ago that Discogs has refused since: the account still synced just now.
+    expect(syncStamp(now - 100 * DAY, now)).toBe(ago(DAY));
+    expect(syncStamp(now - DAY - 1, now)).toBe(ago(DAY));
+    // Still over six hours old: the data it stands for is stale all the same.
+    expect(isStale(syncStamp(now - 100 * DAY, now), now)).toBe(true);
+  });
+
+  it("is brought back by a record kept from an older copy, never moved forward, and never further back than a day", () => {
+    expect(loweredSyncTime(ago(0), ago(5 * 60_000), now)).toBe(ago(5 * 60_000));
+    expect(loweredSyncTime(ago(HOUR), ago(5 * 60_000), now)).toBeNull();
+    expect(loweredSyncTime(ago(0), ago(100 * DAY), now)).toBe(ago(DAY));
+    // Already a day old or more: nothing to bring back.
+    expect(loweredSyncTime(ago(2 * DAY), ago(100 * DAY), now)).toBeNull();
+    // Never synced: nothing to bring back.
+    expect(loweredSyncTime(null, ago(HOUR), now)).toBeNull();
   });
 });

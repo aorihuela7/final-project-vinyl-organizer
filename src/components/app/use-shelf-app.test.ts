@@ -471,6 +471,20 @@ describe("a record added by hand", () => {
     app.unmount();
   });
 
+  it("never brings the collection's sync time back more than a day, on screen as in the database", async () => {
+    // The nightly purge empties accounts whose sync time is over 90 days old.
+    const own = ownCollection();
+    env.account.state = { ...own, collection: { ...own.collection!, last_synced_at: at(0) } };
+    vi.mocked(remote.addRecordRemote).mockImplementation(async (_client, _user, rec, syncedAt) => ({ ...rec, id: "new-2", origin: "added", synced_at: syncedAt }));
+    const app = open();
+    await settle();
+    await app.result().addRecord(input(), at(-100 * 24 * HOUR));
+    await settle();
+    expect(vi.mocked(remote.lowerSyncedAtRemote).mock.calls.at(-1)).toEqual([env.supabase, "c1", at(-24 * HOUR)]);
+    expect(app.result().data?.collection?.last_synced_at).toBe(at(-24 * HOUR));
+    app.unmount();
+  });
+
   it("in the browser demo, makes the demo count as old as the record's data", async () => {
     env.auth = signedOut();
     browser.answer((path) => (path === "/api/demo" ? json({ ...demoPayload(3), fetchedAt: at(0) }) : undefined));

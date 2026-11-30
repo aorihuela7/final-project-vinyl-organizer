@@ -268,6 +268,22 @@ describe("a sync's records added by hand", () => {
     expect(db.tables.collections![0]!.last_synced_at).toBe(at(-9 * HOUR));
   });
 
+  it("never make an account that syncs every day look inactive to the nightly purge, however long Discogs refuses one", async () => {
+    // Added a hundred days ago; Discogs has answered 502 for its release ever since. The account synced yesterday.
+    const { client, db } = account([added(1, at(-100 * 24 * HOUR))]);
+    db.tables.collections![0]!.last_synced_at = at(-24 * HOUR);
+    vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([1, 2], 1, 2));
+    vi.mocked(discogs.getRelease).mockRejectedValue(new DiscogsError("Discogs isn't responding.", 502));
+    const steps = await run(client);
+    expect(steps.at(-1)!.job.status).toBe("done");
+    // The purge empties accounts not synced for 90 days: this one reads as synced within the last day, and still
+    // as over six hours old, so the next sync comes in time to try that record again.
+    const stamp = Date.parse(db.tables.collections![0]!.last_synced_at as string);
+    expect(Date.now() - stamp).toBeLessThanOrEqual(24 * HOUR);
+    expect(Date.now() - stamp).toBeGreaterThan(6 * HOUR);
+    expect(db.tables.records!.find((r) => r.id === "a1")!.synced_at).toBe(at(-100 * 24 * HOUR));
+  });
+
   it("keep going while Discogs refuses only now and then", async () => {
     const { client, db } = account(Array.from({ length: 6 }, (_, i) => added(i, at(-(10 - i) * HOUR))));
     vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([1, 2], 1, 2));
@@ -315,5 +331,9 @@ describe("a collection's sync time", () => {
     expect(syncedThrough(now, at(-2 * HOUR))).toBe(at(-2 * HOUR));
     expect(syncedThrough(now, at(HOUR))).toBe(at(0));
     expect(syncedThrough(now, "not a date")).toBe(at(0));
+  });
+
+  it("goes no further back than a day, which is as stale for the six-hour rule and never looks inactive to the purge", () => {
+    expect(syncedThrough(T0, at(-100 * 24 * HOUR))).toBe(at(-24 * HOUR));
   });
 });

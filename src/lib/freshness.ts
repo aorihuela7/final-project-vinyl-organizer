@@ -104,3 +104,36 @@ export function oldestFetch(times: ReadonlyArray<string | null | undefined>, unk
  * behind (or "Update now" right after a sync) doesn't fetch them all again.
  */
 export const REFRESH_AFTER_MS = 60 * 60 * 1000;
+
+/**
+ * The furthest back a collection's sync time goes: a day. Past six hours
+ * every age is as stale for the rule, and the nightly purge of inactive
+ * accounts (no sync for 90 days) reads the same time. Without this floor, one
+ * old record added by hand (Discogs refusing its release for months, or a
+ * months-old browser demo saved into a new account) would make an account
+ * that syncs every day look abandoned, and the purge would empty it.
+ */
+export const SYNC_STAMP_FLOOR_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * A collection's sync time for Discogs data fetched at `at` (a time in ms):
+ * never later than `now`, nor further back than a day before it. An
+ * unreadable time counts as `now`.
+ */
+export function syncStamp(at: number, now: number): string {
+  const time = Number.isFinite(at) ? Math.min(at, now) : now;
+  return new Date(Math.max(time, now - SYNC_STAMP_FLOOR_MS)).toISOString();
+}
+
+/**
+ * The collection's sync time once a record whose Discogs data came at `at`
+ * is kept: brought back to it (no further back than a day, syncStamp) when
+ * that's older than the time it has, or null when it stays as it is (it never
+ * moves forward, and a collection never synced has nothing to bring back).
+ */
+export function loweredSyncTime(current: string | null | undefined, at: string, now = Date.now()): string | null {
+  const was = current ? Date.parse(current) : NaN;
+  if (!Number.isFinite(was)) return null;
+  const stamp = syncStamp(Date.parse(at), now);
+  return Date.parse(stamp) < was ? stamp : null;
+}

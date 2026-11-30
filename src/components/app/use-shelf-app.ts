@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncE
 import { useAuth, useClerk } from "@clerk/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO, ZERO_START, isZeroStart } from "@/lib/config";
-import { FRESHNESS_CHECK_MS, REFRESH_AFTER_MS, createAutoRetry, isStale, oldestFetch } from "@/lib/freshness";
+import { FRESHNESS_CHECK_MS, REFRESH_AFTER_MS, createAutoRetry, isStale, loweredSyncTime, oldestFetch } from "@/lib/freshness";
 import { knownSignedOut } from "@/lib/auth-hint";
 import { useClerkFailed } from "../use-clerk-failed";
 import { NO_NOTICES, noticeSlots, type NoticeAction, type NoticeSlots } from "@/lib/notice-queue";
@@ -1466,10 +1466,12 @@ export function useShelfApp(startParam: string | null) {
         if (mode === "remote" && supabase && userId) {
           stored = await addRecordRemote(supabase, userId, input, syncedAt);
           const collection = data.collection;
-          if (collection?.last_synced_at && Date.parse(syncedAt) < Date.parse(collection.last_synced_at)) {
+          // No further back than a day, here as in the database: the nightly purge reads the same time.
+          const lowered = loweredSyncTime(collection?.last_synced_at, syncedAt);
+          if (collection && lowered) {
             // At worst (not saved) the next sync comes a few minutes late, and refreshes the record all the same.
-            await lowerSyncedAtRemote(supabase, collection.id, syncedAt).catch((err: unknown) => console.error(err));
-            patch.collection = { ...collection, last_synced_at: syncedAt };
+            await lowerSyncedAtRemote(supabase, collection.id, lowered).catch((err: unknown) => console.error(err));
+            patch.collection = { ...collection, last_synced_at: lowered };
           }
         } else {
           stored = { ...input, id: `a${input.discogs_release_id}-${Date.now().toString(36)}`, origin: "added", synced_at: syncedAt };

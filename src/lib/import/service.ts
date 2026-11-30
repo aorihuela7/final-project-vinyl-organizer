@@ -7,7 +7,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO, isZeroStart } from "@/lib/config";
-import { REFRESH_AFTER_MS, isStale } from "@/lib/freshness";
+import { REFRESH_AFTER_MS, isStale, syncStamp } from "@/lib/freshness";
 import { DiscogsError, IMPORT_PACE, getCollectionPage, getRelease } from "@/lib/discogs/client";
 import { mapCollectionItem, mapRelease } from "@/lib/discogs/map";
 import type { DiscogsCollectionItem, DiscogsCollectionPage } from "@/lib/discogs/types";
@@ -465,7 +465,9 @@ async function finishRefresh(supabase: SupabaseClient, job: ImportJob): Promise<
  * The collection's sync time is the oldest Discogs data it keeps: the job read
  * every imported record just now, and each record added by hand carries its own
  * time (refreshed by this job, added since, or left as it was while Discogs
- * refused). The open tab, the next visit, and guest links go by it.
+ * refused). The open tab, the next visit, and guest links go by it, and so
+ * does the nightly purge of inactive accounts, so it never goes further back
+ * than a day (syncedThrough).
  */
 async function stampSynced(supabase: SupabaseClient, job: ImportJob) {
   const { data: oldest, error } = await supabase
@@ -484,8 +486,10 @@ async function stampSynced(supabase: SupabaseClient, job: ImportJob) {
   if (stampError) throw new ImportError(stampError.message, 500);
 }
 
-/** A collection synced `now` whose oldest record added by hand was refreshed at `oldestAdded`: the earlier of the two. */
+/**
+ * A collection synced `now` whose oldest record added by hand was refreshed at `oldestAdded`: the earlier of the
+ * two, but never further back than a day (syncStamp), so the nightly purge never takes it for an inactive account.
+ */
 export function syncedThrough(now: number, oldestAdded: string | null): string {
-  const oldest = oldestAdded ? Date.parse(oldestAdded) : NaN;
-  return new Date(Number.isFinite(oldest) ? Math.min(now, oldest) : now).toISOString();
+  return syncStamp(oldestAdded ? Date.parse(oldestAdded) : NaN, now);
 }
