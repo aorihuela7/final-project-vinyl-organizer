@@ -50,9 +50,23 @@ export const btnCloseOnWalnut =
 /** A quiet text button (Undo, ✕): small on screen, a 44 px tap area on phones. */
 export const btnText = `rounded-pill px-2 py-1 text-sm font-semibold text-ink underline-offset-2 hover:underline disabled:opacity-50 ${hitArea}`;
 
-/** Inputs and selects: paper pills with a 1 px line. */
+/**
+ * Text and number fields: paper pills with a 1 px line. 16 px text, so a
+ * phone doesn't zoom in when one gets focus.
+ */
 export const input =
   "min-w-0 rounded-pill border border-input-line bg-paper px-4 py-2 text-base text-ink placeholder:text-muted disabled:opacity-50";
+
+/**
+ * Every select: the language selector's paper pill with an ink chevron, not
+ * the browser's own. It never grows wider than what holds it, so a long
+ * option ("Al 98% después de comprar", "Estante de nichos 4×4") is cut
+ * instead of widening a card or the page. selectBase leaves the size to the
+ * caller: the header's selector is smaller than a form's (select).
+ */
+export const selectBase =
+  "select-chevron min-w-0 max-w-full cursor-pointer appearance-none truncate rounded-[18px] border border-input-line bg-paper pr-[30px] pl-3.5 text-ink disabled:cursor-not-allowed disabled:opacity-50";
+export const select = `${selectBase} py-2 text-base`;
 
 /** A paper card. */
 export const card = "rounded-card bg-paper shadow-card";

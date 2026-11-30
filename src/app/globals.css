@@ -37,6 +37,13 @@ body {
   }
 }
 
+/* A select's chevron: the ink triangle of the language selector, in place of the browser's own (with appearance-none). */
+@utility select-chevron {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2322302A'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+
 /* Belleza ships one weight: never let the browser fake a bold. */
 .font-display {
   font-synthesis: none;

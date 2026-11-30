@@ -30,7 +30,7 @@ import { scrollBehavior } from "@/lib/motion";
 import { useI18n } from "@/i18n/client";
 import type { Translator } from "@/i18n/core";
 import { genreName } from "@/i18n/core";
-import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, card, hitArea } from "../ui";
+import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, card, hitArea, input, select } from "../ui";
 import { Furniture, shelfCells, type CompartmentProps } from "./furniture";
 import { Sheet } from "./sheet";
 import type { MapPreview, ShelfApp } from "./use-shelf-app";
@@ -38,7 +38,8 @@ import type { MapPreview, ShelfApp } from "./use-shelf-app";
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Number.isFinite(n) ? Math.round(n) : min));
 
 const field = "flex flex-col gap-1 text-sm text-muted";
-const control = "rounded-[18px] border border-input-line bg-white px-3.5 py-2 text-[15px] text-ink disabled:opacity-50";
+/** Fields and selects: the same paper pills as everywhere else (ui.tsx). */
+const control = input;
 
 /** Gives an element focus once React has drawn it (the next frame), so keyboard focus is never left on the page. */
 function focusSoon(id: string) {
@@ -826,7 +827,8 @@ function ShelfBuilder({
               </span>
             )}
           </label>
-          <label className={field}>
+          {/* On phones each select gets the card's full width, so a long name isn't cut ("Estante de nichos 4×4"). */}
+          <label className={`${field} col-span-2 sm:col-span-1`}>
             {t("builder.template")}
             <select
               value={f.template}
@@ -835,7 +837,7 @@ function ShelfBuilder({
                 dropped.current.clear();
                 onChange((x) => unique(x, withTemplate(t, x, id)));
               }}
-              className={control}
+              className={select}
             >
               {TEMPLATES.map((tpl) => (
                 <option key={tpl.id} value={tpl.id}>
@@ -845,9 +847,9 @@ function ShelfBuilder({
               ))}
             </select>
           </label>
-          <label className={field}>
+          <label className={`${field} col-span-2 sm:col-span-1`}>
             {t("builder.holdsLabel")}
-            <select value={f.media} onChange={(e) => setMedia(e.target.value as ShelfMedia)} className={control}>
+            <select value={f.media} onChange={(e) => setMedia(e.target.value as ShelfMedia)} className={select}>
               {(["lp", "single", "cd"] as const).map((m) => (
                 <option key={m} value={m}>
                   {t(`media.${m}`)}
@@ -950,7 +952,7 @@ function ShelfBuilder({
           <p className="col-span-2 -mt-1 text-xs text-muted">{t("builder.capacityHint")}</p>
           <label className={`${field} col-span-2`}>
             {t("builder.section")}
-            <select value={f.section ?? ""} onChange={(e) => onChange((x) => ({ ...x, section: e.target.value || null }))} className={control}>
+            <select value={f.section ?? ""} onChange={(e) => onChange((x) => ({ ...x, section: e.target.value || null }))} className={select}>
               <option value="">{t("builder.sectionNone")}</option>
               {sectionOptions.genres.map((g) => (
                 <option key={`genre:${g}`} value={`genre:${g}`}>
@@ -1112,7 +1114,7 @@ function SortOrder({
         {[0, 1, 2].map((i) => (
           <label key={i} className={field}>
             {i === 0 ? t("builder.firstBy") : t("builder.thenBy")}
-            <select value={levels[i] ?? ""} disabled={i > levels.length} onChange={(e) => onLevel(i, e.target.value as SortLevel | "")} className={control}>
+            <select value={levels[i] ?? ""} disabled={i > levels.length} onChange={(e) => onLevel(i, e.target.value as SortLevel | "")} className={select}>
               {i > 0 && <option value="">{t("builder.none")}</option>}
               {SORT_LEVELS.map((l) => (
                 <option key={l} value={l}>

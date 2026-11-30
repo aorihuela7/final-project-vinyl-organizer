@@ -6,7 +6,7 @@ import { toLayoutRecord, toShelfSpecs, toSortSettings, type ShelfConfig, type St
 import { simulatorDetails, simulatorVerdict, type SimulatorScenario } from "@/lib/shelf/simulator-summary";
 import { renderMsg } from "@/i18n/core";
 import { useI18n } from "@/i18n/client";
-import { btnPrimarySm, card } from "../ui";
+import { btnPrimarySm, card, select } from "../ui";
 
 const PURCHASES = 100;
 
@@ -47,12 +47,13 @@ export function SimulatorCard({ records, config }: { records: StoredRecord[]; co
         {t("simulator.text", { count: PURCHASES })} {t("simulator.saved")}
       </p>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-sm text-muted">
+        {/* Never wider than the card: the select's longest option is cut instead (a 320 px phone in Spanish). */}
+        <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm text-muted">
           {t("simulator.howFull")}
           <select
             value={String(scenario)}
             onChange={(e) => setScenario(e.target.value === "now" ? "now" : Number(e.target.value))}
-            className="rounded-[18px] border border-input-line bg-white px-3.5 py-2 text-[15px] text-ink"
+            className={select}
           >
             <option value="now">{t("simulator.asIs")}</option>
             {[90, 95, 98, 100].map((v) => (

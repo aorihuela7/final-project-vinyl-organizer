@@ -6,9 +6,7 @@ import { LOCALES, LOCALE_CODES, LOCALE_COOKIE, LOCALE_NAMES, isLocale } from "@/
 import { onLocaleChange, useI18n } from "@/i18n/client";
 import { useSupabase } from "@/lib/supabase/browser";
 import { loadPreferences, savePreferences } from "@/lib/store/preferences";
-
-const CHEVRON =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2322302A'/%3E%3C/svg%3E\")";
+import { selectBase } from "./ui";
 
 /**
  * The language, by its own name, in a paper pill with a chevron. Below 400 px
@@ -26,8 +24,7 @@ export function LanguageSelect() {
         id="language-select"
         value={locale}
         onChange={(e) => isLocale(e.target.value) && setLocale(e.target.value)}
-        className="cursor-pointer appearance-none rounded-[18px] border border-input-line bg-paper bg-no-repeat py-1.5 pr-[30px] pl-3.5 text-sm text-ink max-[400px]:w-[4.25rem] max-[400px]:text-transparent"
-        style={{ backgroundImage: CHEVRON, backgroundPosition: "right 12px center" }}
+        className={`${selectBase} py-1.5 text-sm max-[400px]:w-[4.25rem] max-[400px]:text-transparent`}
       >
         {LOCALES.map((l) => (
           <option key={l} value={l} lang={l} className="text-ink">
