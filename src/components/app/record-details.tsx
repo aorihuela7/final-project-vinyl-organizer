@@ -50,7 +50,8 @@ type CardProps = {
   config: ShelfConfig;
   byId: Map<string, StoredRecord>;
   onShowOnMap?: () => void;
-  onPickRecord?: (id: string) => void;
+  /** A neighbor picked; `keyboard`: with Enter or Space (the new card's heading can take focus, as the old card is gone). */
+  onPickRecord?: (id: string, keyboard: boolean) => void;
   /** In a sheet: a close button in the walnut band, which is also the sheet's handle area. */
   onClose?: () => void;
   headingId?: string;
@@ -314,7 +315,7 @@ function Neighbors({
   record: StoredRecord;
   config: ShelfConfig;
   byId: Map<string, StoredRecord>;
-  onPick?: (id: string) => void;
+  onPick?: (id: string, keyboard: boolean) => void;
 }) {
   const { t } = useI18n();
   const left = [...location.before];
@@ -357,7 +358,8 @@ function Neighbors({
           return (
             <li key={i} className={`${rows} ${c.me ? "font-semibold text-ink" : "text-muted"}`} aria-current={c.me ? "true" : undefined}>
               {onPick && !c.me ? (
-                <button type="button" onClick={() => onPick(c.id)} className={`${rows} w-full text-left`}>
+                // A click from the keyboard has no pointer behind it (detail 0).
+                <button type="button" onClick={(e) => onPick(c.id, e.detail === 0)} className={`${rows} w-full text-left`}>
                   {body}
                 </button>
               ) : (

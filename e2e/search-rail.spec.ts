@@ -172,6 +172,35 @@ test("a pick made with the keyboard takes focus to the record card; Escape goes 
   }
 });
 
+test("a neighbor picked with the keyboard takes focus to its card, and Shift+Tab from a card's heading stays in its sheet", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await seed(page);
+  const search = searchField(page);
+  await search.fill("disco 07");
+  await search.press("Enter");
+  const card = recordCard(page);
+  const heading = card.locator("[data-card-heading]");
+  await expect(heading).toBeFocused();
+  const inSheet = () => page.evaluate(() => !!document.activeElement?.closest("[data-sheet]"));
+  if (testInfo.project.name === "mobile") {
+    // The heading comes before the sheet's first button: going back from it wraps to the end, inside the sheet.
+    await page.keyboard.press("Shift+Tab");
+    expect(await inSheet()).toBe(true);
+    await expect(heading).not.toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(card.getByRole("button", { name: "Close" })).toBeFocused();
+  }
+
+  // The button pressed goes with the card: focus goes to the new card's heading, not to the page.
+  await card.getByRole("button", { name: /Just to the right/ }).press("Enter");
+  await expect(card.getByRole("heading", { name: "Disco 08" })).toBeVisible();
+  await expect(heading).toBeFocused();
+  if (testInfo.project.name === "mobile") {
+    await page.keyboard.press("Shift+Tab");
+    expect(await inSheet()).toBe(true);
+  }
+});
+
 test("the rail names every button, is one tab stop, and its marker previews with the arrow keys", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await seed(page);

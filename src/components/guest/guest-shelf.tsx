@@ -165,10 +165,8 @@ export function GuestShelf({ token }: { token: string }) {
       locations={shelf.locations}
       onClose={wide ? undefined : () => closeSheet(record.id)}
       headingId={wide ? "record-card-title" : "record-sheet-title"}
-      onPickRecord={(id) => {
-        setOpenRecord(id);
-        showFound(id);
-      }}
+      // A neighbor picked: as from the search, focus on the new card's heading after Enter (the button pressed went with the old card).
+      onPickRecord={pick}
       onShowOnMap={() => {
         if (!wide) setOpenRecord(null);
         showFound(record.id);

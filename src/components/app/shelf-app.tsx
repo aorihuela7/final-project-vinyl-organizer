@@ -410,7 +410,10 @@ export function ShelfApp() {
     setAdding(false);
     setTab("setup");
   };
-  /** A record picked from the search (or "Try:"): its card, the outline on the map, and focus on the card after a pick made with the keyboard. */
+  /**
+   * A record picked from the search, "Try:", or a neighbor in its card: its card, the outline on the map, and focus
+   * on the card after a pick made with the keyboard (a neighbor's button goes with the card it was in).
+   */
   const pick = (id: string, keyboard: boolean) => {
     setOpenRecord(id);
     showFound(id);
@@ -707,10 +710,7 @@ export function ShelfApp() {
                         views={views}
                         config={config}
                         byId={byId}
-                        onPickRecord={(id) => {
-                          setOpenRecord(id);
-                          showFound(id);
-                        }}
+                        onPickRecord={pick}
                         onShowOnMap={() => showFound(recordInSheet.id)}
                         locations={data.locations ?? []}
                         busy={app.busy}
@@ -771,10 +771,7 @@ export function ShelfApp() {
             config={config}
             byId={byId}
             onClose={() => closeRecordSheet(recordInSheet.id)}
-            onPickRecord={(id) => {
-              setOpenRecord(id);
-              showFound(id);
-            }}
+            onPickRecord={pick}
             onShowOnMap={() => {
               setOpenRecord(null);
               setTab("map");
