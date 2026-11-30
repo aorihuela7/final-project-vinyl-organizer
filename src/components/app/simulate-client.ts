@@ -16,7 +16,10 @@ export type SimulationWorker = Pick<Worker, "postMessage" | "terminate" | "addEv
 
 export type Simulator = {
   run: (input: SimulationInput) => Promise<SimulationResult>;
-  /** Stops the worker (the card is gone). */
+  /**
+   * Stops the worker (the card is gone, or Next hid the page, which keeps the card's state): a run still waiting for
+   * its answer fails instead of waiting forever, so the card's button comes back.
+   */
   dispose: () => void;
 };
 
@@ -27,7 +30,10 @@ const PAINT_MS = 30;
 export function createSimulator(start: () => SimulationWorker): Simulator {
   let worker: SimulationWorker | null = null;
   let broken = false;
+  let disposed = false;
   let lastId = 0;
+  /** How each run waiting for the worker's answer fails, if the worker is stopped first: a stopped worker never answers. */
+  const waiting = new Set<(err: Error) => void>();
 
   const onPage = (input: SimulationInput) =>
     new Promise<SimulationResult>((resolve, reject) =>
@@ -44,9 +50,14 @@ export function createSimulator(start: () => SimulationWorker): Simulator {
     new Promise<SimulationResult>((resolve, reject) => {
       const id = ++lastId;
       const stop = () => {
+        waiting.delete(fail);
         w.removeEventListener("message", onMessage);
         w.removeEventListener("error", onError);
         w.removeEventListener("messageerror", onError);
+      };
+      const fail = (err: Error) => {
+        stop();
+        reject(err);
       };
       const onMessage = (event: Event) => {
         const answer = (event as MessageEvent<SimulationAnswer>).data;
@@ -56,10 +67,8 @@ export function createSimulator(start: () => SimulationWorker): Simulator {
         else reject(new Error("The simulation failed in the worker."));
       };
       // The worker's script didn't load (or was refused), or an answer couldn't be read.
-      const onError = () => {
-        stop();
-        reject(new Error("The worker failed."));
-      };
+      const onError = () => fail(new Error("The worker failed."));
+      waiting.add(fail);
       w.addEventListener("message", onMessage);
       w.addEventListener("error", onError);
       w.addEventListener("messageerror", onError);
@@ -78,16 +87,20 @@ export function createSimulator(start: () => SimulationWorker): Simulator {
       if (worker) {
         try {
           return await inWorker(input, worker);
-        } catch {
+        } catch (err) {
+          // Stopped while it ran: nothing is wrong with the worker, and nothing is left to answer.
+          if (disposed) throw err;
           // From now on, on the page.
           broken = true;
-          worker.terminate();
+          worker?.terminate();
           worker = null;
         }
       }
       return onPage(input);
     },
     dispose() {
+      disposed = true;
+      for (const fail of [...waiting]) fail(new Error("The simulator was stopped."));
       worker?.terminate();
       worker = null;
     },

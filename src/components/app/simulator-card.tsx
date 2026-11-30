@@ -23,7 +23,8 @@ export function SimulatorCard({ records, config }: { records: StoredRecord[]; co
   const [scenario, setScenario] = useState<SimulatorScenario>(98);
   const [result, setResult] = useState<{ scenario: SimulatorScenario; data: SimulationResult } | null>(null);
   const [running, setRunning] = useState(false);
-  // In a worker, started the first time it runs and stopped when the card goes away.
+  // In a worker, started the first time it runs and stopped when the card goes away, or when Next hides the page (it
+  // keeps this state): a run cut short fails, so the button comes back instead of staying on "Running…".
   const simulator = useRef<Simulator | null>(null);
   useEffect(() => {
     const s = createSimulator(() => new Worker(new URL("./simulate.worker.ts", import.meta.url), { type: "module" }));

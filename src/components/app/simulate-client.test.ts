@@ -11,17 +11,18 @@ const input: SimulationInput = {
 };
 const expected = simulatePurchases(input.records, input.shelves, input.settings, input.options);
 
-/** A stand-in for the worker: answers what `answer` says, after a tick, as a worker would. */
+/** A stand-in for the worker: answers what `answer` says, after a tick, as a worker would ("busy": not yet). */
 class FakeWorker extends EventTarget {
   posted: SimulationRequest[] = [];
   terminated = false;
-  constructor(private answer: (request: SimulationRequest) => SimulationAnswer | "error") {
+  constructor(private answer: (request: SimulationRequest) => SimulationAnswer | "error" | "busy") {
     super();
   }
   postMessage(request: SimulationRequest) {
     this.posted.push(request);
     // What a worker gets is a copy.
     const answer = this.answer(structuredClone(request));
+    if (answer === "busy") return;
     queueMicrotask(() => this.dispatchEvent(answer === "error" ? new Event("error") : new MessageEvent("message", { data: answer })));
   }
   terminate() {
@@ -70,6 +71,19 @@ describe("the purchase simulator off the page", () => {
     const simulator = createSimulator(() => worker);
     await simulator.run(input);
     simulator.dispose();
+    expect(worker.terminated).toBe(true);
+  });
+
+  it("gives up a run still waiting when it's stopped (Next hid the page), instead of leaving the button on “Running…”", async () => {
+    // A big collection on a phone: the worker is still working when the page is left.
+    const worker = new FakeWorker(() => "busy");
+    const simulator = createSimulator(() => worker);
+    const run = simulator.run(input);
+    expect(worker.posted).toHaveLength(1);
+    simulator.dispose();
+    // A stopped worker never answers: the run fails within a moment, so the card's button comes back.
+    const outcome = await Promise.race([run.then(() => "answered", () => "failed"), new Promise((r) => setTimeout(() => r("still waiting"), 100))]);
+    expect(outcome).toBe("failed");
     expect(worker.terminated).toBe(true);
   });
 });
