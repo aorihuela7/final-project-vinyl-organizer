@@ -1010,3 +1010,136 @@ describe("a browser demo this browser can't save", () => {
     app.unmount();
   });
 });
+
+describe("a page Next keeps alive, hidden, then shown again", () => {
+  // After a client-side navigation (the brand link, Back), Next keeps /app inside React's <Activity>: its effects are
+  // cleaned up and its state stays; coming back runs them again. Work started before goes on then, as if the page had
+  // never been left; a page dropped for good never goes on.
+
+  it("shows the demo that loaded while the page was hidden, saved", async () => {
+    env.auth = signedOut();
+    browser.answer(async (path) => {
+      if (path !== "/api/demo") return undefined;
+      await new Promise((r) => setTimeout(r, 3000));
+      return json(demoPayload());
+    });
+    const app = open("demo");
+    await settle();
+    expect(app.result().status).toMatchObject({ kind: "loading", message: { key: "app.loadingDemo" } });
+    // The visitor taps the brand link while the demo loads, and comes back with Back once it has.
+    app.hide();
+    await vi.advanceTimersByTimeAsync(5000);
+    app.show();
+    await settle();
+    expect(app.result().status.kind).toBe("ready");
+    expect(app.result().data?.records).toHaveLength(5);
+    expect(browser.storage.has("ro:local-v1")).toBe(true);
+    app.unmount();
+  });
+
+  it("tries a busy demo again once the page is shown again, not while it's hidden, and keeps its two minutes for then", async () => {
+    env.auth = signedOut();
+    let busy = true;
+    browser.answer((path) => (path !== "/api/demo" ? undefined : busy ? json({ code: "too_many" }, 429) : json(demoPayload())));
+    const app = open("demo");
+    await settle();
+    expect(app.result().status).toMatchObject({ kind: "loading", message: { key: "errors.demoBusy" } });
+    // At the fair: the visitor leaves for three minutes, and the crowd thins out meanwhile.
+    app.hide();
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    busy = false;
+    expect(browser.bodies("/api/demo")).toHaveLength(1);
+    app.show();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(browser.bodies("/api/demo")).toHaveLength(2);
+    expect(app.result().status.kind).toBe("ready");
+    expect(app.result().data?.records).toHaveLength(5);
+    app.unmount();
+  });
+
+  it("signed in, shows the shelf that loaded while the page was hidden", async () => {
+    env.account.state = ownCollection();
+    vi.mocked(remote.loadRemote).mockImplementationOnce(async () => {
+      await new Promise((r) => setTimeout(r, 2000));
+      return structuredClone(env.account.state) as RemoteState;
+    });
+    const app = open();
+    await settle();
+    expect(app.result().status).toMatchObject({ kind: "loading", message: { key: "app.loadingShelf" } });
+    app.hide();
+    await vi.advanceTimersByTimeAsync(5000);
+    app.show();
+    await settle();
+    expect(app.result().status.kind).toBe("ready");
+    expect(app.result().data?.records).toHaveLength(20);
+    app.unmount();
+  });
+
+  it("goes on with an import on the progress screen once the page is shown again, and steps no further while hidden", async () => {
+    // A first import, with no shelf yet: three pages, a second apart.
+    const importing = (over: Partial<JobRow>) => job({ source: "discogs", discogs_username: "alice-records", status: "running", total_pages: 3, ...over });
+    env.account.state = account(null, { config: null, activeJob: importing({ next_page: 1 }) });
+    browser.answer((path) => {
+      if (path !== "/api/import/step") return undefined;
+      const page = browser.bodies(path).length + 1;
+      if (page <= 3) return json({ job: importing({ next_page: page }), retryAfterMs: 1000 });
+      env.account.state = ownCollection();
+      return json({ job: importing({ status: "done", next_page: 4 }) });
+    });
+    const app = open();
+    await settle();
+    expect(app.result().status.kind).toBe("importing");
+    app.hide();
+    await vi.advanceTimersByTimeAsync(10_000);
+    const whileHidden = browser.bodies("/api/import/step").length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(browser.bodies("/api/import/step")).toHaveLength(whileHidden);
+    expect(app.result().status.kind).toBe("importing");
+    app.show();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(app.result().status.kind).toBe("ready");
+    expect(app.result().data?.collection?.discogs_username).toBe("alice-records");
+    app.unmount();
+  });
+
+  it("ends a background sync that was cut short, instead of leaving “Updating…” up for good", async () => {
+    const own = ownCollection();
+    env.account.state = { ...own, collection: { ...own.collection!, last_synced_at: at(-7 * HOUR) } };
+    browser.answer(async (path) => {
+      if (path === "/api/import/start") return json({ job: job({ source: "discogs", discogs_username: "alice-records" }) });
+      if (path !== "/api/import/step") return undefined;
+      await new Promise((r) => setTimeout(r, 2000));
+      env.account.state = { ...own, collection: { ...own.collection!, last_synced_at: new Date().toISOString() } };
+      return json({ job: job({ source: "discogs", discogs_username: "alice-records", status: "done", next_page: 2, total_pages: 1 }) });
+    });
+    const app = open();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(app.result().syncJob).not.toBeNull();
+    app.hide();
+    await vi.advanceTimersByTimeAsync(5000);
+    app.show();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.result().syncJob).toBeNull();
+    expect(isStaleNow(app.result().data?.collection?.last_synced_at)).toBe(false);
+    app.unmount();
+  });
+
+  it("never goes on once Next drops the page for good: a new page follows the import alone", async () => {
+    // A sync left running in the account, a page a second.
+    const own = ownCollection();
+    const running = (page: number) => job({ id: "job1", source: "discogs", discogs_username: "alice-records", status: "running", next_page: page, total_pages: 100 });
+    env.account.state = { ...own, activeJob: running(1) };
+    browser.answer((path) => (path === "/api/import/step" ? json({ job: running(browser.bodies(path).length + 1), retryAfterMs: 1000 }) : undefined));
+    const first = open();
+    await vi.advanceTimersByTimeAsync(3500);
+    // Hidden, then dropped (other pages were visited); the app opened again is a new page.
+    first.hide();
+    first.unmount();
+    const before = browser.bodies("/api/import/step").length;
+    const second = open();
+    await vi.advanceTimersByTimeAsync(10_000);
+    // One page a second, from one loop: not two loops on the same job.
+    expect(browser.bodies("/api/import/step").length - before).toBeLessThanOrEqual(11);
+    second.unmount();
+  });
+});

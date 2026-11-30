@@ -3,7 +3,9 @@
  * node environment without a DOM or another dependency: state, reducers,
  * refs, memos, effects (run after each render in order, cleanups first), and
  * useSyncExternalStore. A state update renders again on the next microtask,
- * so several updates in a row render once, as React batches them.
+ * so several updates in a row render once, as React batches them. A hook can
+ * also be hidden and shown again, as Next does with a page it keeps alive
+ * inside React's <Activity>.
  *
  * Tests replace "react" with this module (vi.mock) and drive the hook through
  * `renderHook`. Only for tests: the app never imports it.
@@ -14,6 +16,8 @@ type EffectSlot = {
   deps: readonly unknown[] | undefined;
   cleanup: (() => void) | undefined;
   pending: (() => void | (() => void)) | undefined;
+  /** The effect as the latest render wrote it: what runs when a hidden hook is shown again. */
+  latest: () => void | (() => void);
 };
 type Slot = { kind: "state"; value: unknown; set: (next: unknown) => void } | { kind: "memo"; value: unknown; deps: readonly unknown[] } | { kind: "ref"; ref: { current: unknown } } | EffectSlot;
 
@@ -22,6 +26,8 @@ type Root = {
   index: number;
   scheduled: boolean;
   unmounted: boolean;
+  /** Hidden (a page Next keeps alive): it still renders, but its effects wait until it's shown again. */
+  hidden: boolean;
   render: () => void;
   schedule: () => void;
 };
@@ -95,7 +101,8 @@ export function useCallback<T>(fn: T, deps: readonly unknown[]): T {
 }
 
 export function useEffect(effect: () => void | (() => void), deps?: readonly unknown[]) {
-  const slot = slotAt<EffectSlot>(current(), () => ({ kind: "effect", deps: undefined, cleanup: undefined, pending: undefined }));
+  const slot = slotAt<EffectSlot>(current(), () => ({ kind: "effect", deps: undefined, cleanup: undefined, pending: undefined, latest: effect }));
+  slot.latest = effect;
   // No deps: after every render. Otherwise the first time, and whenever one of them changed.
   if (deps === undefined || slot.deps === undefined || changed(slot.deps, deps)) {
     slot.pending = effect;
@@ -114,10 +121,21 @@ export function useId() {
   return memoSlot(() => `id-${++ids}`, []);
 }
 
+/** Runs an effect's cleanup once. */
+function cleanUp(slot: Slot | undefined) {
+  if (slot?.kind !== "effect") return;
+  slot.cleanup?.();
+  slot.cleanup = undefined;
+}
+
 /**
  * Runs `hook(props)` as a component would. `result()` is what the latest
  * render returned; `rerender(props)` renders again with other props;
- * `unmount()` runs every cleanup.
+ * `unmount()` runs every cleanup. `hide()` is what React's <Activity> does
+ * to a page Next keeps alive after leaving it: every cleanup runs, the state
+ * stays, and it goes on rendering without running effects; `show()` runs
+ * every effect again, as coming back to the page does. Unmounting a hidden
+ * hook runs no cleanup twice.
  */
 export function renderHook<P, R>(hook: (props: P) => R, initialProps: P) {
   let props = initialProps;
@@ -127,6 +145,7 @@ export function renderHook<P, R>(hook: (props: P) => R, initialProps: P) {
     index: 0,
     scheduled: false,
     unmounted: false,
+    hidden: false,
     render() {
       if (root.unmounted) return;
       active = root;
@@ -136,6 +155,7 @@ export function renderHook<P, R>(hook: (props: P) => R, initialProps: P) {
       } finally {
         active = null;
       }
+      if (root.hidden) return;
       const effects = root.slots.filter((s): s is EffectSlot => s?.kind === "effect" && !!s.pending);
       for (const e of effects) {
         e.cleanup?.();
@@ -164,9 +184,22 @@ export function renderHook<P, R>(hook: (props: P) => R, initialProps: P) {
       props = next;
       root.render();
     },
+    hide() {
+      root.hidden = true;
+      for (const s of root.slots) cleanUp(s);
+    },
+    show() {
+      root.hidden = false;
+      for (const s of root.slots) {
+        if (s?.kind !== "effect") continue;
+        s.pending = undefined;
+        const cleanup = s.latest();
+        s.cleanup = typeof cleanup === "function" ? cleanup : undefined;
+      }
+    },
     unmount() {
       root.unmounted = true;
-      for (const s of root.slots) if (s?.kind === "effect") s.cleanup?.();
+      for (const s of root.slots) cleanUp(s);
     },
   };
 }
