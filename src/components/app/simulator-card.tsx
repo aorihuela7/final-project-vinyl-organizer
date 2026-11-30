@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { simulatePurchases, type SimulationResult } from "@/lib/layout/simulate";
+import { useEffect, useRef, useState } from "react";
+import type { SimulationResult } from "@/lib/layout/simulate";
 import { toLayoutRecord, toShelfSpecs, toSortSettings, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
 import { simulatorDetails, simulatorVerdict, type SimulatorScenario } from "@/lib/shelf/simulator-summary";
 import { renderMsg } from "@/i18n/core";
 import { useI18n } from "@/i18n/client";
 import { btnPrimary, card, select } from "../ui";
+import { createSimulator, type Simulator } from "./simulate-client";
 
 const PURCHASES = 100;
 
@@ -22,20 +23,32 @@ export function SimulatorCard({ records, config }: { records: StoredRecord[]; co
   const [scenario, setScenario] = useState<SimulatorScenario>(98);
   const [result, setResult] = useState<{ scenario: SimulatorScenario; data: SimulationResult } | null>(null);
   const [running, setRunning] = useState(false);
+  // In a worker, started the first time it runs and stopped when the card goes away.
+  const simulator = useRef<Simulator | null>(null);
+  useEffect(() => {
+    const s = createSimulator(() => new Worker(new URL("./simulate.worker.ts", import.meta.url), { type: "module" }));
+    simulator.current = s;
+    return () => {
+      s.dispose();
+      if (simulator.current === s) simulator.current = null;
+    };
+  }, []);
 
   const run = () => {
+    const s = simulator.current;
+    if (!s) return;
     setRunning(true);
-    // Let the button show "Running…" before the (synchronous) simulation.
-    setTimeout(() => {
-      const data = simulatePurchases(records.map(toLayoutRecord), toShelfSpecs(config.furniture), toSortSettings(config.settings), {
-        purchases: PURCHASES,
-        seed: 2026,
-        slackPct: config.settings.slackPct,
-        fill: scenario === "now" ? undefined : scenario / 100,
-      });
-      setResult({ scenario, data });
-      setRunning(false);
-    }, 30);
+    const chosen = scenario;
+    s.run({
+      records: records.map(toLayoutRecord),
+      shelves: toShelfSpecs(config.furniture),
+      settings: toSortSettings(config.settings),
+      options: { purchases: PURCHASES, seed: 2026, slackPct: config.settings.slackPct, fill: chosen === "now" ? undefined : chosen / 100 },
+    })
+      .then((data) => setResult({ scenario: chosen, data }))
+      // Nothing to show when it fails: the button comes back, to try again.
+      .catch(() => {})
+      .finally(() => setRunning(false));
   };
 
   return (
