@@ -147,6 +147,104 @@ test("a sync refreshes the records added by hand, and the collection is as fresh
     .toEqual({ stale: [false, false, false], collectionOld: false });
 });
 
+/**
+ * An account that started from scratch, with one shelf of two compartments holding these records added by hand (each
+ * refreshed from Discogs `hoursAgo` hours ago), and the collection last synced `syncedHoursAgo` hours ago.
+ */
+async function scratchAccount(tag: string, added: Array<{ release: number; title: string; hoursAgo: number }>, syncedHoursAgo: number) {
+  const email = `e2e-${tag}-${Date.now().toString(36)}+clerk_test@example.com`;
+  const userId = await ensureTestUser(email);
+  const session = await openSession(userId);
+  const supabase = supabaseAs(() => session.token());
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000).toISOString();
+  const { data: collection, error: collectionError } = await supabase
+    .from("collections")
+    .insert({ source: "discogs", discogs_username: "aorihuelam", last_synced_at: hoursAgo(syncedHoursAgo) })
+    .select("id")
+    .single();
+  expect(collectionError).toBeNull();
+  const { data: records, error: recordsError } = await supabase
+    .from("records")
+    .insert(
+      added.map((r) => ({
+        discogs_release_id: r.release,
+        artist: "Someone",
+        title: r.title,
+        format_name: "Vinyl",
+        format_descriptions: ["LP"],
+        discogs_url: `https://www.discogs.com/release/${r.release}`,
+        origin: "added",
+        synced_at: hoursAgo(r.hoursAgo),
+      })),
+    )
+    .select("id");
+  expect(recordsError).toBeNull();
+  const { error: setupError } = await supabase.rpc("save_setup", {
+    p_furniture: [
+      {
+        name: "Bench",
+        template: "custom",
+        media: "vinyl",
+        rows: 1,
+        cols: 2,
+        traversal: "rows",
+        default_capacity: 20,
+        sort_index: 0,
+        section: null,
+        compartments: [0, 1].map((col) => ({ row: 0, col, status: "available", capacity: null })),
+      },
+    ],
+    p_settings: { sort_levels: ["artist"], ignore_articles: false, slack_pct: 10, thickness_by_format: false },
+    p_placements: (records ?? []).map((r) => ({ record_id: r.id, sort_index: 0, row: 0, col: 0 })),
+    p_event: { kind: "initial", moves: [], moved_count: added.length },
+  });
+  expect(setupError).toBeNull();
+  return { email, supabase, collectionId: collection!.id as string, hoursAgo };
+}
+
+test("a sync takes a record added by hand off the shelf once Discogs says twice its release is gone, and says so", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Runs once.");
+  test.setTimeout(240_000);
+  // Release 999999999 doesn't exist on Discogs. Release 1 does, and was refreshed half an hour ago: not asked for again.
+  const { email, supabase } = await scratchAccount("gone", [{ release: 1, title: "Kept", hoursAgo: 0.5 }, { release: 999_999_999, title: "Gone", hoursAgo: 7 }], 7);
+  await page.goto("/");
+  await clerk.signIn({ page, emailAddress: email });
+  await page.goto("/app");
+  await expect(page.getByRole("status").filter({ hasText: "A record you added is no longer on Discogs, so it left your shelf." })).toBeVisible({ timeout: 180_000 });
+  const { data: records } = await supabase.from("records").select("title");
+  expect((records ?? []).map((r) => r.title)).toEqual(["Kept"]);
+  await expect(page.getByText("1 record, sorted by artist", { exact: false })).toBeVisible();
+});
+
+test("an import left running for hours isn't picked up: the next visit reads the collection again", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Runs once.");
+  test.setTimeout(240_000);
+  const { email, supabase, collectionId, hoursAgo } = await scratchAccount("left", [{ release: 1, title: "Kept", hoursAgo: 0.5 }], 12);
+  // A sync whose tab closed halfway, six hours ago: its first pages hold data that old.
+  const { data: left, error } = await supabase
+    .from("import_jobs")
+    .insert({ collection_id: collectionId, source: "discogs", discogs_username: "aorihuelam", status: "running", next_page: 2, total_pages: 3, created_at: hoursAgo(6) })
+    .select("id")
+    .single();
+  expect(error).toBeNull();
+  await page.goto("/");
+  await clerk.signIn({ page, emailAddress: email });
+  await page.goto("/app");
+  // Retired quietly, and a new sync read the collection from the start.
+  await expect
+    .poll(
+      async () => {
+        const { data: jobs } = await supabase.from("import_jobs").select("id, status, last_error").order("created_at");
+        return (jobs ?? []).map((j) => (j.id === left!.id ? `left: ${j.status}, ${j.last_error}` : `new: ${j.status}`));
+      },
+      { timeout: 180_000 },
+    )
+    .toEqual(["left: error, replaced", "new: done"]);
+  const { data: collection } = await supabase.from("collections").select("last_synced_at").single();
+  expect(Date.now() - Date.parse(collection!.last_synced_at as string)).toBeLessThan(60 * 60 * 1000);
+  await expect(page.getByRole("status").filter({ hasText: "Couldn't update" })).toHaveCount(0);
+});
+
 test("a typo in the Discogs username explains the problem and lets you fix it", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "Runs once, on a phone.");
   test.setTimeout(120_000);
