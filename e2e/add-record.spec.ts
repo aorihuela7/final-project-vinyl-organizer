@@ -67,14 +67,20 @@ function seed(
   }, JSON.stringify(snapshot));
 }
 
-/** Answers the Discogs routes with these results, with the time they came from Discogs, as the routes do; counts the searches. */
+/** The server's clock in the Date header every answer has (the test's clock: a page's clock may be moved). */
+const serverDate = () => ({ date: new Date().toUTCString() });
+
+/**
+ * Answers the Discogs routes with these results, with the time they came from Discogs and the server's clock, as the
+ * routes do; counts the searches.
+ */
 async function discogs(page: Page, results: Hit[], { searchDelay = 0 } = {}) {
   const calls = { search: 0 };
   await page.route("**/api/discogs/search**", async (route: Route) => {
     calls.search++;
     const fetchedAt = new Date().toISOString();
     if (searchDelay) await new Promise((r) => setTimeout(r, searchDelay));
-    await route.fulfill({ json: { results, fetchedAt } }).catch(() => {});
+    await route.fulfill({ json: { results, fetchedAt }, headers: serverDate() }).catch(() => {});
   });
   await page.route(/\/api\/discogs\/release\?id=/, (route) => {
     const id = Number(new URL(route.request().url()).searchParams.get("id"));
@@ -83,7 +89,7 @@ async function discogs(page: Page, results: Hit[], { searchDelay = 0 } = {}) {
     // A release has no country or catalog number fields: those only come with search results, for display.
     const { country: _country, catno: _catno, ...record } = found;
     void [_country, _catno];
-    return route.fulfill({ json: { record, fetchedAt: new Date().toISOString() } });
+    return route.fulfill({ json: { record, fetchedAt: new Date().toISOString() }, headers: serverDate() });
   });
   await page.route(/\/api\/discogs\/release\/\d+/, (route) => route.fulfill({ json: { tracklist: [] } }));
   return calls;
@@ -261,7 +267,7 @@ test("“Add a new record”, opened again once a bigger shelf is generated, giv
   await expect(page.getByRole("button", { name: "+ Add a new record" })).toBeFocused();
 });
 
-test("a record whose Discogs copy got old while it waited is fetched again before it's added", async ({ page }) => {
+test("a record whose Discogs copy got old while it waited is fetched again before it's added, and one too old to show isn't shown", async ({ page }) => {
   test.setTimeout(120_000);
   await seed(page, { cols: 2, capacity: 10, records: [["John Coltrane", "A Love Supreme"], ["Miles Davis", "Kind Of Blue"]] });
   await page.route("**/api/discogs/search**", (route) => route.fulfill({ json: { results: [waltz, maiden] } }));
@@ -294,12 +300,13 @@ test("a record whose Discogs copy got old while it waited is fetched again befor
   await expect(add.getByText("Added “Waltz For Debby (Remastered)” in Bench, column 1. Just put it in: 1 move.")).toBeVisible();
   expect(asked).toEqual([waltz.discogs_release_id, waltz.discogs_release_id]);
 
-  // Too old even to show, and Discogs doesn't answer: nothing is added, and it says why.
+  // Too old even to show: it never stays on screen, and the dialog asks to search again; nothing is added.
   await add.getByRole("searchbox").fill("maiden");
   await add.getByRole("button", { name: /Maiden Voyage/ }).click();
-  await add.getByRole("button", { name: "Add record" }).click();
-  await expect(add.getByRole("alert").filter({ hasText: "Couldn't get this record's current data from Discogs, so it wasn't added. Try again in a minute." })).toBeVisible();
-  expect(asked.slice(2)).toEqual([maiden.discogs_release_id, maiden.discogs_release_id]);
+  await expect(add.getByRole("status").filter({ hasText: "What you found on Discogs was more than six hours old, so it was cleared. Search again." })).toBeVisible();
+  await expect(add.getByRole("heading", { name: /It goes in/ })).toHaveCount(0);
+  await expect(add.getByRole("button", { name: "Add record" })).toBeDisabled();
+  expect(asked.slice(2)).toEqual([maiden.discogs_release_id]);
   await expect(page.getByText("3 records, sorted by artist", { exact: false })).toBeAttached();
 });
 
@@ -332,7 +339,7 @@ test("on a device whose clock runs a day ahead, a search result whose release ca
   await page.clock.install({ time: deviceNow });
   // The demo saved by this device, by its clock.
   await seed(page, { cols: 2, capacity: 10, records: [["John Coltrane", "A Love Supreme"], ["Miles Davis", "Kind Of Blue"]], fetchedAt: new Date(deviceNow).toISOString() });
-  await page.route("**/api/discogs/search**", (route) => route.fulfill({ json: { results: [waltz], fetchedAt: new Date().toISOString() } }));
+  await page.route("**/api/discogs/search**", (route) => route.fulfill({ json: { results: [waltz], fetchedAt: new Date().toISOString() }, headers: serverDate() }));
   await page.route(/\/api\/discogs\/release\?id=/, (route) => route.fulfill({ status: 502, json: { code: "discogs_down" } }));
   await page.route(/\/api\/discogs\/release\/\d+/, (route) => route.fulfill({ json: { tracklist: [] } }));
   await page.goto("/app");
@@ -340,6 +347,7 @@ test("on a device whose clock runs a day ahead, a search result whose release ca
   await page.getByRole("button", { name: "+ Add a new record" }).first().click();
   const add = page.getByRole("dialog", { name: "Add a new record" });
   await add.getByRole("searchbox").fill("waltz");
+  // Shown: by the server's clock the results are fresh, whatever this device's says.
   await add.getByRole("button", { name: /RLP 9399/ }).click();
   await expect(add.getByText("Showing the search result's data.", { exact: false })).toBeVisible();
   await add.getByRole("button", { name: "Add record" }).click();
@@ -376,4 +384,81 @@ test("a screen reader hears how the Discogs search went: searching, how many rel
   await expect(line).toHaveText("No releases match. Try the artist and the title.");
   await expect(line).toBeVisible();
   await expect(line).not.toHaveClass(/sr-only/);
+});
+
+const EXPIRED = "What you found on Discogs was more than six hours old, so it was cleared. Search again.";
+
+/** The browser demo's own refresh, due once its copy is six hours old: refused here, so it keeps the shelf as it is. */
+const noDemoRefresh = (page: Page) => page.route("**/api/demo**", (route) => route.fulfill({ status: 503, json: { code: "discogs_busy" } }));
+
+test("nothing from Discogs stays in the dialog past six hours: the results and the chosen record go, and it asks to search again", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.clock.install();
+  await seed(page, { cols: 2, capacity: 10, records: [["John Coltrane", "A Love Supreme"], ["Miles Davis", "Kind Of Blue"]] });
+  await discogs(page, [waltz, maiden]);
+  await noDemoRefresh(page);
+  await page.goto("/app");
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "+ Add a new record" }).first().click();
+  const add = page.getByRole("dialog", { name: "Add a new record" });
+  const search = add.getByRole("searchbox");
+  const note = add.getByRole("status").filter({ hasText: EXPIRED });
+
+  // The results stay while they're fresh; the laptop sleeps for six hours with them open, and they're gone.
+  await search.fill("waltz");
+  await expect(add.getByRole("button", { name: /RLP 9399/ })).toBeVisible();
+  await page.clock.fastForward("05:50:00");
+  await expect(add.getByRole("button", { name: /RLP 9399/ })).toBeVisible();
+  await page.clock.fastForward("00:11:00");
+  await expect(note).toBeVisible();
+  await expect(add.getByRole("button", { name: /RLP 9399/ })).toHaveCount(0);
+  await expect(add.getByRole("link", { name: "Data provided by Discogs" })).toHaveCount(0);
+  await expect(search).toHaveValue("");
+
+  // Typing searches again, and the note goes. A chosen record goes the same way.
+  await search.fill("maiden");
+  await expect(note).toHaveCount(0);
+  await add.getByRole("button", { name: /Maiden Voyage/ }).click();
+  await expect(add.getByRole("heading", { name: /It goes in Bench/ })).toBeVisible();
+  await page.clock.fastForward("06:01:00");
+  await expect(note).toBeVisible();
+  await expect(add.getByRole("heading", { name: /It goes in Bench/ })).toHaveCount(0);
+  await expect(add.getByText("Maiden Voyage")).toHaveCount(0);
+
+  // The line about a record just added goes too.
+  await search.fill("waltz");
+  await add.getByRole("button", { name: /RLP 9399/ }).click();
+  await add.getByRole("button", { name: "Add record" }).click();
+  await expect(add.getByText(/^Added “Waltz For Debby”/)).toBeVisible();
+  await page.clock.fastForward("06:01:00");
+  await expect(add.getByText(/^Added “Waltz For Debby”/)).toHaveCount(0);
+});
+
+test("a record that waited more than six hours for its shelf isn't shown again: Shelves & order drops its title, and Add asks to search again", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.clock.install();
+  await seed(page, { cols: 2, capacity: 10, records: [["John Coltrane", "A Love Supreme"], ["Miles Davis", "Kind Of Blue"]] });
+  await discogs(page, [soWhat]);
+  await noDemoRefresh(page);
+  await page.goto("/app");
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "+ Add a new record" }).first().press("Enter");
+  const add = page.getByRole("dialog", { name: "Add a new record" });
+  await add.getByRole("searchbox").fill("so what");
+  await add.getByRole("button", { name: /So What/ }).press("Enter");
+  await add.getByRole("button", { name: "Add a singles shelf" }).press("Enter");
+  const banner = page.locator("#prepared-shelf");
+  await expect(banner).toContainText("“So What” opens again so you can add it.");
+  await expect(banner.getByRole("link", { name: "Data provided by Discogs" })).toBeVisible();
+
+  // Shelves & order stays open overnight.
+  await page.clock.fastForward("06:01:00");
+  await expect(banner).toHaveText("Your new shelf is open here. Adjust it if you need to, then generate the map.");
+  await expect(banner.getByRole("link", { name: "Data provided by Discogs" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Generate map" }).press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: "Recompute" }).press("Enter");
+  await expect(add.getByRole("status").filter({ hasText: EXPIRED })).toBeVisible({ timeout: 30_000 });
+  await expect(add.getByRole("searchbox")).toHaveValue("");
+  await expect(add.getByText("So What")).toHaveCount(0);
 });

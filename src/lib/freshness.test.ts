@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FRESHNESS_MS } from "@/lib/config";
-import { AUTO_RETRY_MAX_MS, STORE_MAX_AGE_MS, autoRetryDelay, createAutoRetry, freshEnoughToStore, isStale, loweredSyncTime, oldestFetch, syncStamp } from "./freshness";
+import { AUTO_RETRY_MAX_MS, STORE_MAX_AGE_MS, autoRetryDelay, createAutoRetry, freshEnoughToStore, isStale, loweredSyncTime, oldestFetch, shownUntil, syncStamp } from "./freshness";
 
 describe("the six-hour rule", () => {
   const fetched = "2026-12-01T12:00:00.000Z";
@@ -16,6 +16,36 @@ describe("the six-hour rule", () => {
     expect(isStale(null)).toBe(true);
     expect(isStale(undefined)).toBe(true);
     expect(isStale("not a date")).toBe(true);
+  });
+});
+
+describe("until when Discogs data stays on screen", () => {
+  const fetched = "2026-12-01T12:00:00.000Z";
+  const at = new Date(fetched).getTime();
+  const MIN = 60 * 1000;
+  const DAY = 24 * 60 * MIN;
+
+  it("is six hours after Discogs sent it, less the age it already had when it arrived", () => {
+    // Sent just now by the server's clock, and by this device's.
+    expect(shownUntil(fetched, new Date(at).toUTCString(), at)).toBe(at + FRESHNESS_MS);
+    // A copy the server kept for ten minutes has ten minutes less.
+    expect(shownUntil(fetched, new Date(at + 10 * MIN).toUTCString(), at + 10 * MIN)).toBe(at + FRESHNESS_MS);
+  });
+
+  it("reads the age on the server's clock, so a device a day ahead or behind keeps it six hours from now", () => {
+    expect(shownUntil(fetched, new Date(at).toUTCString(), at + DAY)).toBe(at + DAY + FRESHNESS_MS);
+    expect(shownUntil(fetched, new Date(at).toUTCString(), at - DAY)).toBe(at - DAY + FRESHNESS_MS);
+  });
+
+  it("without the server's clock, reads the age on this device's", () => {
+    expect(shownUntil(fetched, null, at + 2 * 60 * MIN)).toBe(at + FRESHNESS_MS);
+    // Already more than six hours old: due now or earlier, so it isn't shown.
+    expect(shownUntil(fetched, null, at + 7 * 60 * MIN)).toBeLessThanOrEqual(at + 7 * 60 * MIN);
+  });
+
+  it("counts a copy of unknown age as just sent", () => {
+    expect(shownUntil(null, null, at)).toBe(at + FRESHNESS_MS);
+    expect(shownUntil("not a date", new Date(at).toUTCString(), at)).toBe(at + FRESHNESS_MS);
   });
 });
 

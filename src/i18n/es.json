@@ -322,6 +322,7 @@
     "searchFailed": "La búsqueda falló.",
     "releaseFailed": "No se pudo cargar esa edición.",
     "noResults": "Ninguna edición coincide. Prueba con el artista y el título.",
+    "expired": "Lo que encontraste en Discogs tenía más de seis horas, así que se borró. Vuelve a buscar.",
     "change": "Elegir otro",
     "tag": {
       "lp": "LP",
@@ -563,7 +564,8 @@
     "newShelfReady": "Tu repisa nueva está abierta aquí. Ajústala si hace falta y genera el mapa: “{title}” se vuelve a abrir para que lo agregues.",
     "newShelfReadyNoRecord": "Tu repisa nueva está abierta aquí. Ajústala si hace falta y genera el mapa.",
     "capacityHint": "Los discos por compartimiento son una estimación. Si en un compartimiento de tu repisa real caben más o menos, cámbialo aquí (o toca el compartimiento para darle su propia capacidad), así el mapa coincide con tu repisa.",
-    "grownShelfReady": "Tu repisa más grande está abierta aquí. Ajústala si hace falta y genera el mapa: “{title}” se vuelve a abrir para que lo agregues."
+    "grownShelfReady": "Tu repisa más grande está abierta aquí. Ajústala si hace falta y genera el mapa: “{title}” se vuelve a abrir para que lo agregues.",
+    "grownShelfReadyNoRecord": "Tu repisa más grande está abierta aquí. Ajústala si hace falta y genera el mapa."
   },
   "record": {
     "offMap": "Fuera del mapa",

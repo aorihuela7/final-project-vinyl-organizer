@@ -40,6 +40,7 @@ import { attributionHref, noticeReleases } from "@/lib/discogs/attribution";
 import { CollectionPanel } from "./collection-panel";
 import { useShelfApp, type Notice } from "./use-shelf-app";
 import { useTourParam } from "./use-tour-param";
+import { useDeadline } from "./use-deadline";
 import { focusMapTab, focusRecordCard, focusSearch, jumpToSlot, slotButton } from "./map-focus";
 import { onLocaleChange, useI18n } from "@/i18n/client";
 import { renderMsg } from "@/i18n/core";
@@ -95,6 +96,9 @@ export function ShelfApp() {
   useEffect(() => {
     pendingAddRef.current = pendingAdd;
   }, [pendingAdd]);
+  // The waiting record's title is Discogs data: it leaves the banner six hours after Discogs sent it ("Add a new
+  // record" opens again without the record, and asks to search again).
+  useDeadline(prepared?.title ? (pendingAdd?.shownUntil ?? null) : null, () => setPrepared((p) => (p ? { ...p, title: null, releaseId: null } : p)));
 
   const { userId } = useAuth();
 

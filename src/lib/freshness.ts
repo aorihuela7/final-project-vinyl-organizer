@@ -16,6 +16,23 @@ export function isStale(iso: string | null | undefined, now = Date.now()): boole
 }
 
 /**
+ * Until when Discogs data our server sent may stay on screen, by this
+ * device's clock (ms): six hours after Discogs sent it (`fetchedAt`, by the
+ * server's clock). Its age is read on the server's clock (`serverDate`, the
+ * answer's Date header), so a device whose clock is off shows it neither
+ * longer nor shorter; without that header, on this device's. An unknown
+ * `fetchedAt` counts as just sent. At or before `now`: too old to show.
+ */
+export function shownUntil(fetchedAt: string | null | undefined, serverDate: string | null, now: number): number {
+  const fetched = fetchedAt ? Date.parse(fetchedAt) : NaN;
+  if (!Number.isFinite(fetched)) return now + FRESHNESS_MS;
+  const serverNow = serverDate ? Date.parse(serverDate) : NaN;
+  // How old it already is, never negative (the Date header only has whole seconds).
+  const age = Math.max(0, (Number.isFinite(serverNow) ? serverNow : now) - fetched);
+  return now + FRESHNESS_MS - age;
+}
+
+/**
  * How old a release fetched from Discogs may be to be stored as a record
  * ("Add a new record"). The server keeps releases up to six hours for the
  * record card, which is fine to show, but a record stored from such a copy

@@ -13,17 +13,21 @@ import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { useI18n } from "@/i18n/client";
 import { msg, renderMsg, type Msg } from "@/i18n/core";
 import { ApiError, apiError, errorReason, retryDelay } from "@/lib/errors";
-import { freshEnoughToStore, isStale } from "@/lib/freshness";
+import { freshEnoughToStore, isStale, shownUntil } from "@/lib/freshness";
 import { Banner, btnPrimary, btnSecondary, btnSecondarySm, btnText, hitArea, input } from "../ui";
 import { CompartmentDrawing } from "./compartment-drawing";
 import { Cover } from "./cover";
 import { DiscogsAttribution } from "./discogs-attribution";
 import { MoveList } from "./move-list";
 import { Sheet } from "./sheet";
+import { useDeadline } from "./use-deadline";
 import type { ShelfApp } from "./use-shelf-app";
 
-/** A record chosen to add, and when its data came from Discogs (it's stored with that time). */
-export type ChosenRecord = { record: RecordInput; fetchedAt: string | null };
+/**
+ * A record chosen to add: when its data came from Discogs (it's stored with that time), and until when it may stay
+ * on screen (by this device's clock: six hours after Discogs sent it).
+ */
+export type ChosenRecord = { record: RecordInput; fetchedAt: string | null; shownUntil: number };
 
 type Props = {
   app: ShelfApp;
@@ -70,10 +74,11 @@ function Step({
 }
 
 /**
- * One Discogs search: the text it was for, where it stands, what it found, and when Discogs answered (`at`, by the
- * server's clock, as the route says; never this device's, which may be off).
+ * One Discogs search: the text it was for, where it stands, what it found, when Discogs answered (`at`, by the
+ * server's clock, as the route says; never this device's, which may be off), and until when its results may stay on
+ * screen (`until`, by this device's clock).
  */
-type Search = { q: string; status: "loading" | "done" | "error"; results: SearchResult[]; error: Msg | null; at?: string | null };
+type Search = { q: string; status: "loading" | "done" | "error"; results: SearchResult[]; error: Msg | null; at?: string | null; until?: number };
 
 /** A release from the route, and when its copy came from Discogs (by the server's clock; null when it doesn't say). */
 async function fetchRelease(id: number): Promise<ChosenRecord> {
@@ -81,11 +86,15 @@ async function fetchRelease(id: number): Promise<ChosenRecord> {
   if (!res.ok) throw await apiError(res);
   const json = (await res.json()) as { record?: RecordInput; fetchedAt?: string };
   if (!json.record) throw new Error("No record in the answer.");
-  return { record: json.record, fetchedAt: json.fetchedAt ?? null };
+  const fetchedAt = json.fetchedAt ?? null;
+  return { record: json.record, fetchedAt, shownUntil: shownUntil(fetchedAt, res.headers.get("date"), Date.now()) };
 }
 
-/** The record just added, while the dialog stays open for the next one: where it went, and what Undo puts back. */
-type Added = { record: StoredRecord; target: string | null; moves: Move[]; summary: InsertSummary | null; undone: boolean };
+/**
+ * The record just added, while the dialog stays open for the next one: where it went, what Undo puts back, and until
+ * when its line may stay on screen (its title came with the copy it was added from).
+ */
+type Added = { record: StoredRecord; target: string | null; moves: Move[]; summary: InsertSummary | null; undone: boolean; until: number };
 
 /**
  * "Add a new record": find it on Discogs, see where it goes (the compartment,
@@ -100,9 +109,14 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
   const [search, setSearch] = useState<Search | null>(null);
   // "Try again" after a failed search runs it again with the same text.
   const [attempt, setAttempt] = useState(0);
-  const [chosen, setChosen] = useState<RecordInput | null>(initial?.record ?? null);
-  // When the chosen record's data came from Discogs: it's stored with that time.
-  const [chosenAt, setChosenAt] = useState<string | null>(initial?.fetchedAt ?? null);
+  // Back from building its shelf with a record whose copy is more than six hours old: it isn't shown (a note asks to search again).
+  const [initialShown] = useState(() => !!initial && Date.now() < initial.shownUntil);
+  const [chosen, setChosen] = useState<RecordInput | null>(initialShown && initial ? initial.record : null);
+  // When the chosen record's data came from Discogs (it's stored with that time), and until when it may stay on screen.
+  const [chosenAt, setChosenAt] = useState<string | null>(initialShown && initial ? initial.fetchedAt : null);
+  const [chosenUntil, setChosenUntil] = useState<number | null>(initialShown && initial ? initial.shownUntil : null);
+  // What Discogs sent was cleared, six hours after it came: the line under the field asks to search again, until something is typed.
+  const [expired, setExpired] = useState(!!initial && !initialShown);
   // Fetching the chosen record again before adding it (its copy got too old to store).
   const [refetching, setRefetching] = useState(false);
   const [refetchFailed, setRefetchFailed] = useState(false);
@@ -130,19 +144,21 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     let retried = false;
     const run = async () => {
       // The results on screen stay, with the time Discogs sent them.
-      setSearch((s) => ({ q, status: "loading", results: s?.results ?? [], error: null, at: s?.at }));
+      setSearch((s) => ({ q, status: "loading", results: s?.results ?? [], error: null, at: s?.at, until: s?.until }));
       try {
         const res = await fetch(`/api/discogs/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
         if (!res.ok) throw await apiError(res);
         const json = (await res.json()) as { results?: SearchResult[]; fetchedAt?: string };
+        const at = json.fetchedAt ?? null;
         // Only what goes on a shelf (LPs, singles, CDs): cassettes and other formats are ignored.
-        setSearch({ q, status: "done", results: (json.results ?? []).filter((r) => r.format_group !== "other"), error: null, at: json.fetchedAt ?? null });
+        const results = (json.results ?? []).filter((r) => r.format_group !== "other");
+        setSearch({ q, status: "done", results, error: null, at, until: shownUntil(at, res.headers.get("date"), Date.now()) });
       } catch (err) {
         if (controller.signal.aborted) return;
         // Too many searches at once (a busy fair): wait as long as the server says, then try once more on its own.
         if (err instanceof ApiError && err.status === 429 && !retried) {
           retried = true;
-          setSearch((s) => ({ q, status: "loading", results: s?.results ?? [], error: msg("errors.tooManySearchesRetrying"), at: s?.at }));
+          setSearch((s) => ({ q, status: "loading", results: s?.results ?? [], error: msg("errors.tooManySearchesRetrying"), at: s?.at, until: s?.until }));
           timer = setTimeout(() => void run(), retryDelay(err, 3000, 1000, 15_000));
           return;
         }
@@ -167,8 +183,9 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
   // The line under the field, always there so a screen reader hears it change (a line put in already holding its
   // text may not be read out): searching, then how many releases came back (heard, not seen: the list shows them)
   // or that none did.
-  const status: { text: string; shown: boolean } | null =
-    searchError?.key === "errors.tooManySearchesRetrying"
+  const status: { text: string; shown: boolean } | null = expired
+    ? { text: t("add.expired"), shown: true }
+    : searchError?.key === "errors.tooManySearchesRetrying"
       ? { text: renderMsg(t, searchError), shown: true }
       : searching && !searchError
         ? { text: t("add.searching"), shown: true }
@@ -180,6 +197,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
 
   async function choose(result: SearchResult) {
     setLoadingRelease(result.discogs_release_id);
+    setExpired(false);
     setReleaseError(null);
     setAddFailed(false);
     setRefetchFailed(false);
@@ -187,12 +205,14 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
       const release = await fetchRelease(result.discogs_release_id);
       setChosen(release.record);
       setChosenAt(release.fetchedAt);
+      setChosenUntil(release.shownUntil);
     } catch (err) {
       // Fall back to the search result, which has the basics (without what's only shown), as of the search. Without
       // the server's time for it, Add fetches the release again, and refuses if that fails.
       console.error(err);
       setChosen(recordOfSearchResult(result));
       setChosenAt(search?.at ?? null);
+      setChosenUntil(search?.until ?? 0);
       setReleaseError(errorReason(err, msg("add.releaseFailed")));
     } finally {
       setLoadingRelease(null);
@@ -213,14 +233,16 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     setRefetchFailed(false);
     let record = chosen;
     let fetchedAt = chosenAt;
+    let until = chosenUntil ?? 0;
     // Stored with the time its data came from Discogs: a copy more than a few minutes old (the dialog stayed open,
     // or a shelf was built meanwhile) is fetched again first, so the record isn't older than it says.
     if (!freshEnoughToStore(fetchedAt)) {
       setRefetching(true);
       try {
-        ({ record, fetchedAt } = await fetchRelease(chosen.discogs_release_id));
+        ({ record, fetchedAt, shownUntil: until } = await fetchRelease(chosen.discogs_release_id));
         setChosen(record);
         setChosenAt(fetchedAt);
+        setChosenUntil(until);
         // The full release now, not the search result's data.
         setReleaseError(null);
       } catch (err) {
@@ -235,12 +257,14 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     const result = await app.addRecord(record, fetchedAt);
     if (!result) return setAddFailed(true);
     const insert = result.preview;
-    setAdded({ record: result.stored, target: insert?.target ?? null, moves: insert?.moves ?? [], summary: insert ? summarizeInsert(insert, result.stored.id) : null, undone: false });
+    setAdded({ record: result.stored, target: insert?.target ?? null, moves: insert?.moves ?? [], summary: insert ? summarizeInsert(insert, result.stored.id) : null, undone: false, until });
     setAddedIds((ids) => [...ids, result.stored.id]);
     setShowMoves(false);
+    setExpired(false);
     // Ready for the next one: the search comes back empty (no results from the last one), and its field takes focus (autoFocus).
     setChosen(null);
     setChosenAt(null);
+    setChosenUntil(null);
     setPicked(null);
     setReleaseError(null);
     setQuery("");
@@ -256,6 +280,35 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
   useEffect(() => {
     if (added) addedLineRef.current?.scrollIntoView({ block: "nearest" });
   }, [added]);
+
+  // Nothing from Discogs stays on screen more than six hours after Discogs sent it (a dialog left open overnight, or
+  // a record that waited while its shelf was built): the results and the chosen record go, and the line under the
+  // field asks to search again; the line about the record just added goes too.
+  const deadline = Math.min(search?.until ?? Infinity, chosen ? (chosenUntil ?? Infinity) : Infinity, added?.until ?? Infinity);
+  useDeadline(Number.isFinite(deadline) ? deadline : null, () => {
+    const now = Date.now();
+    let cleared = false;
+    if (search?.until !== undefined && now >= search.until) {
+      setSearch(null);
+      setQuery("");
+      cleared = true;
+    }
+    if (chosen && chosenUntil !== null && now >= chosenUntil) {
+      setChosen(null);
+      setChosenAt(null);
+      setChosenUntil(null);
+      setPicked(null);
+      setReleaseError(null);
+      setRefetchFailed(false);
+      setAddFailed(false);
+      cleared = true;
+    }
+    if (added && now >= added.until) {
+      setAdded(null);
+      setShowMoves(false);
+    }
+    if (cleared) setExpired(true);
+  });
 
   // Closing shows the last record added that's still in the collection.
   const close = () => onClose(addedIds.findLast((id) => byId.has(id)) ?? null);
@@ -379,7 +432,10 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                 type="search"
                 autoFocus
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setExpired(false);
+                }}
                 placeholder={t("add.searchPlaceholder")}
                 className={input}
               />
@@ -446,6 +502,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                     // Back to the same list (no new search); the field gets focus again.
                     setChosen(null);
                     setChosenAt(null);
+                    setChosenUntil(null);
                     setPicked(null);
                     setReleaseError(null);
                     setAddFailed(false);
@@ -514,7 +571,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
               // No shelf for its format yet: build one first (adding waits until the map is generated).
               <button
                 type="button"
-                onClick={() => onAddShelf(chosen.format_group as ShelfMedia, { record: chosen, fetchedAt: chosenAt })}
+                onClick={() => onAddShelf(chosen.format_group as ShelfMedia, { record: chosen, fetchedAt: chosenAt, shownUntil: chosenUntil ?? 0 })}
                 className={`${btnPrimary} text-center max-sm:whitespace-normal`}
               >
                 {t(`add.addShelf.${chosen.format_group as ShelfMedia}`)}
@@ -523,7 +580,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
               <>
                 {/* No room for it, or it would push records off: making room is the main way; adding stays possible. */}
                 {noRoom && onGrowShelf && (
-                  <button type="button" onClick={() => onGrowShelf(preview!.media!, { record: chosen!, fetchedAt: chosenAt })} className={btnPrimary}>
+                  <button type="button" onClick={() => onGrowShelf(preview!.media!, { record: chosen!, fetchedAt: chosenAt, shownUntil: chosenUntil ?? 0 })} className={btnPrimary}>
                     {t("add.grow")}
                   </button>
                 )}

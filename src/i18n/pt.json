@@ -322,6 +322,7 @@
     "searchFailed": "A busca falhou.",
     "releaseFailed": "Não foi possível carregar essa edição.",
     "noResults": "Nenhuma edição corresponde. Tente o artista e o título.",
+    "expired": "O que você encontrou no Discogs tinha mais de seis horas, então foi apagado. Busque de novo.",
     "change": "Escolher outro",
     "tag": {
       "lp": "LP",
@@ -563,7 +564,8 @@
     "newShelfReady": "Sua estante nova está aberta aqui. Ajuste se precisar e gere o mapa: “{title}” abre de novo para você adicioná-lo.",
     "newShelfReadyNoRecord": "Sua estante nova está aberta aqui. Ajuste se precisar e gere o mapa.",
     "capacityHint": "Os discos por nicho são uma estimativa. Se em um nicho da sua estante real cabem mais ou menos, mude aqui (ou toque no nicho para dar a ele a própria capacidade), assim o mapa bate com a sua estante.",
-    "grownShelfReady": "Sua estante maior está aberta aqui. Ajuste se precisar e gere o mapa: “{title}” abre de novo para você adicioná-lo."
+    "grownShelfReady": "Sua estante maior está aberta aqui. Ajuste se precisar e gere o mapa: “{title}” abre de novo para você adicioná-lo.",
+    "grownShelfReadyNoRecord": "Sua estante maior está aberta aqui. Ajuste se precisar e gere o mapa."
   },
   "record": {
     "offMap": "Fora do mapa",

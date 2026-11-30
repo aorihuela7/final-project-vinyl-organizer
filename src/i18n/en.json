@@ -322,6 +322,7 @@
     "searchFailed": "Search failed.",
     "releaseFailed": "Couldn't load that release.",
     "noResults": "No releases match. Try the artist and the title.",
+    "expired": "What you found on Discogs was more than six hours old, so it was cleared. Search again.",
     "change": "Pick another",
     "tag": {
       "lp": "LP",
@@ -563,7 +564,8 @@
     "newShelfReady": "Your new shelf is open here. Adjust it if you need to, then generate the map: “{title}” opens again so you can add it.",
     "newShelfReadyNoRecord": "Your new shelf is open here. Adjust it if you need to, then generate the map.",
     "capacityHint": "Records per compartment is an estimate. If a compartment on your real shelf holds more or fewer, change it here (or tap the compartment to give it its own capacity), so the map matches your shelf.",
-    "grownShelfReady": "Your bigger shelf is open here. Adjust it if you need to, then generate the map: “{title}” opens again so you can add it."
+    "grownShelfReady": "Your bigger shelf is open here. Adjust it if you need to, then generate the map: “{title}” opens again so you can add it.",
+    "grownShelfReadyNoRecord": "Your bigger shelf is open here. Adjust it if you need to, then generate the map."
   },
   "record": {
     "offMap": "Not on the map",

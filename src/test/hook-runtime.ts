@@ -1,11 +1,11 @@
 /**
  * A small stand-in for React's hooks, enough to run a custom hook in Vitest's
  * node environment without a DOM or another dependency: state, reducers,
- * refs, memos, effects (run after each render in order, cleanups first), and
- * useSyncExternalStore. A state update renders again on the next microtask,
- * so several updates in a row render once, as React batches them. A hook can
- * also be hidden and shown again, as Next does with a page it keeps alive
- * inside React's <Activity>.
+ * refs, memos, effects (run after each render in order, cleanups first),
+ * effect events, and useSyncExternalStore. A state update renders again on
+ * the next microtask, so several updates in a row render once, as React
+ * batches them. A hook can also be hidden and shown again, as Next does with
+ * a page it keeps alive inside React's <Activity>.
  *
  * Tests replace "react" with this module (vi.mock) and drive the hook through
  * `renderHook`. Only for tests: the app never imports it.
@@ -111,6 +111,13 @@ export function useEffect(effect: () => void | (() => void), deps?: readonly unk
 }
 
 export const useLayoutEffect = useEffect;
+
+/** A stable function that always calls the latest `fn`, as React's useEffectEvent gives effects and their callbacks. */
+export function useEffectEvent<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  const slot = slotAt(current(), () => ({ kind: "ref" as const, ref: { current: fn as unknown } }));
+  slot.ref.current = fn;
+  return memoSlot(() => (...args: A) => (slot.ref.current as (...args: A) => R)(...args), []);
+}
 
 export function useSyncExternalStore<T>(_subscribe: unknown, getSnapshot: () => T): T {
   return getSnapshot();

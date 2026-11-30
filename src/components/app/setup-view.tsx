@@ -403,7 +403,7 @@ export function SetupView({
                       {prepared.releaseId !== null && <DiscogsAttribution href={releaseUrl(prepared.releaseId)} />}
                     </>
                   ) : (
-                    t("builder.newShelfReadyNoRecord")
+                    t(prepared.kind === "grow" ? "builder.grownShelfReadyNoRecord" : "builder.newShelfReadyNoRecord")
                   )}
                 </Banner>
               </div>
