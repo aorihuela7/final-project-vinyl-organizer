@@ -199,3 +199,37 @@ describe("plates", () => {
     for (const lines of p) for (const line of lines) for (const end of line.split(" – ")) expect(end.length).toBeLessThanOrEqual(2);
   });
 });
+
+describe("plates with a space or punctuation after the first letter", () => {
+  /** Every end of every plate, in shelf order. */
+  const ends = (p: string[][]) => p.flatMap((lines) => lines.flatMap((line) => line.split(" – ")));
+  const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+
+  it("shows the first letter alone, because the shelf puts those names before every second letter", () => {
+    expect(twoLetters("A Tribe Called Quest")).toBe("A");
+    expect(twoLetters("a-ha")).toBe("A");
+    expect(twoLetters("M.I.A.")).toBe("M");
+    expect(twoLetters("D'Angelo")).toBe("D");
+    expect(twoLetters("Aaliyah")).toBe("Aa");
+    expect(twoLetters("¡Ay! Mamá")).toBe("Ay");
+  });
+
+  it("never reads backwards, inside a plate or from one plate to the next", () => {
+    // a-ha is the demo's first artist: the collator sorts "A Tribe…" < "a-ha" < "Aaliyah" < "ABBA".
+    const tribe = plates([artists("2Pac", "A Tribe Called Quest"), artists("a-ha", "Aaliyah"), artists("ABBA", "Adele")], byArtist);
+    expect(tribe).toEqual([["# – A"], ["A – Aa"], ["Ab – Ad"]]);
+    const cases = [
+      tribe,
+      plates([artists("Lorde", "M.I.A."), artists("Madonna", "Massive Attack"), artists("Metallica")], byArtist),
+      plates([artists("Queen", "R.E.M."), artists("Radiohead", "Rush")], byArtist),
+      plates([artists("Sting", "T. Rex"), artists("Talking Heads", "Tom Waits")], byArtist),
+      plates([artists("A Perfect Circle", "Alice in Chains"), artists("Anthrax")], byArtist),
+      // Articles ignored: "A Tribe Called Quest" sorts under T, and a-ha ends the first compartment.
+      plates([artists("2Pac", "a-ha"), artists("Aaliyah", "ABBA"), artists("Adele", "A Tribe Called Quest")], { levels: ["artist"], ignoreArticles: true }),
+    ];
+    for (const p of cases) {
+      const e = ends(p);
+      for (let i = 1; i < e.length; i++) expect(collator.compare(e[i - 1]!, e[i]!), `${e[i - 1]} before ${e[i]} in ${JSON.stringify(p)}`).toBeLessThanOrEqual(0);
+    }
+  });
+});

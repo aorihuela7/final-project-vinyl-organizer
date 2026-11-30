@@ -4,7 +4,8 @@
  *
  * - Artist, title, or label: the first letter, and the second only when the
  *   neighboring compartment starts (or ends) with the same letter: "# – Al",
- *   "Al – Ba". Never more than two letters; "#" for digits.
+ *   "Al – Ba". Never more than two letters; "#" for digits; a name with a
+ *   space or punctuation after its first letter keeps one ("a-ha" is "A").
  * - Year: the full years, "1972 – 1979", or "No year".
  * - Genre: the genre name plus the second level's range ("Rock A – Fe"); two
  *   lines where one genre ends and another starts; "Blues – Latin" over
@@ -45,12 +46,19 @@ export function firstLetter(value: string): string {
   return l[0]!.toLocaleUpperCase("en");
 }
 
-/** The first two letters, as "Al". "#" never takes a second character. */
+/**
+ * The first two letters, as "Al". "#" never takes a second character. A space
+ * or punctuation right after the first letter leaves it alone ("A Tribe Called
+ * Quest" and "a-ha" are "A"): the sort puts those names before every second
+ * letter, so "A" before "Aa" keeps the plates in shelf order.
+ */
 export function twoLetters(value: string): string {
   const first = firstLetter(value);
   if (first === "#") return "#";
-  const second = letters(value)[1];
-  return second ? first + second.toLocaleLowerCase("en") : first;
+  const chars = Array.from(value.normalize("NFD").replace(/\p{M}/gu, ""));
+  const at = chars.findIndex((c) => /[\p{L}\p{N}]/u.test(c));
+  const second = chars[at + 1];
+  return second && /[\p{L}\p{N}]/u.test(second) ? first + second.toLocaleLowerCase("en") : first;
 }
 
 /**
