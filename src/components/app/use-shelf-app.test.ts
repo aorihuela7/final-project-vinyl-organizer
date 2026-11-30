@@ -1143,3 +1143,87 @@ describe("a page Next keeps alive, hidden, then shown again", () => {
     second.unmount();
   });
 });
+
+describe("a save whose answer comes after the tab changed hands", () => {
+  /** A browser demo left in this browser (d0–d2), and the account's own collection on screen. */
+  async function accountOverDemo() {
+    const records = demoPayload(3).records.map((r, i) => ({ ...r, id: `d${i}`, origin: "import" as const }));
+    const config = demoConfig(records);
+    browser.storage.set(
+      "ro:local-v1",
+      JSON.stringify({ version: 2, records, fetchedAt: at(0), config, placement: [...computeInitial(records, config).byPosition], events: [], locations: [] }),
+    );
+    const own = ownCollection();
+    env.account.state = { ...own, placement: computeInitial(own.records, own.config!).byPosition };
+    const app = open();
+    await settle();
+    expect(app.result().data?.collection?.discogs_username).toBe("alice-records");
+    return app;
+  }
+  const otherShelves = () => ({ ...demoConfig(), furniture: [newFurniture("tower_1x5", 0, "lp", "New tower")] });
+  const localDemo = () => (JSON.parse(browser.storage.get("ro:local-v1")!) as { records: StoredRecord[] }).records.map((r) => r.id);
+
+  it("shows nothing of the account once the browser demo took over, and never saves it into the demo", async () => {
+    const app = await accountOverDemo();
+    let release!: () => void;
+    vi.mocked(remote.saveSetupRemote).mockImplementationOnce(() => new Promise<void>((r) => (release = r)));
+    const saved = app.result().generateMap(otherShelves());
+    await settle();
+    // Signed out in another tab while the save is on its way: this tab shows the browser demo.
+    env.auth = signedOut();
+    app.rerender(null);
+    await settle();
+    expect(app.result().data?.records.map((r) => r.id)).toEqual(["d0", "d1", "d2"]);
+
+    release();
+    expect(await saved).toBe(false);
+    await settle();
+    expect(app.result().data?.records.map((r) => r.id)).toEqual(["d0", "d1", "d2"]);
+    expect(app.result().notice).toBeNull();
+    // The demo's next change saves the demo, not the account.
+    await app.result().takeOut("d0", "Gig bag");
+    await settle();
+    expect(localDemo()).toEqual(["d0", "d1", "d2"]);
+    app.unmount();
+  });
+
+  it("shows a record taken out on another account's screen nowhere", async () => {
+    const app = await accountOverDemo();
+    let release!: () => void;
+    vi.mocked(remote.setRecordLocationRemote).mockImplementationOnce(() => new Promise<void>((r) => (release = r)));
+    vi.mocked(remote.ensureLocationRemote).mockResolvedValueOnce({ id: "loc-1", name: "Gig bag" });
+    const taken = app.result().takeOut("r0", "Gig bag");
+    await settle();
+    env.auth = signedIn("user_b");
+    env.account.state = account({ id: "c2" }, { records: [record(1)] });
+    app.rerender(null);
+    await settle();
+    release();
+    expect(await taken).toBeNull();
+    await settle();
+    expect(app.result().data?.collection?.id).toBe("c2");
+    expect(app.result().data?.locations).toEqual([]);
+    expect(app.result().notice).toBeNull();
+    app.unmount();
+  });
+
+  it("shows a map saved while the page was hidden once it's shown again", async () => {
+    const app = await accountOverDemo();
+    let release!: () => void;
+    vi.mocked(remote.saveSetupRemote).mockImplementationOnce(async (_client, config, placement) => {
+      await new Promise<void>((r) => (release = r));
+      env.account.state = { ...(env.account.state as RemoteState), config, placement: new Map(placement) };
+    });
+    const saved = app.result().generateMap(otherShelves());
+    await settle();
+    app.hide();
+    release();
+    await vi.advanceTimersByTimeAsync(1000);
+    app.show();
+    expect(await saved).toBe(true);
+    await settle();
+    expect(app.result().data?.config?.furniture.map((f) => f.name)).toEqual(["New tower"]);
+    expect(app.result().notice?.msg).toMatchObject({ key: "notices.mapUpdated" });
+    app.unmount();
+  });
+});

@@ -1414,10 +1414,16 @@ export function useShelfApp(startParam: string | null) {
    * these). On false nothing changed here, and the caller keeps the edits so
    * the user can try again: the moves are always counted against the map on
    * screen, so trying again after a save that landed unnoticed counts right.
+   * Its answer shows only on the screen it was pressed on: once the page is on
+   * screen again, if it was left, and never once another account, or the
+   * browser demo, took the tab over (false then).
    */
   const generateMap = useCallback(
     async (config: ShelfConfig): Promise<boolean> => {
       if (!data) return false;
+      const gen = generation.current;
+      // The account it's saved for: its Undo never touches anyone else's shelves.
+      const owner = started.current;
       beginSave();
       try {
         const preview = previewMap(config);
@@ -1436,12 +1442,12 @@ export function useShelfApp(startParam: string | null) {
           // Saved in this browser first: when it can't be, its warning stays and nothing changes.
           result = recomputeLocal(data, config, persistLocal);
         }
-        if (!result) return false;
-        if (onScreen.shown) setData(result.next);
+        if (!result || !(await stillCurrent(gen))) return false;
+        setData(result.next);
         const { plan } = result;
         const hasMap = !!plan.before;
         const changed = plan.moves.length;
-        const undo: LayoutUndo | null = plan.before ? { ...plan.before, moves: plan.moves, owner: started.current } : null;
+        const undo: LayoutUndo | null = plan.before ? { ...plan.before, moves: plan.moves, owner } : null;
         // A whole new layout: a sync's list of moves still waiting named compartments of the old one.
         setNotice({
           newLayout: {
@@ -1466,7 +1472,7 @@ export function useShelfApp(startParam: string | null) {
         endSave();
       }
     },
-    [data, mode, supabase, previewMap, reloadRemote, persistLocal, beginSave, endSave, onScreen],
+    [data, mode, supabase, previewMap, reloadRemote, persistLocal, beginSave, endSave, stillCurrent],
   );
 
   /**
@@ -1479,6 +1485,7 @@ export function useShelfApp(startParam: string | null) {
       if (!current) return;
       // Made for another account, or for the browser demo before signing in: it never touches the shelves here.
       if (undo.owner !== started.current) return void setNotice({ dismiss: true });
+      const gen = generation.current;
       beginSave();
       try {
         let restored: RestoredMap;
@@ -1497,7 +1504,9 @@ export function useShelfApp(startParam: string | null) {
             SAVE_TIMEOUT_MS,
           );
           if (!result.saved) throw new Error("The map wasn't put back.");
-          if (onScreen.shown) setData(result.next);
+          // Another account, or the browser demo, took the tab over meanwhile: nothing of this shows there.
+          if (!(await stillCurrent(gen))) return;
+          setData(result.next);
         } else {
           const result = undoLocal(current, undo, persistLocal);
           // This browser couldn't save it: nothing changed, and its warning stays with the Undo, to try again.
@@ -1518,30 +1527,34 @@ export function useShelfApp(startParam: string | null) {
           },
         });
       } catch {
-        // Nothing changed: the Undo stays, to try again.
-        setNotice({ tone: "warning", msg: msg("notices.mapUndoFailed"), undoLayout: undo });
+        // Nothing changed: the Undo stays, to try again (on the screen it was pressed on).
+        if (await stillCurrent(gen)) setNotice({ tone: "warning", msg: msg("notices.mapUndoFailed"), undoLayout: undo });
       } finally {
         endSave();
       }
     },
-    [mode, supabase, reloadRemote, persistLocal, beginSave, endSave, onScreen],
+    [mode, supabase, reloadRemote, persistLocal, beginSave, endSave, stillCurrent],
   );
 
-  /** Saves a change and shows it; false when the browser demo couldn't be saved (nothing changes, and its warning stays). */
+  /**
+   * Saves a change made in generation `gen` and shows it; false when the browser demo couldn't be saved (nothing
+   * changes, and its warning stays), or when another account took the tab over meanwhile (nothing shows).
+   */
   const applyChange = useCallback(
-    async (placement: Placement, moves: Move[], event: LayoutEvent, extraRecords: StoredRecord[] = [], patch: Partial<AppData> = {}): Promise<boolean> => {
+    async (gen: number, placement: Placement, moves: Move[], event: LayoutEvent, extraRecords: StoredRecord[] = [], patch: Partial<AppData> = {}): Promise<boolean> => {
       if (!data) return false;
       const records = extraRecords.length ? [...data.records, ...extraRecords] : data.records;
       const next: AppData = { ...data, ...patch, records, placement };
       if (mode === "remote" && supabase) {
         await applyPlacementsRemote(supabase, placement, moves, event);
+        if (!(await stillCurrent(gen))) return false;
       } else if (!persistLocal(next, { kind: event.kind, movedCount: event.movedCount })) {
         return false;
       }
       setData(next);
       return true;
     },
-    [data, mode, supabase, persistLocal],
+    [data, mode, supabase, persistLocal, stillCurrent],
   );
 
   /** "Add a new record": the naive insertion, computed without saving. */
@@ -1571,6 +1584,7 @@ export function useShelfApp(startParam: string | null) {
   const addRecord = useCallback(
     async (input: RecordInput, fetchedAt?: string | null) => {
       if (!data?.config) return null;
+      const gen = generation.current;
       beginSave();
       try {
         const patch: Partial<AppData> = {};
@@ -1585,6 +1599,9 @@ export function useShelfApp(startParam: string | null) {
             await lowerSyncedAtRemote(supabase, collection.id, lowered).catch((err: unknown) => console.error(err));
             patch.collection = { ...collection, last_synced_at: lowered };
           }
+          // Another account, or the browser demo, took the tab over meanwhile: these shelves aren't on screen anymore (the
+          // record waits off the map, and that account's next visit places it).
+          if (!(await stillCurrent(gen))) return null;
         } else {
           // The browser demo keeps its own times (no database here): without the server's, this device's.
           const syncedAt = fetchedAt ?? new Date().toISOString();
@@ -1605,7 +1622,7 @@ export function useShelfApp(startParam: string | null) {
         const result = insertRecord({ ...restrictToSection(view.index.slots, group, layoutRecord), placement: data.placement, settings }, layoutRecord, "minimum");
         try {
           // The browser demo couldn't save it: not added, and the warning that says so stays (no "Record added" over it).
-          if (!(await applyChange(result.placement, result.moves, { kind: "insert", moves: result.moves, movedCount: result.movedCount }, [stored], patch))) return null;
+          if (!(await applyChange(gen, result.placement, result.moves, { kind: "insert", moves: result.moves, movedCount: result.movedCount }, [stored], patch))) return null;
         } catch (err) {
           if (mode === "remote" && supabase) await supabase.from("records").delete().eq("id", stored.id);
           throw err;
@@ -1621,13 +1638,14 @@ export function useShelfApp(startParam: string | null) {
         });
         return { stored, preview: result };
       } catch (err) {
-        setNotice({ tone: "warning", msg: errorMsg(err, msg("notices.addFailed"), msg("errors.offlineSave")) });
+        const reason = errorMsg(err, msg("notices.addFailed"), msg("errors.offlineSave"));
+        if (await stillCurrent(gen)) setNotice({ tone: "warning", msg: reason });
         return null;
       } finally {
         endSave();
       }
     },
-    [data, mode, supabase, userId, views, applyChange, persistLocal, beginSave, endSave],
+    [data, mode, supabase, userId, views, applyChange, persistLocal, beginSave, endSave, stillCurrent],
   );
 
   /**
@@ -1642,6 +1660,7 @@ export function useShelfApp(startParam: string | null) {
       if (!current) return false;
       const record = current.records.find((r) => r.id === recordId);
       if (!record || record.origin !== "added") return false;
+      const gen = generation.current;
       beginSave();
       try {
         const placement = new Map(current.placement);
@@ -1653,7 +1672,10 @@ export function useShelfApp(startParam: string | null) {
         if (mode === "remote" && supabase) {
           const { error } = await supabase.from("records").delete().eq("id", recordId);
           if (error) throw new Error("delete");
+          // Another account, or the browser demo, took the tab over meanwhile: its shelves aren't touched, nothing shows.
+          if (!(await stillCurrent(gen))) return false;
           if (back.length > 0) await applyPlacementsRemote(supabase, placement, back, { kind: "insert", moves: back, movedCount: back.length });
+          if (!(await stillCurrent(gen))) return false;
         }
         const next: AppData = { ...current, records: current.records.filter((r) => r.id !== recordId), placement };
         if (mode !== "remote" && !persistLocal(next)) {
@@ -1675,13 +1697,14 @@ export function useShelfApp(startParam: string | null) {
         });
         return true;
       } catch (err) {
-        setNotice({ tone: "warning", msg: errorMsg(err, msg("notices.removeFailed"), msg("errors.offlineSave")) });
+        const reason = errorMsg(err, msg("notices.removeFailed"), msg("errors.offlineSave"));
+        if (await stillCurrent(gen)) setNotice({ tone: "warning", msg: reason });
         return false;
       } finally {
         endSave();
       }
     },
-    [mode, supabase, persistLocal, beginSave, endSave],
+    [mode, supabase, persistLocal, beginSave, endSave, stillCurrent],
   );
 
   /** Takes a record out to a temporary location (created if it's new). It keeps its spot on the shelf. */
@@ -1689,13 +1712,19 @@ export function useShelfApp(startParam: string | null) {
     async (recordId: string, name: string): Promise<TempLocation | null> => {
       const trimmed = name.trim().slice(0, 60);
       if (!data || !trimmed) return null;
+      const gen = generation.current;
       beginSave();
       try {
         // The same place in any language ("Gig bag" is the "Bolso de DJ" picked in Spanish), so it isn't made twice.
         let location = (data.locations ?? []).find((l) => samePlaceName(l.name, trimmed));
         if (mode === "remote" && supabase && userId) {
-          if (!location) location = await ensureLocationRemote(supabase, userId, trimmed);
+          if (!location) {
+            location = await ensureLocationRemote(supabase, userId, trimmed);
+            if (!(await stillCurrent(gen))) return null;
+          }
           await setRecordLocationRemote(supabase, recordId, location.id);
+          // Another account, or the browser demo, took the tab over meanwhile: nothing of this shows there.
+          if (!(await stillCurrent(gen))) return null;
         } else if (!location) {
           location = { id: `loc-${Date.now().toString(36)}`, name: trimmed };
         }
@@ -1711,22 +1740,28 @@ export function useShelfApp(startParam: string | null) {
         setNotice({ tone: "info", msg: msg("temp.takenOut", { location: suggestion ? msg(`temp.suggestions.${suggestion}`) : found.name }) });
         return found;
       } catch (err) {
-        setNotice({ tone: "warning", msg: errorMsg(err, msg("temp.failed"), msg("errors.offlineSave")) });
+        const reason = errorMsg(err, msg("temp.failed"), msg("errors.offlineSave"));
+        if (await stillCurrent(gen)) setNotice({ tone: "warning", msg: reason });
         return null;
       } finally {
         endSave();
       }
     },
-    [data, mode, supabase, userId, persistLocal, beginSave, endSave],
+    [data, mode, supabase, userId, persistLocal, beginSave, endSave, stillCurrent],
   );
 
   /** Puts a record back: its spot never changed, so the card and the map show where. */
   const putBack = useCallback(
     async (recordId: string): Promise<boolean> => {
       if (!data) return false;
+      const gen = generation.current;
       beginSave();
       try {
-        if (mode === "remote" && supabase) await setRecordLocationRemote(supabase, recordId, null);
+        if (mode === "remote" && supabase) {
+          await setRecordLocationRemote(supabase, recordId, null);
+          // Another account, or the browser demo, took the tab over meanwhile: nothing of this shows there.
+          if (!(await stillCurrent(gen))) return false;
+        }
         const records = data.records.map((r) => (r.id === recordId ? { ...r, temp_location_id: null, taken_out_at: null } : r));
         const next: AppData = { ...data, records };
         // The browser demo couldn't save it: the record stays out, and the warning stays.
@@ -1735,13 +1770,14 @@ export function useShelfApp(startParam: string | null) {
         setNotice({ tone: "success", msg: msg("temp.putBack") });
         return true;
       } catch (err) {
-        setNotice({ tone: "warning", msg: errorMsg(err, msg("temp.failed"), msg("errors.offlineSave")) });
+        const reason = errorMsg(err, msg("temp.failed"), msg("errors.offlineSave"));
+        if (await stillCurrent(gen)) setNotice({ tone: "warning", msg: reason });
         return false;
       } finally {
         endSave();
       }
     },
-    [data, mode, supabase, persistLocal, beginSave, endSave],
+    [data, mode, supabase, persistLocal, beginSave, endSave, stillCurrent],
   );
 
   const resetLocal = useCallback(() => {
