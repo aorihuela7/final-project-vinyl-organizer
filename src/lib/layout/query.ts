@@ -32,31 +32,31 @@ export function buildIndex(
 ): ShelfIndex {
   const slotById = new Map(slots.map((s) => [s.id, s]));
   const keys = new Map<string, SortKey>();
-  const placed: LayoutRecord[] = [];
+  // Each record's compartment and sort key, looked up once rather than at every comparison of the sort.
+  const placed: Array<{ record: LayoutRecord; slot: Slot; key: SortKey }> = [];
   for (const r of records) {
     const slotId = placement.get(r.id);
-    if (slotId && slotById.has(slotId)) {
-      placed.push(r);
-      keys.set(r.id, sortKeyOf(r, settings, aliases));
+    const slot = slotId ? slotById.get(slotId) : undefined;
+    if (slot) {
+      const key = sortKeyOf(r, settings, aliases);
+      placed.push({ record: r, slot, key });
+      keys.set(r.id, key);
     }
   }
-  placed.sort((a, b) => {
-    const sa = slotById.get(placement.get(a.id)!)!.index;
-    const sb = slotById.get(placement.get(b.id)!)!.index;
-    return sa - sb || compareKeys(keys.get(a.id)!, keys.get(b.id)!, settings.levels);
-  });
+  placed.sort((a, b) => a.slot.index - b.slot.index || compareKeys(a.key, b.key, settings.levels));
+  const sorted: LayoutRecord[] = [];
   const bySlot = new Map<string, LayoutRecord[]>();
   const positionOf = new Map<string, number>();
   const slotOf = new Map<string, Slot>();
-  placed.forEach((r, i) => {
-    const slot = slotById.get(placement.get(r.id)!)!;
+  placed.forEach(({ record: r, slot }, i) => {
+    sorted.push(r);
     positionOf.set(r.id, i);
     slotOf.set(r.id, slot);
     const list = bySlot.get(slot.id);
     if (list) list.push(r);
     else bySlot.set(slot.id, [r]);
   });
-  return { slots, slotById, sorted: placed, keys, bySlot, positionOf, slotOf, thicknessByFormat: !!settings.thicknessByFormat };
+  return { slots, slotById, sorted, keys, bySlot, positionOf, slotOf, thicknessByFormat: !!settings.thicknessByFormat };
 }
 
 /**
