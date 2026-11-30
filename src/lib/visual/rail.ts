@@ -23,8 +23,25 @@ export function railKind(level: SortLevel): RailSegment["kind"] {
   return level === "genre" ? "genre" : level === "year" ? "decade" : "letter";
 }
 
+const segmentsCache = new WeakMap<ShelfIndex, Map<SortLevel, RailSegment[]>>();
+
+/**
+ * The rail's segments, worked out once per index and first sort level (an
+ * index is never changed, only replaced), so a tap that renders the map again
+ * doesn't read every record's first letter again. Don't change what it returns.
+ */
 export function railSegments(index: ShelfIndex, settings: SortSettings): RailSegment[] {
   const top = settings.levels[0]!;
+  let byLevel = segmentsCache.get(index);
+  const cached = byLevel?.get(top);
+  if (cached) return cached;
+  const segments = segmentsOf(index, top);
+  if (!byLevel) segmentsCache.set(index, (byLevel = new Map()));
+  byLevel.set(top, segments);
+  return segments;
+}
+
+function segmentsOf(index: ShelfIndex, top: SortLevel): RailSegment[] {
   const kind = railKind(top);
   const segments: RailSegment[] = [];
   index.sorted.forEach((r, i) => {

@@ -17,6 +17,27 @@ export type SearchResult<T> = {
   total: number;
 };
 
+/** A record's artist and title folded, and everything a query can match, folded. */
+type Folded = { artist: string; title: string; haystack: string };
+const foldedCache = new WeakMap<readonly Searchable[], Folded[]>();
+
+/**
+ * Every record folded, once per records array rather than at every keystroke
+ * (the collection is React state: a change makes a new array, never edits one).
+ */
+function foldedOf(records: readonly Searchable[]): Folded[] {
+  let folded = foldedCache.get(records);
+  if (!folded || folded.length !== records.length) {
+    folded = records.map((r) => {
+      const artist = fold(displayArtist(r.artist));
+      const title = fold(r.title);
+      return { artist, title, haystack: `${artist} ${title} ${fold(r.label ?? "")} ${r.year ?? ""}` };
+    });
+    foldedCache.set(records, folded);
+  }
+  return folded;
+}
+
 /**
  * Every word of the query must appear in artist, title, label, or year.
  * Artist/title prefix matches rank first. Equal scores follow `rank` (lower
@@ -31,10 +52,10 @@ export function searchRecords<T extends Searchable>(
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return { results: [], total: 0 };
   const scored: Array<{ r: T; score: number; at: number }> = [];
-  for (const r of records) {
-    const artist = fold(displayArtist(r.artist));
-    const title = fold(r.title);
-    const haystack = `${artist} ${title} ${fold(r.label ?? "")} ${r.year ?? ""}`;
+  const folded = foldedOf(records);
+  for (let i = 0; i < records.length; i++) {
+    const r = records[i]!;
+    const { artist, title, haystack } = folded[i]!;
     if (!words.every((w) => haystack.includes(w))) continue;
     let score = 0;
     for (const w of words) {

@@ -29,6 +29,38 @@ describe("formatNumber", () => {
     expect(formatNumber("pt", 1392)).toBe("1.392");
     expect(formatNumber("es", 999)).toBe("999");
   });
+
+  it("makes one formatter per language and options, and keeps each one's options apart", () => {
+    const Original = Intl.NumberFormat;
+    let made = 0;
+    Intl.NumberFormat = class extends Original {
+      constructor(...args: ConstructorParameters<typeof Original>) {
+        super(...args);
+        made++;
+      }
+    } as typeof Intl.NumberFormat;
+    try {
+      // Options no other test uses, so nothing is made yet for them.
+      const padded = { minimumIntegerDigits: 3 };
+      expect(formatNumber("es", 7, padded)).toBe("007");
+      expect(formatNumber("es", 1392.5, { maximumFractionDigits: 0, minimumIntegerDigits: 2 })).toBe("1.393");
+      expect(formatNumber("es", 8, { ...padded })).toBe("008");
+      expect(formatNumber("en", 9, padded)).toBe("009");
+      expect(made).toBe(3);
+    } finally {
+      Intl.NumberFormat = Original;
+    }
+  });
+});
+
+describe("plurals", () => {
+  it("pick each language's form, over and over, without mixing languages", () => {
+    for (let i = 0; i < 3; i++) {
+      expect(translate("en", "common.records", { count: 1 })).toBe("1 record");
+      expect(translate("es", "common.records", { count: 1 })).not.toBe(translate("es", "common.records", { count: 2 }));
+      expect(translate("pt", "common.records", { count: 1392 })).toContain("1.392");
+    }
+  });
 });
 
 describe("messages", () => {

@@ -55,9 +55,20 @@ function lookup(dict: unknown, key: string): unknown {
   return node;
 }
 
+// Making an Intl formatter costs far more than using one, and every number on the map goes through these:
+// one per language (and options), made the first time it's needed.
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const pluralRules = new Map<Locale, Intl.PluralRules>();
+
 export function formatNumber(locale: Locale, n: number, options?: Intl.NumberFormatOptions): string {
-  // Spanish and Portuguese group thousands from four digits too ("1.392"), as the plan asks.
-  return new Intl.NumberFormat(LOCALE_TAGS[locale], { useGrouping: "always", ...options } as Intl.NumberFormatOptions).format(n);
+  const key = options ? `${locale} ${JSON.stringify(options)}` : locale;
+  let format = numberFormats.get(key);
+  if (!format) {
+    // Spanish and Portuguese group thousands from four digits too ("1.392"), as the plan asks.
+    format = new Intl.NumberFormat(LOCALE_TAGS[locale], { useGrouping: "always", ...options } as Intl.NumberFormatOptions);
+    numberFormats.set(key, format);
+  }
+  return format.format(n);
 }
 
 function interpolate(template: string, locale: Locale, vars: Vars | undefined): string {
@@ -72,7 +83,9 @@ function interpolate(template: string, locale: Locale, vars: Vars | undefined): 
 function pickPlural(forms: PluralForms, locale: Locale, count: number): string {
   // Zero reads as plural in all three languages ("0 discos"), even where CLDR calls it "one" (pt-BR).
   if (count === 0) return forms.zero ?? forms.other;
-  const category = new Intl.PluralRules(LOCALE_TAGS[locale]).select(count) as keyof PluralForms;
+  let rules = pluralRules.get(locale);
+  if (!rules) pluralRules.set(locale, (rules = new Intl.PluralRules(LOCALE_TAGS[locale])));
+  const category = rules.select(count) as keyof PluralForms;
   return forms[category] ?? forms.other;
 }
 

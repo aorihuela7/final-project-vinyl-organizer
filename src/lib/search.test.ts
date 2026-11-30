@@ -11,6 +11,24 @@ const records = [
 const ids = (r: { results: Array<{ id: string }> }) => r.results.map((x) => x.id);
 
 describe("searchRecords", () => {
+  it("folds each record once per collection, not at every keystroke, and follows a new collection", () => {
+    let reads = 0;
+    // The label is only read to fold it, so its reads count the folds.
+    const counted = records.map((r) => ({
+      ...r,
+      get label() {
+        reads++;
+        return "Columbia";
+      },
+    }));
+    for (const query of ["ki", "kin", "kind", "kind of"]) expect(ids(searchRecords(counted, query))).toEqual(["1"]);
+    expect(reads).toBe(records.length);
+    // A change is a new array: searched as it is now.
+    const renamed = counted.map((r) => (r.id === "1" ? { ...r, artist: "Davis Miles", title: "Blue" } : r));
+    expect(ids(searchRecords(renamed, "kind"))).toEqual([]);
+    expect(ids(searchRecords(renamed, "davis"))).toEqual(["1"]);
+  });
+
   it("ignores accents and case", () => {
     expect(ids(searchRecords(records, "bjork"))).toEqual(["2"]);
     expect(ids(searchRecords(records, "LEON"))).toEqual(["3"]);

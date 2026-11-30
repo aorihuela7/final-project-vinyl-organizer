@@ -22,6 +22,18 @@ describe("railSegments", () => {
     expect(segs[1]!.start).toBe(1);
   });
 
+  it("works the segments out once per index and first level", () => {
+    const byArtist: SortSettings = { levels: ["artist"], ignoreArticles: false };
+    const index = indexFor([rec("Abba"), rec("Blondie")], byArtist);
+    const segments = railSegments(index, byArtist);
+    // Settings made again at every render: the same segments.
+    expect(railSegments(index, { ...byArtist })).toBe(segments);
+    // Another first level reads the index again.
+    expect(railSegments(index, { levels: ["genre", "artist"], ignoreArticles: false }).map((s) => s.key)).toEqual(["Rock"]);
+    // A new index (new records or shelves) is worked out on its own.
+    expect(railSegments(indexFor([rec("Cream")], byArtist), byArtist).map((s) => s.key)).toEqual(["C"]);
+  });
+
   it("uses genre names when genre comes first", () => {
     const settings: SortSettings = { levels: ["genre", "artist"], ignoreArticles: false };
     const index = indexFor([rec("A", { genre: "Rock" }), rec("B", { genre: "Jazz" }), rec("C", { genre: "Rock" })], settings);
