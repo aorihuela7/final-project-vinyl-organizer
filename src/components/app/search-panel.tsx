@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { displayArtist } from "@/lib/layout";
 import { SEARCH_LIMIT, searchRecords, shelfRank } from "@/lib/search";
 import { offMapText, slotTitle } from "@/lib/shelf/describe";
 import { localizePlaceName } from "@/lib/shelf/localize";
 import { mediaInShelfOrder, offMapReasons, type MediaView, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
+import { BRING_UP_BELOW_PX, listMaxHeight, roomBelow } from "@/lib/visual/list-room";
+import { scrollBehavior } from "@/lib/motion";
 import { useI18n } from "@/i18n/client";
 import { btnSecondary } from "../ui";
 import { Cover } from "./cover";
@@ -44,6 +46,7 @@ export function SearchPanel({
   const label = placeholder ?? t("search.placeholder");
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   // Where the pointer last was over the list: a result turns active only when the pointer really moves, not when the list scrolls under it.
   const pointer = useRef<{ x: number; y: number } | null>(null);
@@ -62,6 +65,44 @@ export function SearchPanel({
   const open = expanded && typed.length > 0;
   const listShown = open && results.length > 0;
   const more = total > results.length ? t("search.more", { count: total, shown: results.length }) : null;
+
+  // How tall the list may be: the room between the field and the bottom of the screen, which banners (pushing the
+  // search down) and a phone's keyboard make small. Measured while it's open, before it's painted.
+  const [maxHeight, setMaxHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    // Too little room on a phone: the field comes up to the top of the screen once, as the username field does.
+    let broughtUp = false;
+    let frame = 0;
+    const measure = () => {
+      const box = field.current?.getBoundingClientRect();
+      if (!box) return;
+      const viewport = window.visualViewport;
+      const room = roomBelow(box.bottom, viewport ? viewport.offsetTop + viewport.height : window.innerHeight);
+      setMaxHeight(listMaxHeight(room, Math.round(window.innerHeight * 0.6)));
+      if (!broughtUp && room < BRING_UP_BELOW_PX && window.matchMedia("(max-width: 639.98px)").matches) {
+        broughtUp = true;
+        field.current?.scrollIntoView({ block: "start", behavior: scrollBehavior() });
+      }
+    };
+    const soon = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    measure();
+    const viewport = window.visualViewport;
+    window.addEventListener("scroll", soon, { passive: true });
+    window.addEventListener("resize", soon);
+    viewport?.addEventListener("resize", soon);
+    viewport?.addEventListener("scroll", soon);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", soon);
+      window.removeEventListener("resize", soon);
+      viewport?.removeEventListener("resize", soon);
+      viewport?.removeEventListener("scroll", soon);
+    };
+  }, [open]);
 
   // Read out once typing pauses: how many records match, or that none does.
   const status = !open ? "" : results.length === 0 ? t("search.noMatch", { query: typed }) : (more ?? t("search.count", { count: total }));
@@ -142,6 +183,7 @@ export function SearchPanel({
       }}
     >
       <input
+        ref={field}
         id={`${id}-input`}
         type="search"
         role="combobox"
@@ -163,7 +205,8 @@ export function SearchPanel({
         placeholder={label}
         autoComplete="off"
         data-collection-search=""
-        className="w-full rounded-[24px] border border-input-line bg-paper px-[18px] py-3 text-base text-ink placeholder:text-[13px] placeholder:text-muted min-[420px]:placeholder:text-base"
+        // Brought up to the top of a phone's screen with a little room above it.
+        className="w-full scroll-mt-3 rounded-[24px] border border-input-line bg-paper px-[18px] py-3 text-base text-ink placeholder:text-[13px] placeholder:text-muted min-[420px]:placeholder:text-base"
       />
       <p role="status" className="sr-only">
         {announced}
@@ -173,6 +216,7 @@ export function SearchPanel({
         <div
           onMouseDown={(e) => e.preventDefault()}
           className="absolute inset-x-0 top-full z-20 mt-1 flex max-h-[60dvh] flex-col overflow-hidden rounded-card bg-paper shadow-sheet"
+          style={maxHeight === null ? undefined : { maxHeight }}
         >
           {results.length === 0 ? (
             <p className="px-4 py-3 text-sm text-muted">{t("search.noMatch", { query: typed })}</p>
