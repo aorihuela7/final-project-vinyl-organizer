@@ -261,6 +261,10 @@ test("guest mode: a read-only link shows the shelf without an account, until it'
   await page.getByRole("button", { name: "Create a link" }).click();
   const url = await page.getByLabel("Guest link").inputValue();
   expect(url).toMatch(/\/s\/[A-Za-z0-9_-]{20,}$/);
+  // Until when guests can see it: the time (with the day past midnight), then why, as two sentences.
+  await expect(
+    page.getByText(/^Guests can see your shelf until (\w+day at )?\d{1,2}:\d{2}\s?[AP]M\. Its Discogs data must be less than six hours old, and updating it gives six more hours\.$/),
+  ).toBeVisible();
 
   const guestContext = await browser.newContext();
   await skipTour(guestContext);

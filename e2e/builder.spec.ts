@@ -331,3 +331,22 @@ test("with thickness by format, the compartment view counts places, as the map d
   await expect(sheet.getByText("5 records, 7 of 10 places")).toBeVisible();
   await expect(sheet.getByText("7 of 10", { exact: true })).toBeVisible();
 });
+
+test("the tools under Shelves & order: the simulator names its methods by what they do, and sharing offers to sign up", async ({ page }) => {
+  await seed(page);
+  await openSetup(page);
+  const simulator = page.getByRole("region", { name: "Purchase simulator" });
+  await expect(simulator).toContainText("Uses your saved shelves.");
+  await press(simulator.getByRole("button", { name: "Replay 100 purchases" }));
+  await expect(simulator.getByText("Push forward", { exact: true })).toBeVisible();
+  await expect(simulator.getByText("Fewest moves (what the app uses)", { exact: true })).toBeVisible();
+  // Eight records on the shelves: eight purchases replayed, and the sentence says so.
+  await expect(simulator.getByText(/^With shelves that end up 98% full, .*8 purchases/)).toBeVisible();
+  await expect(simulator).not.toContainText(/\bv[12]\b|naive/);
+
+  // Without an account, sharing says why it needs one and opens Clerk's sign-up right there.
+  const share = page.getByRole("region", { name: "Share your shelf" });
+  await expect(share.getByText("Guests can only see a shelf saved to an account.")).toBeVisible();
+  await press(share.getByRole("button", { name: "Sign up to share" }));
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible({ timeout: 30_000 });
+});

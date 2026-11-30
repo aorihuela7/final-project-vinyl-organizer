@@ -829,10 +829,19 @@
     "copied": "Copied",
     "revoke": "Turn off the link",
     "revoked": "The link is off.",
-    "signUp": "Sign up to share your shelf with a link.",
+    "signUp": "Guests can only see a shelf saved to an account.",
+    "signUpButton": "Sign up to share",
     "failed": "Couldn't change the link. Try again.",
     "label": "Guest link",
-    "until": "Guests can see your shelf until {time}: its Discogs data must be less than six hours old. Updating it gives six more hours.",
+    "untilToday": {
+      "one": "Guests can see your shelf until {time}.",
+      "other": "Guests can see your shelf until {time}."
+    },
+    "untilDay": {
+      "one": "Guests can see your shelf until {day} at {time}.",
+      "other": "Guests can see your shelf until {day} at {time}."
+    },
+    "untilWhy": "Its Discogs data must be less than six hours old, and updating it gives six more hours.",
     "expired": "Guests can't see your shelf right now: its Discogs data is more than six hours old. Update it to show it again.",
     "update": "Update now",
     "updating": "Updating…"

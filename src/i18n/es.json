@@ -829,10 +829,19 @@
     "copied": "Copiado",
     "revoke": "Desactivar el enlace",
     "revoked": "El enlace está desactivado.",
-    "signUp": "Crea una cuenta para compartir tu repisa con un enlace.",
+    "signUp": "Los invitados solo pueden ver una repisa guardada en una cuenta.",
+    "signUpButton": "Crear cuenta para compartir",
     "failed": "No se pudo cambiar el enlace. Intenta de nuevo.",
     "label": "Enlace para invitados",
-    "until": "Los invitados pueden ver tu repisa hasta las {time}: sus datos de Discogs deben tener menos de seis horas. Actualizarla da seis horas más.",
+    "untilToday": {
+      "one": "Los invitados pueden ver tu repisa hasta la {time}.",
+      "other": "Los invitados pueden ver tu repisa hasta las {time}."
+    },
+    "untilDay": {
+      "one": "Los invitados pueden ver tu repisa hasta el {day} a la {time}.",
+      "other": "Los invitados pueden ver tu repisa hasta el {day} a las {time}."
+    },
+    "untilWhy": "Sus datos de Discogs deben tener menos de seis horas, y actualizarla da seis horas más.",
     "expired": "Los invitados no pueden ver tu repisa ahora: sus datos de Discogs tienen más de seis horas. Actualízala para que se vuelva a ver.",
     "update": "Actualizar ahora",
     "updating": "Actualizando…"

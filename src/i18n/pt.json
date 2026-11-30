@@ -829,10 +829,19 @@
     "copied": "Copiado",
     "revoke": "Desativar o link",
     "revoked": "O link está desativado.",
-    "signUp": "Crie uma conta para compartilhar sua estante com um link.",
+    "signUp": "Os convidados só podem ver uma estante salva em uma conta.",
+    "signUpButton": "Criar conta para compartilhar",
     "failed": "Não foi possível mudar o link. Tente de novo.",
     "label": "Link para convidados",
-    "until": "Os convidados podem ver sua estante até {time}: os dados do Discogs precisam ter menos de seis horas. Atualizar dá mais seis horas.",
+    "untilToday": {
+      "one": "Os convidados podem ver sua estante até a {time}.",
+      "other": "Os convidados podem ver sua estante até as {time}."
+    },
+    "untilDay": {
+      "one": "Os convidados podem ver sua estante até {day} à {time}.",
+      "other": "Os convidados podem ver sua estante até {day} às {time}."
+    },
+    "untilWhy": "Os dados do Discogs precisam ter menos de seis horas, e atualizar dá mais seis horas.",
     "expired": "Os convidados não podem ver sua estante agora: os dados do Discogs têm mais de seis horas. Atualize para que ela volte a aparecer.",
     "update": "Atualizar agora",
     "updating": "Atualizando…"
