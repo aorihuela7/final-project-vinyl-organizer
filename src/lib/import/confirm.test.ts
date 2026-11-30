@@ -34,7 +34,7 @@ describe("the question before replacing a collection", () => {
 
   it("reads in every language", () => {
     expect(replaceConfirmText(translator("es").t, "demo", "zero", 2)).toBe(
-      "Se borran tus 2 discos agregados a mano y tus repisas, y no se puede deshacer. La demostración trae sus propias repisas.",
+      "Se borran tus 2 discos agregados a mano y tus repisas, y esto no se puede deshacer. La demostración trae sus propias repisas.",
     );
     expect(replaceConfirmText(translator("pt").t, "discogs", "demo", 1)).toBe(
       "Seu 1 disco e suas estantes são substituídos, inclusive os discos que você adicionou à mão. Você vai montar as estantes de novo para a nova coleção. Nada muda no Discogs.",

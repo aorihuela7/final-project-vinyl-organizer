@@ -32,7 +32,7 @@
     "placeholder": "Por ejemplo, coleccionista",
     "help": "Tu colección tiene que ser pública en Discogs. Vas a crear una cuenta gratis para guardarla.",
     "helpSignedIn": "Tu colección tiene que ser pública en Discogs.",
-    "unavailable": "Importar necesita una cuenta gratis, y crear una cuenta no está disponible en este momento. Vuelve a intentarlo más tarde."
+    "unavailable": "Para importar necesitas una cuenta gratis, y en este momento no se pueden crear cuentas. Vuelve a intentarlo más tarde."
   },
   "validation": {
     "usernameEmpty": "Escribe tu usuario de Discogs.",
@@ -174,8 +174,8 @@
       "other": "Mapa actualizado: {count} discos cambiaron de compartimiento."
     },
     "mapUpdatedNone": "Mapa actualizado: ningún disco cambió de compartimiento.",
-    "mapUndone": "Deshecho: el mapa volvió a como estaba.",
-    "mapUndoneWithNew": "Deshecho: el mapa volvió a como estaba. {placed}",
+    "mapUndone": "Deshecho: el mapa quedó como estaba.",
+    "mapUndoneWithNew": "Deshecho: el mapa quedó como estaba. {placed}",
     "mapUndoFailed": "No se pudo deshacer el cambio en el mapa. Vuelve a intentarlo.",
     "mapGenerated": {
       "one": "Mapa generado: {count} disco ubicado.",
@@ -659,8 +659,8 @@
     "keep": "Conservar mi colección",
     "confirmLoseShelves": "Se reemplazan tus repisas.",
     "confirmLoseAdded": {
-      "one": "Se borran tu {count} disco agregado a mano y tus repisas, y no se puede deshacer.",
-      "other": "Se borran tus {count} discos agregados a mano y tus repisas, y no se puede deshacer."
+      "one": "Se borran tu {count} disco agregado a mano y tus repisas, y esto no se puede deshacer.",
+      "other": "Se borran tus {count} discos agregados a mano y tus repisas, y esto no se puede deshacer."
     },
     "confirmLoseAll": {
       "one": "Se reemplazan tu {count} disco y tus repisas, incluidos los discos que agregaste a mano.",
@@ -833,8 +833,8 @@
       "one": "Los invitados pueden ver tu repisa hasta el {day} a la {time}.",
       "other": "Los invitados pueden ver tu repisa hasta el {day} a las {time}."
     },
-    "untilWhy": "Sus datos de Discogs deben tener menos de seis horas, y actualizarla da seis horas más.",
-    "expired": "Los invitados no pueden ver tu repisa ahora: sus datos de Discogs tienen más de seis horas. Actualízala para que se vuelva a ver.",
+    "untilWhy": "Los datos de Discogs deben tener menos de seis horas, y actualizarla da seis horas más.",
+    "expired": "Los invitados no pueden ver tu repisa ahora: los datos de Discogs tienen más de seis horas. Actualízala para que se vuelva a ver.",
     "update": "Actualizar ahora",
     "updating": "Actualizando…"
   },
@@ -842,7 +842,7 @@
     "button": "Empezar de cero",
     "note": "Empezar de cero: una repisa vacía donde agregas tus discos uno por uno. Primero vas a crear una cuenta gratis, así queda guardada.",
     "noteSignedIn": "Empezar de cero: una repisa vacía donde agregas tus discos uno por uno.",
-    "unavailable": "Empezar de cero necesita una cuenta gratis, y crear una cuenta no está disponible en este momento. Vuelve a intentarlo más tarde."
+    "unavailable": "Para empezar de cero necesitas una cuenta gratis, y en este momento no se pueden crear cuentas. Vuelve a intentarlo más tarde."
   },
   "samples": {
     "label": "¿No tienes cuenta en Discogs? Prueba con una colección pública",

@@ -32,7 +32,7 @@
     "placeholder": "Por exemplo, colecionador",
     "help": "Sua coleção precisa ser pública no Discogs. Você vai criar uma conta grátis para salvá-la.",
     "helpSignedIn": "Sua coleção precisa ser pública no Discogs.",
-    "unavailable": "Importar precisa de uma conta grátis, e criar uma conta não está disponível agora. Tente de novo mais tarde."
+    "unavailable": "Para importar, você precisa de uma conta grátis, e no momento não é possível criar contas. Tente de novo mais tarde."
   },
   "validation": {
     "usernameEmpty": "Digite seu usuário do Discogs.",
@@ -106,7 +106,7 @@
       "other": "{count} compactos (7″) ficam fora do mapa: os compactos vão em uma estante própria."
     },
     "toolsTitle": "Mais para a sua coleção",
-    "toolsText": "O link para compartilhar e as mudanças na sua coleção são salvos na hora; não precisam de “Gerar o mapa”.",
+    "toolsText": "O link para compartilhar e as alterações na sua coleção são salvos na hora; não precisam de “Gerar o mapa”.",
     "buildTextEmpty": "Por enquanto sua coleção está vazia. Escolha seus móveis e sua ordem, e depois adicione seus discos um por um: o app diz onde vai cada um.",
     "emptyShelf": "Sua estante está vazia. Adicione seu primeiro disco e o app diz onde ele vai.",
     "spreadHint": "Adicionando discos que você já tem? Quando terminar, “Gerar o mapa” em Estantes e ordem distribui os discos nas suas estantes com o espaço livre que você escolheu.",
@@ -692,7 +692,7 @@
       },
       "rail": {
         "title": "O trilho de latão",
-        "text": "A coleção inteira, do começo ao fim. Toque ou clique em {part} para ir até lá. Arraste o marcador e solte para abrir o disco que está ali, ou use as setas e pressione Enter. Enquanto você não escolhe um disco, o marcador é de latão e fica no começo do trilho."
+        "text": "A coleção inteira, do começo ao fim. Toque ou clique em {part} para ir até lá. Arraste o marcador e solte para abrir o disco que está ali, ou use as setas e pressione Enter. Enquanto você não escolher um disco, o marcador é de latão e fica no começo do trilho."
       },
       "compartment": {
         "title": "Um nicho",
@@ -842,7 +842,7 @@
     "button": "Começar do zero",
     "note": "Começar do zero: uma estante vazia onde você adiciona seus discos um por um. Primeiro você vai criar uma conta grátis, assim ela fica salva.",
     "noteSignedIn": "Começar do zero: uma estante vazia onde você adiciona seus discos um por um.",
-    "unavailable": "Começar do zero precisa de uma conta grátis, e criar uma conta não está disponível agora. Tente de novo mais tarde."
+    "unavailable": "Para começar do zero, você precisa de uma conta grátis, e no momento não é possível criar contas. Tente de novo mais tarde."
   },
   "samples": {
     "label": "Não tem conta no Discogs? Experimente uma coleção pública",
