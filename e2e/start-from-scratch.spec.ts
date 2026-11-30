@@ -273,10 +273,10 @@ test("records added one by one: once a compartment is full, the map suggests spr
     date_added: null,
   });
   const releases = [release(920_001, "John Coltrane", "Blue Train"), release(920_002, "Miles Davis", "Kind Of Blue")];
-  await page.route("**/api/discogs/search**", (route) => route.fulfill({ json: { results: releases.map((r) => ({ ...r, country: "US", catno: null })) } }));
+  await page.route("**/api/discogs/search**", (route) => route.fulfill({ json: { results: releases.map((r) => ({ ...r, country: "US", catno: null })), fetchedAt: new Date().toISOString() } }));
   await page.route(/\/api\/discogs\/release\?id=/, (route) => {
     const id = Number(new URL(route.request().url()).searchParams.get("id"));
-    return route.fulfill({ json: { record: releases.find((r) => r.discogs_release_id === id) } });
+    return route.fulfill({ json: { record: releases.find((r) => r.discogs_release_id === id), fetchedAt: new Date().toISOString() } });
   });
   await page.route(/\/api\/discogs\/release\/\d+/, (route) => route.fulfill({ json: { tracklist: [] } }));
 

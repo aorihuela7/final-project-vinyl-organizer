@@ -1492,29 +1492,31 @@ export function useShelfApp(startParam: string | null) {
   );
 
   /**
-   * "Add a new record": saves it and inserts it. `fetchedAt` is when its data came from Discogs (the release route
-   * says): the record is stored with that time, never a later one, and a copy older than the collection's sync
-   * time (or the browser demo's) brings that time back, so the next update comes in time to refresh it.
+   * "Add a new record": saves it and inserts it. `fetchedAt` is when its data came from Discogs, by the server's
+   * clock (the release or search route says): the record is stored with that time, never a later one, and a copy
+   * older than the collection's sync time (or the browser demo's) brings that time back, so the next update comes in
+   * time to refresh it. Without it, an account stores the database's time, never this device's, which may be off.
    */
   const addRecord = useCallback(
     async (input: RecordInput, fetchedAt?: string | null) => {
       if (!data?.config) return null;
       beginSave();
       try {
-        const syncedAt = fetchedAt ?? new Date().toISOString();
         const patch: Partial<AppData> = {};
         let stored: StoredRecord;
         if (mode === "remote" && supabase && userId) {
-          stored = await addRecordRemote(supabase, userId, input, syncedAt);
+          stored = await addRecordRemote(supabase, userId, input, fetchedAt ?? undefined);
           const collection = data.collection;
           // No further back than a day, here as in the database: the nightly purge reads the same time.
-          const lowered = loweredSyncTime(collection?.last_synced_at, syncedAt);
+          const lowered = fetchedAt ? loweredSyncTime(collection?.last_synced_at, fetchedAt) : null;
           if (collection && lowered) {
             // At worst (not saved) the next sync comes a few minutes late, and refreshes the record all the same.
             await lowerSyncedAtRemote(supabase, collection.id, lowered).catch((err: unknown) => console.error(err));
             patch.collection = { ...collection, last_synced_at: lowered };
           }
         } else {
+          // The browser demo keeps its own times (no database here): without the server's, this device's.
+          const syncedAt = fetchedAt ?? new Date().toISOString();
           stored = { ...input, id: `a${input.discogs_release_id}-${Date.now().toString(36)}`, origin: "added", synced_at: syncedAt };
           patch.fetchedAt = oldestFetch([data.fetchedAt, syncedAt], syncedAt);
         }

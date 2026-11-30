@@ -621,6 +621,22 @@ describe("a record added by hand", () => {
     app.unmount();
   });
 
+  it("signed in, without the server's time for its data, is stored with the database's time, never this device's", async () => {
+    const own = ownCollection();
+    env.account.state = { ...own, collection: { ...own.collection!, last_synced_at: at(-HOUR) } };
+    vi.mocked(remote.addRecordRemote).mockImplementation(async (_client, _user, rec) => ({ ...rec, id: "new-3", origin: "added", synced_at: at(-1000) }));
+    vi.mocked(remote.lowerSyncedAtRemote).mockClear();
+    const app = open();
+    await settle();
+    await app.result().addRecord(input(), null);
+    await settle();
+    // No time given: the column's default, the database's now().
+    expect(vi.mocked(remote.addRecordRemote).mock.calls.at(-1)![3]).toBeUndefined();
+    expect(remote.lowerSyncedAtRemote).not.toHaveBeenCalled();
+    expect(app.result().data?.collection?.last_synced_at).toBe(at(-HOUR));
+    app.unmount();
+  });
+
   it("never brings the collection's sync time back more than a day, on screen as in the database", async () => {
     // The nightly purge empties accounts whose sync time is over 90 days old.
     const own = ownCollection();

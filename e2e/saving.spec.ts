@@ -35,10 +35,10 @@ const release = (id: number, artist: string, title: string) => ({
 const releases = [release(930_001, "John Coltrane", "Blue Train"), release(930_002, "Miles Davis", "Kind Of Blue"), release(930_003, "Bill Evans", "Portrait In Jazz")];
 
 async function answerForDiscogs(page: Page) {
-  await page.route("**/api/discogs/search**", (route) => route.fulfill({ json: { results: releases.map((r) => ({ ...r, country: "US", catno: null })) } }));
+  await page.route("**/api/discogs/search**", (route) => route.fulfill({ json: { results: releases.map((r) => ({ ...r, country: "US", catno: null })), fetchedAt: new Date().toISOString() } }));
   await page.route(/\/api\/discogs\/release\?id=/, (route) => {
     const id = Number(new URL(route.request().url()).searchParams.get("id"));
-    return route.fulfill({ json: { record: releases.find((r) => r.discogs_release_id === id) } });
+    return route.fulfill({ json: { record: releases.find((r) => r.discogs_release_id === id), fetchedAt: new Date().toISOString() } });
   });
   await page.route(/\/api\/discogs\/release\/\d+/, (route) => route.fulfill({ json: { tracklist: [] } }));
 }

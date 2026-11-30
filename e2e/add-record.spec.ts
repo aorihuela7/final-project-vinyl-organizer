@@ -35,8 +35,14 @@ function hit(id: number, artist: string, title: string, extra: Record<string, un
   };
 }
 
-/** A shelf named Bench, one row of `cols` compartments of `capacity`, with these records in its first compartment. */
-function seed(page: Page, { cols, capacity, records }: { cols: number; capacity: number; records: Array<[artist: string, title: string]> }) {
+/**
+ * A shelf named Bench, one row of `cols` compartments of `capacity`, with these records in its first compartment,
+ * fetched from Discogs at `fetchedAt` (now by default).
+ */
+function seed(
+  page: Page,
+  { cols, capacity, records, fetchedAt = new Date().toISOString() }: { cols: number; capacity: number; records: Array<[artist: string, title: string]>; fetchedAt?: string },
+) {
   const stored = records.map(([artist, title], i) => {
     const { country: _country, catno: _catno, ...record } = hit(500_000 + i, artist, title);
     void [_country, _catno];
@@ -45,7 +51,7 @@ function seed(page: Page, { cols, capacity, records }: { cols: number; capacity:
   const snapshot = {
     version: 2,
     records: stored,
-    fetchedAt: new Date().toISOString(),
+    fetchedAt,
     config: {
       furniture: [{ key: "f0", name: "Bench", template: "custom", media: "lp", rows: 1, cols, traversal: "rows", defaultCapacity: capacity, sortIndex: 0, compartments: [] }],
       settings: { sortLevels: ["artist"], ignoreArticles: false, slackPct: 10 },
@@ -61,13 +67,14 @@ function seed(page: Page, { cols, capacity, records }: { cols: number; capacity:
   }, JSON.stringify(snapshot));
 }
 
-/** Answers the Discogs routes with these results; counts the searches. */
+/** Answers the Discogs routes with these results, with the time they came from Discogs, as the routes do; counts the searches. */
 async function discogs(page: Page, results: Hit[], { searchDelay = 0 } = {}) {
   const calls = { search: 0 };
   await page.route("**/api/discogs/search**", async (route: Route) => {
     calls.search++;
+    const fetchedAt = new Date().toISOString();
     if (searchDelay) await new Promise((r) => setTimeout(r, searchDelay));
-    await route.fulfill({ json: { results } }).catch(() => {});
+    await route.fulfill({ json: { results, fetchedAt } }).catch(() => {});
   });
   await page.route(/\/api\/discogs\/release\?id=/, (route) => {
     const id = Number(new URL(route.request().url()).searchParams.get("id"));
@@ -76,7 +83,7 @@ async function discogs(page: Page, results: Hit[], { searchDelay = 0 } = {}) {
     // A release has no country or catalog number fields: those only come with search results, for display.
     const { country: _country, catno: _catno, ...record } = found;
     void [_country, _catno];
-    return route.fulfill({ json: { record } });
+    return route.fulfill({ json: { record, fetchedAt: new Date().toISOString() } });
   });
   await page.route(/\/api\/discogs\/release\/\d+/, (route) => route.fulfill({ json: { tracklist: [] } }));
   return calls;
@@ -284,4 +291,49 @@ test("a record whose Discogs copy got old while it waited is fetched again befor
   await expect(add.getByRole("alert").filter({ hasText: "Couldn't get this record's current data from Discogs, so it wasn't added. Try again in a minute." })).toBeVisible();
   expect(asked.slice(2)).toEqual([maiden.discogs_release_id, maiden.discogs_release_id]);
   await expect(page.getByText("3 records, sorted by artist", { exact: false })).toBeAttached();
+});
+
+test("a record added from its search result, when its release can't be fetched, keeps the time the server said Discogs answered", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page, { cols: 2, capacity: 10, records: [["John Coltrane", "A Love Supreme"], ["Miles Davis", "Kind Of Blue"]] });
+  // The search answered three minutes ago by the server's clock; the release can't be fetched right now.
+  const searchedAt = new Date(Date.now() - 3 * 60 * 1000).toISOString();
+  await page.route("**/api/discogs/search**", (route) => route.fulfill({ json: { results: [waltz], fetchedAt: searchedAt } }));
+  await page.route(/\/api\/discogs\/release\?id=/, (route) => route.fulfill({ status: 502, json: { code: "discogs_down" } }));
+  await page.route(/\/api\/discogs\/release\/\d+/, (route) => route.fulfill({ json: { tracklist: [] } }));
+  await page.goto("/app");
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "+ Add a new record" }).first().click();
+  const add = page.getByRole("dialog", { name: "Add a new record" });
+  await add.getByRole("searchbox").fill("waltz");
+  await add.getByRole("button", { name: /RLP 9399/ }).click();
+  await expect(add.getByText("Showing the search result's data.", { exact: false })).toBeVisible();
+  await add.getByRole("button", { name: "Add record" }).click();
+  await expect(add.getByText(/^Added “Waltz For Debby”/)).toBeVisible();
+  // Stored with the server's time for its data, not this device's.
+  const stored = await page.evaluate(() => (JSON.parse(localStorage.getItem("ro:local-v1")!) as { records: Array<{ discogs_release_id: number; synced_at?: string }> }).records.find((r) => r.discogs_release_id === 900_001)?.synced_at);
+  expect(stored).toBe(searchedAt);
+});
+
+test("on a device whose clock runs a day ahead, a search result whose release can't be fetched isn't added with a time in the future", async ({ page }) => {
+  test.setTimeout(120_000);
+  const DAY = 24 * 60 * 60 * 1000;
+  const deviceNow = Date.now() + DAY;
+  await page.clock.install({ time: deviceNow });
+  // The demo saved by this device, by its clock.
+  await seed(page, { cols: 2, capacity: 10, records: [["John Coltrane", "A Love Supreme"], ["Miles Davis", "Kind Of Blue"]], fetchedAt: new Date(deviceNow).toISOString() });
+  await page.route("**/api/discogs/search**", (route) => route.fulfill({ json: { results: [waltz], fetchedAt: new Date().toISOString() } }));
+  await page.route(/\/api\/discogs\/release\?id=/, (route) => route.fulfill({ status: 502, json: { code: "discogs_down" } }));
+  await page.route(/\/api\/discogs\/release\/\d+/, (route) => route.fulfill({ json: { tracklist: [] } }));
+  await page.goto("/app");
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "+ Add a new record" }).first().click();
+  const add = page.getByRole("dialog", { name: "Add a new record" });
+  await add.getByRole("searchbox").fill("waltz");
+  await add.getByRole("button", { name: /RLP 9399/ }).click();
+  await expect(add.getByText("Showing the search result's data.", { exact: false })).toBeVisible();
+  await add.getByRole("button", { name: "Add record" }).click();
+  // By the device's clock the search is a day old, and the release still can't be fetched: nothing is stored.
+  await expect(add.getByRole("alert").filter({ hasText: "Couldn't get this record's current data from Discogs, so it wasn't added. Try again in a minute." })).toBeVisible();
+  await expect(page.getByText("2 records, sorted by artist", { exact: false })).toBeAttached();
 });

@@ -68,16 +68,19 @@ function Step({
   );
 }
 
-/** One Discogs search: the text it was for, where it stands, what it found, and when Discogs answered. */
-type Search = { q: string; status: "loading" | "done" | "error"; results: SearchResult[]; error: Msg | null; at?: string };
+/**
+ * One Discogs search: the text it was for, where it stands, what it found, and when Discogs answered (`at`, by the
+ * server's clock, as the route says; never this device's, which may be off).
+ */
+type Search = { q: string; status: "loading" | "done" | "error"; results: SearchResult[]; error: Msg | null; at?: string | null };
 
-/** A release from the route, and when its copy came from Discogs. */
+/** A release from the route, and when its copy came from Discogs (by the server's clock; null when it doesn't say). */
 async function fetchRelease(id: number): Promise<ChosenRecord> {
   const res = await fetch(`/api/discogs/release?id=${id}`);
   if (!res.ok) throw await apiError(res);
   const json = (await res.json()) as { record?: RecordInput; fetchedAt?: string };
   if (!json.record) throw new Error("No record in the answer.");
-  return { record: json.record, fetchedAt: json.fetchedAt ?? new Date().toISOString() };
+  return { record: json.record, fetchedAt: json.fetchedAt ?? null };
 }
 
 /** The record just added, while the dialog stays open for the next one: where it went, and what Undo puts back. */
@@ -125,19 +128,20 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     const controller = new AbortController();
     let retried = false;
     const run = async () => {
-      setSearch((s) => ({ q, status: "loading", results: s?.results ?? [], error: null }));
+      // The results on screen stay, with the time Discogs sent them.
+      setSearch((s) => ({ q, status: "loading", results: s?.results ?? [], error: null, at: s?.at }));
       try {
         const res = await fetch(`/api/discogs/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
         if (!res.ok) throw await apiError(res);
-        const json = (await res.json()) as { results?: SearchResult[] };
+        const json = (await res.json()) as { results?: SearchResult[]; fetchedAt?: string };
         // Only what goes on a shelf (LPs, singles, CDs): cassettes and other formats are ignored.
-        setSearch({ q, status: "done", results: (json.results ?? []).filter((r) => r.format_group !== "other"), error: null, at: new Date().toISOString() });
+        setSearch({ q, status: "done", results: (json.results ?? []).filter((r) => r.format_group !== "other"), error: null, at: json.fetchedAt ?? null });
       } catch (err) {
         if (controller.signal.aborted) return;
         // Too many searches at once (a busy fair): wait as long as the server says, then try once more on its own.
         if (err instanceof ApiError && err.status === 429 && !retried) {
           retried = true;
-          setSearch((s) => ({ q, status: "loading", results: s?.results ?? [], error: msg("errors.tooManySearchesRetrying") }));
+          setSearch((s) => ({ q, status: "loading", results: s?.results ?? [], error: msg("errors.tooManySearchesRetrying"), at: s?.at }));
           timer = setTimeout(() => void run(), retryDelay(err, 3000, 1000, 15_000));
           return;
         }
@@ -170,10 +174,11 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
       setChosen(release.record);
       setChosenAt(release.fetchedAt);
     } catch (err) {
-      // Fall back to the search result, which has the basics (without what's only shown), as of the search.
+      // Fall back to the search result, which has the basics (without what's only shown), as of the search. Without
+      // the server's time for it, Add fetches the release again, and refuses if that fails.
       console.error(err);
       setChosen(recordOfSearchResult(result));
-      setChosenAt(search?.at ?? new Date().toISOString());
+      setChosenAt(search?.at ?? null);
       setReleaseError(errorReason(err, msg("add.releaseFailed")));
     } finally {
       setLoadingRelease(null);
