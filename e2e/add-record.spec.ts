@@ -174,6 +174,10 @@ test("entering records in a row: the dialog stays open, says where each one went
   await expect(page.locator('[data-map] [data-found="true"]')).toHaveCount(1);
   if (testInfo.project.name === "desktop") await expect(recordCard(page).getByRole("heading", { name: "Waltz For Debby" })).toBeVisible();
   else await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The page's notice says its one move right away: no "See the moves" for a list of one.
+  const notice = page.getByRole("status").filter({ hasText: "Record added. Just put it in: 1 move." });
+  await expect(notice.getByText("Bill Evans Trio, Waltz For Debby: goes in Bench, column 1", { exact: true })).toBeVisible();
+  await expect(notice.getByRole("button", { name: "See the moves" })).toHaveCount(0);
 });
 
 test("a full shelf: adding names what would fall off, offers to make room first, and says what really happened", async ({ page }) => {

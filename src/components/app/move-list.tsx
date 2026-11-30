@@ -27,3 +27,20 @@ export function MoveList({
     </ol>
   );
 }
+
+/** A single move as a plain line: a notice with one move says it right away instead of hiding it behind "See the moves". */
+export function SingleMove({
+  move,
+  byId,
+  slotName,
+  className = "",
+}: {
+  move: Move;
+  byId: ReadonlyMap<string, Pick<StoredRecord, "artist" | "title">>;
+  slotName: (id: string) => string;
+  className?: string;
+}) {
+  const { t } = useI18n();
+  const r = byId.get(move.recordId);
+  return <p className={className}>{moveLine(move, r ? artistAndTitle(r) : t("app.recordFallback"), slotName, t)}</p>;
+}

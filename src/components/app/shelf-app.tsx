@@ -34,7 +34,7 @@ import { SearchRow } from "./search-panel";
 import { SetupView, type PreparedShelf, type SetupDraft } from "./setup-view";
 import { Sheet } from "./sheet";
 import { AddRecord, type ChosenRecord } from "./add-record";
-import { MoveList } from "./move-list";
+import { MoveList, SingleMove } from "./move-list";
 import { CollectionPanel } from "./collection-panel";
 import { useShelfApp, type Notice } from "./use-shelf-app";
 import { focusMapTab, focusRecordCard, focusSearch, jumpToSlot, slotButton } from "./map-focus";
@@ -847,21 +847,26 @@ function NoticeBar({
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const undo = !!(notice.undo || notice.undoLayout);
-  const moves = !!notice.moves && notice.moves.length > 0;
+  const moves = notice.moves ?? [];
+  // A single move is said right away; only a list waits behind "See the moves".
+  const list = moves.length > 1;
   return (
     <Banner tone={notice.tone === "warning" ? "warning" : "info"}>
       {/* The message and ✕ on one line; on phones the actions go under the message instead of squeezing it into a narrow column. */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-0.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-        <p className="col-start-1 row-start-1">{renderMsg(t, notice.msg)}</p>
-        {(undo || moves) && (
+        <div className="col-start-1 row-start-1">
+          <p>{renderMsg(t, notice.msg)}</p>
+          {moves.length === 1 && <SingleMove move={moves[0]!} byId={byId} slotName={slotName} className="mt-0.5 text-ink" />}
+        </div>
+        {(undo || list) && (
           <div className="col-span-2 row-start-2 -ml-2 flex flex-wrap gap-1 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:ml-0">
             {undo && (
               <button type="button" disabled={busy} onClick={() => onUndo(notice)} className={btnText}>
                 {t("app.undo")}
               </button>
             )}
-            {moves && (
-              <button type="button" onClick={() => setOpen((o) => !o)} className={btnText}>
+            {list && (
+              <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={btnText}>
                 {open ? t("app.hideMoves") : t("app.seeMoves")}
               </button>
             )}
@@ -871,7 +876,7 @@ function NoticeBar({
           ✕
         </button>
       </div>
-      {open && notice.moves && <MoveList moves={notice.moves} byId={byId} slotName={slotName} className="mt-2 text-ink" />}
+      {open && list && <MoveList moves={moves} byId={byId} slotName={slotName} className="mt-2 text-ink" />}
     </Banner>
   );
 }
