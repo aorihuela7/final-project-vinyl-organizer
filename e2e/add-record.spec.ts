@@ -347,3 +347,33 @@ test("on a device whose clock runs a day ahead, a search result whose release ca
   await expect(add.getByRole("alert").filter({ hasText: "Couldn't get this record's current data from Discogs, so it wasn't added. Try again in a minute." })).toBeVisible();
   await expect(page.getByText("2 records, sorted by artist", { exact: false })).toBeAttached();
 });
+
+test("a screen reader hears how the Discogs search went: searching, how many releases came back, or none", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page, { cols: 2, capacity: 10, records: [["John Coltrane", "A Love Supreme"], ["Miles Davis", "Kind Of Blue"]] });
+  await page.route("**/api/discogs/search**", async (route) => {
+    const q = new URL(route.request().url()).searchParams.get("q");
+    await new Promise((r) => setTimeout(r, 600));
+    await route.fulfill({ json: { results: q === "zzzz" ? [] : [waltz, maiden], fetchedAt: new Date().toISOString() } }).catch(() => {});
+  });
+  await page.goto("/app");
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "+ Add a new record" }).first().click();
+  const add = page.getByRole("dialog", { name: "Add a new record" });
+  // One live line under the field, there before anything is said in it.
+  const line = add.getByRole("status");
+  await expect(line).toHaveCount(1);
+  await expect(line).toHaveText("");
+
+  await add.getByRole("searchbox").fill("bill");
+  await expect(line).toHaveText("Searching Discogs…");
+  // The list shows the releases; the line only says how many, to screen readers.
+  await expect(line).toHaveText("2 results");
+  await expect(line).toHaveClass(/sr-only/);
+  await expect(add.getByRole("button", { name: /Maiden Voyage/ })).toBeVisible();
+
+  await add.getByRole("searchbox").fill("zzzz");
+  await expect(line).toHaveText("No releases match. Try the artist and the title.");
+  await expect(line).toBeVisible();
+  await expect(line).not.toHaveClass(/sr-only/);
+});

@@ -164,6 +164,19 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
   const searchError = current?.error ?? null;
   // The latest results stay on screen while newer text is searched.
   const results = q.length >= 2 ? (search?.results ?? []) : [];
+  // The line under the field, always there so a screen reader hears it change (a line put in already holding its
+  // text may not be read out): searching, then how many releases came back (heard, not seen: the list shows them)
+  // or that none did.
+  const status: { text: string; shown: boolean } | null =
+    searchError?.key === "errors.tooManySearchesRetrying"
+      ? { text: renderMsg(t, searchError), shown: true }
+      : searching && !searchError
+        ? { text: t("add.searching"), shown: true }
+        : current?.status === "done"
+          ? current.results.length === 0
+            ? { text: t("add.noResults"), shown: true }
+            : { text: t("search.count", { count: current.results.length }), shown: false }
+          : null;
 
   async function choose(result: SearchResult) {
     setLoadingRelease(result.discogs_release_id);
@@ -370,27 +383,18 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                 placeholder={t("add.searchPlaceholder")}
                 className={input}
               />
-              {searching && !searchError && (
-                <p className="text-sm text-muted" role="status">
-                  {t("add.searching")}
-                </p>
+              <p role="status" className={status?.shown ? "text-sm text-muted" : "sr-only"}>
+                {status?.text}
+              </p>
+              {searchError && searchError.key !== "errors.tooManySearchesRetrying" && (
+                <div role="alert" className="flex flex-wrap items-center gap-2 text-sm font-semibold text-danger">
+                  <span>{renderMsg(t, searchError)}</span>
+                  {/* Waiting alone doesn't search again (only new text does), so offer it. */}
+                  <button type="button" onClick={() => setAttempt((a) => a + 1)} className={`${btnSecondarySm} font-normal`}>
+                    {t("common.tryAgain")}
+                  </button>
+                </div>
               )}
-              {searchError?.key === "errors.tooManySearchesRetrying" ? (
-                <p className="text-sm text-muted" role="status">
-                  {renderMsg(t, searchError)}
-                </p>
-              ) : (
-                searchError && (
-                  <div role="alert" className="flex flex-wrap items-center gap-2 text-sm font-semibold text-danger">
-                    <span>{renderMsg(t, searchError)}</span>
-                    {/* Waiting alone doesn't search again (only new text does), so offer it. */}
-                    <button type="button" onClick={() => setAttempt((a) => a + 1)} className={`${btnSecondarySm} font-normal`}>
-                      {t("common.tryAgain")}
-                    </button>
-                  </div>
-                )
-              )}
-              {current?.status === "done" && current.results.length === 0 && <p className="text-sm text-muted">{t("add.noResults")}</p>}
               <ul className="flex flex-col">
                 {results.map((r) => (
                   <li key={r.discogs_release_id}>
