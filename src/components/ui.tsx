@@ -95,7 +95,7 @@ export function Banner({
   );
 }
 
-/** The walnut band used as a dialog's or a card's header (every sheet, the record card). */
+/** The walnut band at the top of a sheet; the record card and the compartment view draw the same band in their own header. */
 export function WalnutBand({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <div className={`surface-walnut px-[18px] py-3 ${className}`}>{children}</div>;
 }
