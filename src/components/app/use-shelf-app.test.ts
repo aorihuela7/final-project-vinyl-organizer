@@ -517,18 +517,83 @@ describe("records added by hand stay within six hours", () => {
       app.unmount();
     });
 
-    it("drops one whose release is gone from Discogs", async () => {
+    it("drops one whose release Discogs says twice is gone, and says so", async () => {
       env.auth = signedOut();
       savedDemo();
       routes((id) => (id === 708 ? json({ code: "release_not_found" }, 404) : fresh(id)));
       const app = open();
       await settle();
-      expect(releases()).toEqual([709, 708, 707]);
+      // Asked once more before it's believed.
+      expect(releases()).toEqual([709, 708, 708, 707]);
       expect(app.result().data?.records.some((r) => r.id === "a8")).toBe(false);
       expect(app.result().data?.placement.has("a8")).toBe(false);
       expect(Date.now() - Date.parse(app.result().data!.fetchedAt!)).toBeLessThan(HOUR);
+      expect(app.result().notice).toMatchObject({ tone: "warning", msg: { key: "notices.addedGone", vars: { count: 1 } } });
       app.unmount();
     });
+
+    it("keeps one Discogs says once is gone but has when asked again", async () => {
+      env.auth = signedOut();
+      savedDemo();
+      let glitch = 1;
+      routes((id) => (id === 708 && glitch-- > 0 ? json({ code: "release_not_found" }, 404) : fresh(id)));
+      const app = open();
+      await settle();
+      expect(releases()).toEqual([709, 708, 708, 707]);
+      expect(app.result().data?.records.find((r) => r.id === "a8")?.title).toBe("Fresh 708");
+      expect(app.result().notice).toBeNull();
+      app.unmount();
+    });
+  });
+});
+
+describe("records added by hand gone from Discogs", () => {
+  /** The account's own collection, all on its shelves, last synced seven hours ago; its sync's one step says `removed`. */
+  function syncThatRemoves(removed: number, unplaced: string[] = []) {
+    const own = ownCollection();
+    const placement = computeInitial(own.records, own.config!).byPosition;
+    for (const id of unplaced) placement.delete(id);
+    env.account.state = { ...own, placement, collection: { ...own.collection!, last_synced_at: at(-7 * HOUR) } };
+    const done = job({ source: "discogs", discogs_username: "alice-records", status: "done", next_page: 2, total_pages: 1 });
+    browser.answer((path) => {
+      if (path === "/api/import/start") return json({ job: { ...done, status: "queued" } });
+      if (path !== "/api/import/step") return undefined;
+      // The sync deleted those records: the account no longer has them.
+      const records = own.records.slice(0, own.records.length - removed);
+      const kept = new Map([...placement].filter(([id]) => records.some((r) => r.id === id)));
+      env.account.state = { ...own, records, placement: kept, collection: { ...own.collection!, last_synced_at: at(0) } };
+      return json({ job: done, removed });
+    });
+  }
+
+  it("are said after the sync that took them off, with how many", async () => {
+    syncThatRemoves(2);
+    const app = open();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.result().data?.records).toHaveLength(18);
+    expect(app.result().notice).toMatchObject({ tone: "warning", msg: { key: "notices.addedGone", vars: { count: 2 } } });
+    app.unmount();
+  });
+
+  it("are said under the sync's other notice, which keeps its moves", async () => {
+    // r5 is off the map and fits: the sync places it, and its notice lists the move.
+    syncThatRemoves(1, ["r5"]);
+    const app = open();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.result().notice).toMatchObject({
+      msg: { key: "notices.newPlaced", vars: { count: 1 } },
+      also: { key: "notices.addedGone", vars: { count: 1 } },
+    });
+    expect(app.result().notice?.moves).toHaveLength(1);
+    app.unmount();
+  });
+
+  it("aren't mentioned when the sync took nothing off", async () => {
+    syncThatRemoves(0);
+    const app = open();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.result().notice).toBeNull();
+    app.unmount();
   });
 });
 

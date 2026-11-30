@@ -315,7 +315,7 @@ export function ShelfApp() {
       <div className="mx-auto flex max-w-md flex-col gap-3">
         {/* A notice (why something failed) is never lost behind this card; there's no map here for its Undo or moves. */}
         {app.notice && (
-          <NoticeBar notice={{ tone: app.notice.tone, msg: app.notice.msg }} busy={app.busy} byId={byId} slotName={() => ""} onDismiss={app.dismissNotice} onUndo={() => {}} />
+          <NoticeBar notice={{ tone: app.notice.tone, msg: app.notice.msg, also: app.notice.also }} busy={app.busy} byId={byId} slotName={() => ""} onDismiss={app.dismissNotice} onUndo={() => {}} />
         )}
         <div className={`${card} flex flex-col gap-3 p-5`} role="alert">
           {/* The demo that couldn't load (busy for minutes, or no connection) gets a calm title, not "Something went wrong". */}
@@ -859,6 +859,7 @@ function NoticeBar({
         <div className="col-start-1 row-start-1">
           <p>{renderMsg(t, notice.msg)}</p>
           {moves.length === 1 && <SingleMove move={moves[0]!} byId={byId} slotName={slotName} className="mt-0.5 text-ink" />}
+          {notice.also && <p className="mt-1">{renderMsg(t, notice.also)}</p>}
         </div>
         {actions && (
           <div className="col-span-2 row-start-2 -ml-2 flex flex-wrap gap-1 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:ml-0">

@@ -17,6 +17,7 @@ import { needsRelayout, newSince, placeNewRecords, placeNewRecordsOnce, type Wor
 import { addedNotice, summarizeInsert } from "@/lib/shelf/insert-summary";
 import { msg, type Msg } from "@/i18n/core";
 import { ApiError, apiError, errorReason, importFailure, replacementFailure, retryDelay } from "@/lib/errors";
+import { unlessGoneTwice } from "@/lib/discogs/gone";
 import { useI18n } from "@/i18n/client";
 import type { RecordInput } from "@/lib/discogs/map";
 import { insertRecord, restrictToSection, sectionsOf, SHELF_MEDIA, type Move, type Placement, type ShelfMedia } from "@/lib/layout";
@@ -107,6 +108,8 @@ export type LayoutUndo = MapUndo & { owner: string | null };
  * undo: a record just added, and the moves its insertion made, so "Undo" can put everything back.
  * undoLayout: the map before a recompute ("Map updated"), for its "Undo".
  * demoReady: the browser demo just loaded; it's shown inside the demo's banner, not as a strip of its own.
+ * also: a second thing the same update has to say, under the first (records added by hand gone from Discogs): one
+ * notice waits at most, so two notices would drop one.
  */
 export type Notice = {
   tone: "info" | "success" | "warning";
@@ -115,6 +118,7 @@ export type Notice = {
   undo?: { recordId: string; moves: Move[] };
   undoLayout?: LayoutUndo;
   demoReady?: boolean;
+  also?: Msg;
 };
 
 export type MapPreview = {
@@ -358,6 +362,9 @@ export function useShelfApp(startParam: string | null) {
   const [connection, setConnection] = useState<"ok" | "retrying">("ok");
   // An import whose connection dropped for good: "Try again", or coming back online, picks it up.
   const lostJob = useRef<{ client: SupabaseClient; job: JobRow; options: FollowOptions } | null>(null);
+  // Records added by hand a sync's steps deleted because Discogs said twice their release is gone, per job: the owner
+  // is told once the sync is done (kept across a dropped connection, since the job goes on).
+  const removedByJob = useRef(new Map<string, number>());
   // One notice on screen; a background sync's result waits behind one with Undo or moves.
   // setNotice(n) shows n now; setNotice({ background: n }) waits if needed; setNotice({ dismiss: true }) shows the next.
   const [notices, setNotice] = useReducer(noticeSlots as (s: NoticeSlots<Notice>, a: NoticeAction<Notice>) => NoticeSlots<Notice>, NO_NOTICES);
@@ -483,7 +490,8 @@ export function useShelfApp(startParam: string | null) {
    * Re-fetches the demo when the browser copy is older than 6 hours, keeping the shelves. Records added by hand
    * stay, and their Discogs data is refreshed too (those refreshed over an hour ago), one at a time and oldest first:
    * a visitor may fetch only so many releases a minute, so once that's refused, or Discogs is busy, the rest wait for
-   * the next refresh. The copy counts as old as the oldest record it keeps, so that refresh comes in time.
+   * the next refresh. The copy counts as old as the oldest record it keeps, so that refresh comes in time. One whose
+   * release Discogs says twice is gone leaves, and the visitor is told how many did.
    */
   const refreshLocalDemo = useCallback(
     async (snapshot: LocalSnapshot) => {
@@ -501,10 +509,13 @@ export function useShelfApp(startParam: string | null) {
         for (const r of added) {
           if (!wanted()) return;
           try {
-            const { record, fetchedAt } = await api<{ record: RecordInput; fetchedAt?: string }>(`/api/discogs/release?id=${r.discogs_release_id}`);
+            const { record, fetchedAt } = await unlessGoneTwice(
+              () => api<{ record: RecordInput; fetchedAt?: string }>(`/api/discogs/release?id=${r.discogs_release_id}`),
+              (err) => err instanceof ApiError && err.code === "release_not_found",
+            );
             refreshed.set(r.id, { ...record, id: r.id, origin: "added", synced_at: fetchedAt ?? new Date().toISOString() });
           } catch (err) {
-            // Gone from Discogs: its data can't be kept fresh, so it goes, as in an account. Too many in a minute, or
+            // Gone from Discogs (asked twice): its data can't be kept fresh, so it goes, as in an account. Too many in a minute, or
             // Discogs busy: the rest keep their copy until the next refresh. Anything else (this release can't be
             // served right now, no connection): this one keeps its copy, and the next ones are still tried.
             if (err instanceof ApiError && err.code === "release_not_found") gone.add(r.id);
@@ -535,8 +546,11 @@ export function useShelfApp(startParam: string | null) {
           fetchedAt,
           locations: latest.locations ?? [],
         };
-        persistLocal(next, placed.moves.length ? { kind: "insert", movedCount: placed.moves.length } : undefined);
+        const saved = persistLocal(next, placed.moves.length ? { kind: "insert", movedCount: placed.moves.length } : undefined);
         setData(next);
+        // Said once the shelf shows without them; not over the warning that this browser couldn't save the demo.
+        const left = latest.records.filter((r) => r.origin === "added" && gone.has(r.id)).length;
+        if (saved && left > 0) setNotice({ background: { tone: "warning", msg: msg("notices.addedGone", { count: left }) } });
         // Some of it still over six hours old: the next try waits, as after a failure.
         if (isStale(fetchedAt)) autoRetry.failed();
         else autoRetry.reset();
@@ -577,9 +591,9 @@ export function useShelfApp(startParam: string | null) {
       let current = job;
       let failures = 0;
       while (isCurrent(gen) && (current.status === "queued" || current.status === "running")) {
-        let step: { job: JobRow; retryAfterMs?: number };
+        let step: { job: JobRow; retryAfterMs?: number; removed?: number };
         try {
-          step = await api<{ job: JobRow; retryAfterMs?: number }>("/api/import/step", { jobId: current.id });
+          step = await api<{ job: JobRow; retryAfterMs?: number; removed?: number }>("/api/import/step", { jobId: current.id });
         } catch (err) {
           if (!isCurrent(gen)) break;
           const next = onStepFailure(err, failures, navigator.onLine !== false);
@@ -604,6 +618,7 @@ export function useShelfApp(startParam: string | null) {
         }
         failures = 0;
         current = step.job;
+        if (step.removed) removedByJob.current.set(current.id, (removedByJob.current.get(current.id) ?? 0) + step.removed);
         if (!isCurrent(gen)) break;
         setConnection("ok");
         if (background) setSyncJob(current);
@@ -622,6 +637,8 @@ export function useShelfApp(startParam: string | null) {
    * After an import: save a local demo into the account, build the demo
    * shelves, or place new records. After a background sync (`sync`), only the
    * records it brought count as new, and its notices wait behind one with Undo or moves.
+   * `sync.removed`: records added by hand it took off because Discogs no longer has their release, said with what
+   * else it has to say (or on its own).
    *
    * A save the user makes meanwhile (Generate map pressed as a sync ends) goes
    * first: what was read before it is never written back nor shown. This waits
@@ -631,8 +648,18 @@ export function useShelfApp(startParam: string | null) {
    * records to place, worked out on the account as it read it.
    */
   const afterImport = useCallback(
-    async (client: SupabaseClient, sync?: { before: ReadonlySet<string> }, gen = generation.current, known?: WorkedOut): Promise<AppData | undefined> => {
-      const notify = (n: Notice) => setNotice(sync ? { background: n } : n);
+    async (client: SupabaseClient, sync?: { before: ReadonlySet<string>; removed?: number }, gen = generation.current, known?: WorkedOut): Promise<AppData | undefined> => {
+      // Said once: under the sync's other notice if it has one, or on its own once the shelf shows without them.
+      let gone: Msg | null = sync?.removed ? msg("notices.addedGone", { count: sync.removed }) : null;
+      const show = (n: Notice) => setNotice(sync ? { background: n } : n);
+      const notify = (n: Notice) => {
+        show(gone ? { ...n, also: gone } : n);
+        gone = null;
+      };
+      const tellGone = () => {
+        if (gone) show({ tone: "warning", msg: gone });
+        gone = null;
+      };
       for (let attempt = 1; ; attempt++) {
         while (saves.busy) await sleep(200);
         if (!isCurrent(gen)) return;
@@ -737,12 +764,14 @@ export function useShelfApp(startParam: string | null) {
           unchanged();
           setData(next);
           setStatus({ kind: "ready" });
+          tellGone();
           return next;
         } catch (err) {
           if (err !== SAVED_MEANWHILE) throw err;
           if (attempt >= AFTER_IMPORT_TRIES) {
             // Saved again and again meanwhile: what's on screen is the user's latest save; the next sync places what's new.
             if (!sync && isCurrent(gen)) setStatus({ kind: "ready" });
+            if (isCurrent(gen)) tellGone();
             return;
           }
         }
@@ -815,9 +844,11 @@ export function useShelfApp(startParam: string | null) {
           return;
         }
         let shown: AppData | undefined;
+        const removed = removedByJob.current.get(job.id) ?? 0;
+        removedByJob.current.delete(job.id);
         try {
           // A sync: what's on screen now tells which records it brought.
-          shown = await afterImport(client, background ? { before: new Set((latestData.current?.records ?? []).map((r) => r.id)) } : undefined, gen);
+          shown = await afterImport(client, background ? { before: new Set((latestData.current?.records ?? []).map((r) => r.id)), removed } : undefined, gen);
         } catch (err) {
           if (!isCurrent(gen)) return;
           // The import finished on the server; only loading the result here failed.
@@ -1062,6 +1093,7 @@ export function useShelfApp(startParam: string | null) {
     generation.current++;
     const gen = generation.current;
     lostJob.current = null;
+    removedByJob.current.clear();
     autoRetry.reset();
     pendingReplace.current = null;
     setSyncJob(null);

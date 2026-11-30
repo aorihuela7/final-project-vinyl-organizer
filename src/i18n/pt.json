@@ -204,7 +204,11 @@
     "removed": "“{title}” foi removido da sua estante. Nenhum outro disco se moveu e nada mudou no Discogs.",
     "removedScratch": "“{title}” foi removido da sua estante. Nenhum outro disco se moveu.",
     "removeFailed": "Não foi possível remover o disco. Tente de novo.",
-    "syncPaused": "A conexão caiu, então a atualização do Discogs pausou. Ela continua sozinha quando a conexão voltar."
+    "syncPaused": "A conexão caiu, então a atualização do Discogs pausou. Ela continua sozinha quando a conexão voltar.",
+    "addedGone": {
+      "one": "Um disco que você adicionou não está mais no Discogs, então saiu da sua estante.",
+      "other": "{count} discos que você adicionou não estão mais no Discogs, então saíram da sua estante."
+    }
   },
   "demo": {
     "living": "Sala",

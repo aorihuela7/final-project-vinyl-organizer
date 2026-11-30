@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO, isZeroStart } from "@/lib/config";
 import { REFRESH_AFTER_MS, isStale, syncStamp } from "@/lib/freshness";
 import { DiscogsError, IMPORT_PACE, getCollectionPage, getRelease } from "@/lib/discogs/client";
+import { unlessGoneTwice } from "@/lib/discogs/gone";
 import { mapCollectionItem, mapRelease } from "@/lib/discogs/map";
 import type { DiscogsCollectionItem, DiscogsCollectionPage } from "@/lib/discogs/types";
 import { replacesCollection } from "./replace";
@@ -38,7 +39,11 @@ export type ImportJob = {
   finished_at: string | null;
 };
 
-export type StepResult = { job: ImportJob; retryAfterMs?: number };
+/**
+ * removed: records added by hand this step deleted because Discogs said twice their release is gone, so the
+ * browser can tell the owner after the sync (no titles: the release page that would attribute them is gone).
+ */
+export type StepResult = { job: ImportJob; retryAfterMs?: number; removed?: number };
 
 const MAX_ATTEMPTS = 5;
 /** Records added by hand refreshed per step once the pages are read (each costs one Discogs request). */
@@ -407,12 +412,13 @@ async function addedToRefresh(supabase: SupabaseClient, job: ImportJob): Promise
  * Records added by hand aren't in the Discogs collection, so a sync refreshes
  * them from /releases (see refreshBefore for which ones), oldest first, a few
  * per step, at the import's pace (the browser waits between steps as the
- * shared budget asks). A release gone from Discogs (404) takes its record
- * with it: its data can't be kept fresh, just as a record removed from a Discogs
- * collection goes at the next sync. One Discogs can't serve right now is passed
- * over until the next sync, so it doesn't hold up the others. When Discogs keeps
- * refusing, the job ends with the rest as they were. Either way the collection's
- * sync time (stampSynced) says how old the oldest is, so the next check comes in time.
+ * shared budget asks). A release gone from Discogs (404, asked twice) takes its
+ * record with it: its data can't be kept fresh, just as a record removed from a
+ * Discogs collection goes at the next sync; the step counts it, so the owner is
+ * told. One Discogs can't serve right now is passed over until the next sync, so
+ * it doesn't hold up the others. When Discogs keeps refusing, the job ends with
+ * the rest as they were. Either way the collection's sync time (stampSynced) says
+ * how old the oldest is, so the next check comes in time.
  */
 async function refreshAdded(supabase: SupabaseClient, job: ImportJob): Promise<StepResult> {
   const before = await refreshBefore(supabase, job);
@@ -421,9 +427,14 @@ async function refreshAdded(supabase: SupabaseClient, job: ImportJob): Promise<S
   const batch = (data ?? []) as unknown as Array<{ id: string; discogs_release_id: number }>;
   let remaining: number | null = null;
   let handled = 0;
+  let removed = 0;
+  const counted = (result: StepResult): StepResult => (removed > 0 ? { ...result, removed } : result);
   for (const record of batch) {
     try {
-      const fetched = await getRelease(record.discogs_release_id, "import");
+      const fetched = await unlessGoneTwice(
+        () => getRelease(record.discogs_release_id, "import"),
+        (err) => err instanceof DiscogsError && err.status === 404,
+      );
       remaining = fetched.remaining;
       const { error: saveError } = await supabase
         .from("records")
@@ -435,6 +446,7 @@ async function refreshAdded(supabase: SupabaseClient, job: ImportJob): Promise<S
       if (err.status === 404) {
         const { error: deleteError } = await supabase.from("records").delete().eq("id", record.id);
         if (deleteError) throw new ImportError(deleteError.message, 500);
+        removed++;
       } else {
         // Discogs busy (429) is about the shared budget, not this record: it's tried again after the pause. Any other
         // failure passes this record over until the next sync. Either way the step stops and pauses; a few steps in a
@@ -444,9 +456,9 @@ async function refreshAdded(supabase: SupabaseClient, job: ImportJob): Promise<S
           if (markError) throw new ImportError(markError.message, 500);
         }
         const attempts = handled > 0 ? 1 : job.attempts + 1;
-        if (attempts >= MAX_ATTEMPTS) return finishRefresh(supabase, job);
+        if (attempts >= MAX_ATTEMPTS) return counted(await finishRefresh(supabase, job));
         const updated = await updateJob(supabase, job.id, { attempts, last_error: discogsErrorCode(err.status) });
-        return { job: updated ?? job, retryAfterMs: err.retryAfterMs ?? 3000 };
+        return counted({ job: updated ?? job, retryAfterMs: err.retryAfterMs ?? 3000 });
       }
     }
     handled++;
@@ -455,9 +467,9 @@ async function refreshAdded(supabase: SupabaseClient, job: ImportJob): Promise<S
   }
   if (handled < batch.length || batch.length === REFRESH_PER_STEP) {
     const updated = await updateJob(supabase, job.id, { attempts: 0, last_error: null });
-    return { job: updated ?? job, retryAfterMs: importPause(remaining) };
+    return counted({ job: updated ?? job, retryAfterMs: importPause(remaining) });
   }
-  return finishRefresh(supabase, job);
+  return counted(await finishRefresh(supabase, job));
 }
 
 async function finishRefresh(supabase: SupabaseClient, job: ImportJob): Promise<StepResult> {

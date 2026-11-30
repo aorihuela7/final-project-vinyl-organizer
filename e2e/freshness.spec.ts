@@ -105,7 +105,7 @@ test("an open demo tab refreshes records added by hand one at a time, oldest fir
   await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("Fresh 707");
 });
 
-test("an open demo tab drops a record added by hand whose release is gone from Discogs, and waits while Discogs is busy", async ({ page }) => {
+test("an open demo tab drops a record added by hand whose release Discogs says twice is gone, says so, and waits while Discogs is busy", async ({ page }) => {
   const HOUR = 60 * 60 * 1000;
   await page.clock.install();
   const now = Date.now();
@@ -148,23 +148,25 @@ test("an open demo tab drops a record added by hand whose release is gone from D
     return route.fulfill({ json: { record, fetchedAt: new Date().toISOString() } });
   });
 
-  // The gone one goes; the busy answer stops the round, so the newest one isn't asked for yet.
+  // The gone one goes once Discogs says so twice, and the visitor is told; the busy answer stops the round, so the
+  // newest one isn't asked for yet.
   await page.goto("/app");
   await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
-  await expect.poll(() => asked).toEqual([709, 708]);
+  await expect.poll(() => asked).toEqual([709, 709, 708]);
+  await expect(page.getByRole("status").filter({ hasText: "A record you added is no longer on Discogs, so it left your shelf." })).toBeVisible();
   const search = page.getByLabel("Search for an artist or a title in your collection");
   await search.fill("cream");
   await expect(page.getByText("No records match “cream”.")).toBeVisible();
   await search.fill("doors");
   await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("L.A. Woman");
   await page.waitForTimeout(500);
-  expect(asked).toEqual([709, 708]);
+  expect(asked).toEqual([709, 709, 708]);
 
   // A minute later, coming back to the tab: the two left, oldest first; the gone one isn't asked for again.
   await search.fill("");
   await page.clock.fastForward(61_000);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect.poll(() => asked).toEqual([709, 708, 708, 707]);
+  await expect.poll(() => asked).toEqual([709, 709, 708, 708, 707]);
   await search.fill("fresh 708");
   await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("Fresh 708");
 });

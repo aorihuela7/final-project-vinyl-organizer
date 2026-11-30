@@ -209,14 +209,29 @@ describe("a sync's records added by hand", () => {
     expect(steps[1]!.retryAfterMs).toBeGreaterThan(0);
   });
 
-  it("lose a record whose release is gone from Discogs, instead of showing its data forever", async () => {
+  it("lose a record whose release Discogs says twice is gone, instead of showing its data forever, and say how many", async () => {
     const { client, db } = account([added(1, at(-7 * HOUR)), added(2, at(-7 * HOUR))]);
     vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([1, 2], 1, 2));
     vi.mocked(discogs.getRelease).mockImplementation(async (id) => (id === 501 ? Promise.reject(new DiscogsError("Release not found.", 404)) : release(id)));
     const steps = await run(client);
     expect(steps.at(-1)!.job.status).toBe("done");
+    // Asked once more before it's believed.
+    expect(vi.mocked(discogs.getRelease).mock.calls.map(([id]) => id)).toEqual([501, 501, 502]);
     expect(ids(db.tables.records)).toEqual(["a2", "i1", "i2"]);
+    // The browser tells the owner after the sync.
+    expect(steps.reduce((n, s) => n + (s.removed ?? 0), 0)).toBe(1);
     expect(db.tables.collections![0]!.last_synced_at).toBe(at(0));
+  });
+
+  it("keep a record when Discogs says once that its release is gone but has it when asked again", async () => {
+    const { client, db } = account([added(1, at(-7 * HOUR))]);
+    vi.mocked(discogs.getCollectionPage).mockResolvedValue(page([1, 2], 1, 2));
+    let glitch = 1;
+    vi.mocked(discogs.getRelease).mockImplementation(async (id) => (glitch-- > 0 ? Promise.reject(new DiscogsError("Release not found.", 404)) : release(id)));
+    const steps = await run(client);
+    expect(steps.at(-1)!.job.status).toBe("done");
+    expect(db.tables.records!.find((r) => r.id === "a1")!.title).toBe("Fresh 501");
+    expect(steps.some((s) => s.removed)).toBe(false);
   });
 
   it("stay as they were when Discogs keeps refusing, and the collection's sync time says how old they are", async () => {
