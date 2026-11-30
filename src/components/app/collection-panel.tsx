@@ -62,7 +62,8 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
           <label htmlFor="replace-username" className="block text-sm text-ink">
             {isDemo ? t("collection.importOwn") : t("collection.importOther")}
           </label>
-          <div className="mt-1 flex items-start gap-2">
+          {/* On phones the button goes under the field, as on the landing page: the field's placeholder shows in full. */}
+          <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-start">
             <UsernameField
               id="replace-username"
               value={username}
@@ -70,7 +71,7 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
               placeholder={t("collection.placeholder")}
               invalid={!!error}
               describedBy={error ? "replace-username-error" : undefined}
-              className="flex-1"
+              className="sm:flex-1"
             />
             <button type="submit" disabled={!!app.syncJob || app.busy || signUpWaits} className={btnPrimary}>
               {t("common.import")}

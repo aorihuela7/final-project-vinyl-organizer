@@ -96,7 +96,8 @@ export function StartChoices({ title, notice, demo, onScratch, onImport, ready =
         <label htmlFor={fieldId} className="text-sm font-semibold text-ink">
           {t("importForm.label")}
         </label>
-        <div className="flex items-start gap-2">
+        {/* On phones the button goes under the field, which then has the whole row: its example shows in full in every language. */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
           <UsernameField
             id={fieldId}
             value={username}
@@ -104,7 +105,7 @@ export function StartChoices({ title, notice, demo, onScratch, onImport, ready =
             invalid={!!error}
             describedBy={helpId}
             placeholder={t("importForm.placeholder")}
-            className="flex-1"
+            className="sm:flex-1"
           />
           <button type="submit" disabled={!ready} className={`${btnPrimary} shrink-0`}>
             {t("common.import")}

@@ -148,6 +148,30 @@ test("on a phone the username field comes to the top, with the list under it", a
   expect(box.y + box.height).toBeLessThanOrEqual(480);
 });
 
+test("on a phone the username field shows its whole example in every language, with Import under it", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "A phone.");
+  await page.route("**/api/discogs/samples", (route) => route.fulfill({ json: SAMPLES }));
+  for (const [locale, label] of [["en", "Your Discogs username"], ["es", "Tu usuario de Discogs"], ["pt", "Seu usuário do Discogs"]] as const) {
+    await pickLanguage(page, locale);
+    for (const path of ["/", "/app"]) {
+      await page.goto(path);
+      const field = page.getByRole("combobox", { name: label });
+      await expect(field).toBeVisible({ timeout: 60_000 });
+      // The placeholder's text, put in the field for a moment (React isn't told): it fits without scrolling.
+      const hidden = await field.evaluate((input: HTMLInputElement) => {
+        const before = input.value;
+        input.value = input.placeholder;
+        const px = input.scrollWidth - input.clientWidth;
+        input.value = before;
+        return px;
+      });
+      expect(hidden, `${locale} ${path}`).toBe(0);
+      const button = (await page.getByRole("button", { name: locale === "en" ? "Import" : "Importar", exact: true }).boundingBox())!;
+      expect(button.y).toBeGreaterThan((await field.boundingBox())!.y);
+    }
+  }
+});
+
 test("sign-up and sign-in speak the visitor's language, and follow a language change", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Runs once.");
   test.setTimeout(90_000);
