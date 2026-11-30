@@ -148,7 +148,7 @@ export function RecordCard({
             id={headingId}
             tabIndex={-1}
             data-card-heading
-            className="font-display text-xl leading-tight focus-visible:underline focus-visible:decoration-mustard focus-visible:decoration-2 focus-visible:underline-offset-4 focus-visible:shadow-none! focus-visible:outline-none!"
+            className="font-display text-xl leading-tight focus-visible:underline focus-visible:decoration-mustard focus-visible:decoration-2 focus-visible:underline-offset-4 focus-visible:shadow-none focus-visible:outline-none"
           >
             {place ?? t("record.offMap")}
           </h2>

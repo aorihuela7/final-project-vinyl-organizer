@@ -176,7 +176,7 @@ export function RailBar({
                 title={single ? t("rail.segment", vars) : t("rail.range", vars)}
                 aria-label={single ? t("rail.segmentGo", vars) : t("rail.rangeGo", vars)}
                 // The focus ring is drawn inside the button: the rail's rounded, clipped edge would hide one outside.
-                className={`relative flex h-full min-w-0 basis-0 items-center justify-center first:rounded-l-[17px] last:rounded-r-[17px] hover:bg-white/15 focus-visible:z-10 focus-visible:bg-white/30 focus-visible:-outline-offset-3! focus-visible:shadow-none! ${
+                className={`relative flex h-full min-w-0 basis-0 items-center justify-center first:rounded-l-[17px] last:rounded-r-[17px] hover:bg-white/15 focus-visible:z-10 focus-visible:bg-white/30 focus-visible:-outline-offset-3 focus-visible:shadow-none ${
                   i > 0 ? "before:absolute before:top-2 before:bottom-2 before:left-0 before:w-px before:bg-(--color-rail-line)" : ""
                 }`}
                 style={{ flexGrow: b.count }}
@@ -300,7 +300,7 @@ function DraggableMarker({ rail, drag }: { rail: RefObject<HTMLDivElement | null
         onBlur={() => setPreview(null)}
         // A 44 × 44 px hit area around the pill, for fingers; it reaches only the rail's bottom edge, so the letters stay tappable.
         // Its focus ring is drawn around the pill itself, not around the whole area.
-        className={`group absolute top-6 z-10 flex h-11 w-11 -translate-x-1/2 touch-none justify-center select-none focus-visible:shadow-none! focus-visible:outline-none! ${
+        className={`group absolute top-6 z-10 flex h-11 w-11 -translate-x-1/2 touch-none justify-center select-none focus-visible:shadow-none focus-visible:outline-none ${
           dragging === null ? "cursor-grab" : "cursor-grabbing"
         } ${moving ? "" : MARKER_SLIDE}`}
         style={{ left: markerLeft(at) }}

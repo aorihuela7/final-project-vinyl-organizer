@@ -11,11 +11,18 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Visible on sage, walnut, brass, and paper alike: an ink ring with a paper halo. */
-:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-paper);
+/*
+ * Visible on sage, walnut, brass, and paper alike: an ink ring with a paper halo.
+ * In the base layer, so a component's own utilities win over it without "!": a
+ * dialog's panel (outline-none, its shadow) never gets a frame, and the rail
+ * and the card's heading draw their own.
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-paper);
+  }
 }
 
 /* Belleza ships one weight: never let the browser fake a bold. */
