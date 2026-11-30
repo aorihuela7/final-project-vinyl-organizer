@@ -53,7 +53,7 @@
     "scratch": "Preparando tu colección vacía…",
     "page": "Página {page} de {pages}",
     "retrying": "Se perdió la conexión. Reintentando…",
-    "lost": "Se cortó la conexión. No se perdió nada: esto sigue cuando vuelvas a estar en línea, o la próxima vez que abras Record Organizer."
+    "lost": "Se cortó la conexión. No se perdió nada: esto sigue cuando vuelvas a estar en línea, o la próxima vez que abras {app}."
   },
   "app": {
     "loadingShelf": "Cargando tu repisa…",
@@ -814,7 +814,7 @@
     "readOnly": "Esta es una vista de solo lectura que compartió el dueño de la repisa. Desde aquí no se puede cambiar nada.",
     "loading": "Cargando la repisa…",
     "missing": "Este enlace ya no funciona. Pídele uno nuevo al dueño.",
-    "stale": "Esta repisa no se actualizó en las últimas seis horas, así que no se puede mostrar ahora. Vuelve a verse cuando su dueño abra Record Organizer.",
+    "stale": "Esta repisa no se actualizó en las últimas seis horas, así que no se puede mostrar ahora. Vuelve a verse cuando su dueño abra {app}.",
     "error": "No se pudo cargar la repisa. Intenta de nuevo en un minuto.",
     "searchPlaceholder": "Busca un artista o un título en esta repisa",
     "helpTitle": "Sobre las repisas compartidas",
@@ -875,7 +875,7 @@
     "tooManySearches": "Demasiadas búsquedas seguidas. Espera unos segundos y vuelve a intentarlo.",
     "tooManySearchesRetrying": "Demasiadas búsquedas seguidas. Volvemos a intentarlo en unos segundos…",
     "demoBusy": "Mucha gente está probando la demostración en este momento. Volvemos a intentarlo en unos segundos…",
-    "tooBig": "Esta colección es demasiado grande para Record Organizer: una cuenta puede tener hasta 25.000 discos.",
+    "tooBig": "Esta colección es demasiado grande para {app}: una cuenta puede tener hasta 25.000 discos.",
     "collectionChanged": "Tu colección cambió en otra pestaña o en otro dispositivo. Vuelve a cargar la página para verla.",
     "importReplaced": "Empezó otra importación en otra pestaña o en otro dispositivo, así que esta se detuvo."
   },

@@ -53,7 +53,7 @@
     "scratch": "Preparando sua coleção vazia…",
     "page": "Página {page} de {pages}",
     "retrying": "A conexão caiu. Tentando de novo…",
-    "lost": "A conexão caiu. Nada se perdeu: isto continua quando você voltar a ficar on-line, ou na próxima vez que abrir o Record Organizer."
+    "lost": "A conexão caiu. Nada se perdeu: isto continua quando você voltar a ficar on-line, ou na próxima vez que abrir o {app}."
   },
   "app": {
     "loadingShelf": "Carregando sua estante…",
@@ -814,7 +814,7 @@
     "readOnly": "Esta é uma visualização só de leitura compartilhada pelo dono da estante. Daqui não dá para mudar nada.",
     "loading": "Carregando a estante…",
     "missing": "Este link não funciona mais. Peça um novo ao dono.",
-    "stale": "Esta estante não foi atualizada nas últimas seis horas, então não pode ser mostrada agora. Ela volta a aparecer quando o dono abrir o Record Organizer.",
+    "stale": "Esta estante não foi atualizada nas últimas seis horas, então não pode ser mostrada agora. Ela volta a aparecer quando o dono abrir o {app}.",
     "error": "Não foi possível carregar a estante. Tente de novo em um minuto.",
     "searchPlaceholder": "Busque um artista ou um título nesta estante",
     "helpTitle": "Sobre as estantes compartilhadas",
@@ -875,7 +875,7 @@
     "tooManySearches": "Muitas buscas seguidas. Espere alguns segundos e tente de novo.",
     "tooManySearchesRetrying": "Muitas buscas seguidas. Tentando de novo em alguns segundos…",
     "demoBusy": "Muita gente está experimentando a demonstração agora. Tentando de novo em alguns segundos…",
-    "tooBig": "Esta coleção é grande demais para o Record Organizer: uma conta pode ter até 25.000 discos.",
+    "tooBig": "Esta coleção é grande demais para o {app}: uma conta pode ter até 25.000 discos.",
     "collectionChanged": "Sua coleção mudou em outra aba ou em outro dispositivo. Recarregue a página para vê-la.",
     "importReplaced": "Outra importação começou em outra aba ou em outro dispositivo, então esta parou."
   },

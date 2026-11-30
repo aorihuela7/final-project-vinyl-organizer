@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { msg, renderMsg, translator } from "@/i18n/core";
 import { ApiError, apiError, discogsErrorCode, errorReason, importFailure, isOffline, isTransient, replacementFailure, retryDelay } from "./errors";
+import { APP_NAME } from "./config";
 
 const en = translator("en").t;
 const es = translator("es").t;
@@ -92,6 +93,11 @@ describe("import errors", () => {
     expect(renderMsg(en, importFailure("user_not_found", "no-such-user")!)).toBe("We couldn't find the Discogs user “no-such-user”. Check the spelling.");
     expect(renderMsg(es, importFailure("private", "ana")!)).toBe("La colección de “ana” no es pública. Hazla pública en la configuración de privacidad de Discogs y vuelve a intentarlo.");
     expect(renderMsg(translator("pt").t, importFailure("user_not_found", "ana")!)).toBe("Não encontramos o usuário do Discogs “ana”. Confira se está escrito certo.");
+  });
+
+  it("name the app from its single constant, so renaming it renames the quota message too", () => {
+    expect(importFailure("too_big", "bob")).toEqual({ key: "errors.tooBig", vars: { app: APP_NAME } });
+    expect(renderMsg(pt, importFailure("too_big", "bob")!)).toBe(`Esta coleção é grande demais para o ${APP_NAME}: uma conta pode ter até 25.000 discos.`);
   });
 
   it("say when another import took over, instead of blaming the username or Discogs", () => {

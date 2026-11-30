@@ -7,6 +7,7 @@ import { randomRecordId, tryArtists } from "@/lib/try-records";
 import { recordSummary } from "@/lib/shelf/describe";
 import { localizeShelfNames } from "@/lib/shelf/localize";
 import { loadSharedShelf, type SharedShelf } from "@/lib/store/shared";
+import { APP_NAME } from "@/lib/config";
 import { FRESHNESS_CHECK_MS, isStale } from "@/lib/freshness";
 import { scrollBehavior } from "@/lib/motion";
 import { START_TOUR_EVENT, tourSelection, type TourStepId } from "@/lib/tour";
@@ -122,7 +123,7 @@ export function GuestShelf({ token }: { token: string }) {
 
   if (state.status !== "ready" || !shelf?.config) {
     const message =
-      state.status === "loading" ? t("guest.loading") : state.status === "missing" ? t("guest.missing") : state.status === "stale" ? t("guest.stale") : t("guest.error");
+      state.status === "loading" ? t("guest.loading") : state.status === "missing" ? t("guest.missing") : state.status === "stale" ? t("guest.stale", { app: APP_NAME }) : t("guest.error");
     return (
       <>
         <div className={`${card} mx-auto flex max-w-md flex-col gap-2 p-5`} role={state.status === "loading" ? "status" : "alert"}>

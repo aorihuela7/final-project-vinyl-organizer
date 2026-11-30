@@ -1,6 +1,7 @@
 "use client";
 
 import type { JobRow } from "@/lib/store/remote";
+import { APP_NAME } from "@/lib/config";
 import { useI18n } from "@/i18n/client";
 import { btnPrimarySm, card } from "../ui";
 
@@ -40,7 +41,7 @@ export function ImportProgress({
       </div>
       {lost ? (
         <div className="flex flex-col items-start gap-2" role="alert">
-          <p className="text-sm text-ink">{t("importing.lost")}</p>
+          <p className="text-sm text-ink">{t("importing.lost", { app: APP_NAME })}</p>
           {onRetry && (
             <button type="button" onClick={onRetry} className={btnPrimarySm}>
               {t("common.tryAgain")}

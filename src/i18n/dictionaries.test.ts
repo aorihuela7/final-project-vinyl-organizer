@@ -3,6 +3,7 @@ import en from "./en.json";
 import es from "./es.json";
 import pt from "./pt.json";
 import { genreName, keysOf, translate } from "./core";
+import { APP_NAME } from "@/lib/config";
 
 function leaf(dict: unknown, key: string): unknown {
   return key.split(".").reduce<unknown>((node, part) => (node && typeof node === "object" ? (node as Record<string, unknown>)[part] : undefined), dict);
@@ -42,6 +43,10 @@ describe.each([
 ])("the %s strings", (_name, dict) => {
   it("never join their parts with a middle dot", () => {
     expect(keysOf(dict).filter((key) => JSON.stringify(leaf(dict, key)).includes("·"))).toEqual([]);
+  });
+
+  it("never write the app's name out: it comes from APP_NAME through {app}", () => {
+    expect(keysOf(dict).filter((key) => JSON.stringify(leaf(dict, key)).includes(APP_NAME))).toEqual([]);
   });
 });
 
