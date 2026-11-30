@@ -72,8 +72,11 @@ export function MapView({ config, views, byId, foundId, foundSlot, onOpen, flash
   const furniture = [...config.furniture].sort((a, b) => a.sortIndex - b.sortIndex);
   // Format groups in the user's order of shelves: a CD shelf moved to the top puts the CDs first.
   const order = mediaInShelfOrder(config.furniture);
-  const ordered = [...groups].sort((a, b) => order.indexOf(a.view.media) - order.indexOf(b.view.media));
-  const multipleGroups = groups.filter((g) => furniture.some((f) => f.media === g.view.media)).length > 1;
+  // Only the groups that have a shelf are drawn.
+  const shown = [...groups]
+    .filter((g) => furniture.some((f) => f.media === g.view.media))
+    .sort((a, b) => order.indexOf(a.view.media) - order.indexOf(b.view.media));
+  const multipleGroups = shown.length > 1;
   const genre = (g: string) => genreName(locale, g);
   const genresCount = (count: number) => t("map.genresCount", { count });
 
@@ -82,12 +85,12 @@ export function MapView({ config, views, byId, foundId, foundSlot, onOpen, flash
 
   return (
     <div className="@container flex flex-col gap-2" data-map>
-      {ordered.map((group) => {
+      {shown.map((group, i) => {
         const shelves = furniture.filter((f) => f.media === group.view.media);
-        if (shelves.length === 0) return null;
         return (
-          <section key={group.view.media} aria-label={t(`media.${group.view.media}`)} className="flex flex-col gap-3" data-media={group.view.media}>
-            {multipleGroups && <h2 className="font-display text-lg text-ink">{t(`media.${group.view.media}` as const)}</h2>}
+          // Clear space before each group after the first: its heading belongs to the shelves under it, not to the legs above.
+          <section key={group.view.media} aria-label={t(`media.${group.view.media}`)} className={`flex flex-col gap-3 ${i > 0 ? "mt-8" : ""}`} data-media={group.view.media}>
+            {multipleGroups && <h2 className="font-display text-2xl text-ink">{t(`media.${group.view.media}` as const)}</h2>}
             {railFor?.(group.view)}
             <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
               {shelves.map((f) => (
