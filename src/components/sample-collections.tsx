@@ -41,7 +41,8 @@ type Props = {
  * to try (for people without one of their own), each with its size and what's
  * in it; typing narrows the list, and picking one fills the field. Arrow keys,
  * Enter, and Escape work as in any combobox; Tab reaches the list's Discogs
- * link, and the list closes once focus leaves both.
+ * link (Escape there closes the list too), and the list closes once focus
+ * leaves both.
  *
  * On a phone the list opens in the page, under the field (pushing what's below
  * down, so even a field at the end of the page has room), and the field moves
@@ -123,6 +124,16 @@ export function UsernameField({ id, value, onChange, placeholder, invalid, descr
         if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
         setOpen(false);
         bringUp.current = false;
+      }}
+      onKeyDown={(e) => {
+        // Escape on the list's Discogs link: the list closes, and the link with it, so focus goes back to the field.
+        // Focusing it opens the list again: closing after that, in the same event, keeps it closed.
+        if (e.key !== "Escape" || !shown || e.target === field.current) return;
+        e.preventDefault();
+        field.current?.focus();
+        bringUp.current = false;
+        setOpen(false);
+        setActive(-1);
       }}
     >
       <input

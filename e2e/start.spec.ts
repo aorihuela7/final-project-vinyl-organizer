@@ -103,6 +103,16 @@ test("Tab from the username field reaches the list's Discogs link, then leaves t
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Data provided by Discogs" })).toBeFocused();
   await expect(list).toBeVisible();
+  // Escape on the link closes the list, and focus goes back to the field, with the list still closed.
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute("aria-expanded", "false");
+  // The arrow keys open it again, as in any combobox.
+  await page.keyboard.press("ArrowDown");
+  await expect(list).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Data provided by Discogs" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(importButton).toBeFocused();
   await expect(list).toHaveCount(0);
