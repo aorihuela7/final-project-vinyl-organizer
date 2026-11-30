@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { clerk, setupClerkTestingToken } from "@clerk/testing/playwright";
 import { ensureTestUser } from "../scripts/lib/clerk-test";
-import { expect, recordCard, test } from "./fixtures";
+import { expect, recordCard, skipTour, test } from "./fixtures";
 
 /**
  * Leaving the app and coming back. After a client-side navigation (the brand
@@ -130,6 +130,33 @@ test("after the app has started, coming back keeps it working, and the landing p
     await page.keyboard.press("Escape");
     await expect(tour).toHaveCount(0);
   }
+});
+
+test("a demo tab follows what another tab saved while the visitor was away from it", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await demoRoute(page);
+  await page.goto("/app?start=demo");
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  // This tab leaves the app (Next keeps it, hidden); meanwhile another tab takes a record out.
+  await brandLink(page).click();
+  await expect(landingTitle(page)).toBeVisible();
+  const other = await context.newPage();
+  await skipTour(other);
+  await demoRoute(other);
+  await other.goto("/app");
+  await expect(other.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await other.getByRole("combobox", { name: "Search for an artist or a title in your collection" }).fill("Album 3");
+  await other.getByRole("listbox", { name: "Search results" }).getByRole("option").first().click();
+  const card = recordCard(other);
+  // With routes answered by the test, Next's dev badge can cover a phone sheet's buttons: pressed with the keyboard.
+  await card.getByRole("button", { name: "Take it out…" }).press("Enter");
+  await card.getByRole("button", { name: "Gig bag" }).press("Enter");
+  await expect(card.getByText("Out of the shelf: Gig bag.")).toBeVisible();
+  await other.close();
+  // Back to the first tab's app: the record taken out shows, so a change made here keeps it.
+  await page.bringToFront();
+  await page.goBack();
+  await expect(page.getByText("1 record taken out")).toBeVisible();
 });
 
 test("the simulator's button comes back after leaving in the middle of a run", async ({ page }) => {

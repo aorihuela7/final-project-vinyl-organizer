@@ -769,6 +769,40 @@ describe("a sync and the user's saves", () => {
     expect(app.result().data?.placement.has("r99")).toBe(true);
     app.unmount();
   });
+
+  it("waits for a save without asking again and again while the page is hidden, then places what the sync brought", async () => {
+    env.account.state = account({ last_synced_at: at(-7 * HOUR) });
+    browser.answer(async (path) => {
+      if (path === "/api/import/start") return json({ job: job() });
+      if (path !== "/api/import/step") return undefined;
+      await new Promise((r) => setTimeout(r, 1000));
+      const state = env.account.state as RemoteState;
+      env.account.state = { ...state, records: [...state.records, record(99)] };
+      return json({ job: job({ status: "done", next_page: 2, total_pages: 1 }) });
+    });
+    let release!: () => void;
+    vi.mocked(remote.saveSetupRemote).mockImplementationOnce(async (_client, config, placement) => {
+      await new Promise<void>((r) => (release = r));
+      env.account.state = { ...(env.account.state as RemoteState), config, placement: new Map(placement) };
+    });
+    const app = open();
+    await vi.advanceTimersByTimeAsync(500);
+    // Generate map is saving when the sync's last page comes back; then the page is left.
+    const saved = app.result().generateMap(otherShelves());
+    await vi.advanceTimersByTimeAsync(2000);
+    app.hide();
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(timers.mock.calls.filter(([, ms]) => ms === 200)).toHaveLength(0);
+    timers.mockRestore();
+    release();
+    app.show();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await saved).toBe(true);
+    expect(app.result().data?.config?.furniture.map((f) => f.name)).toEqual(["New tower"]);
+    expect(app.result().data?.placement.has("r99")).toBe(true);
+    app.unmount();
+  });
 });
 
 describe("the busy demo", () => {
@@ -911,6 +945,29 @@ describe("the demo open in two tabs", () => {
     await app.result().takeOut("d7000", "Gig bag");
     await settle();
     expect(browser.storage.has(key)).toBe(false);
+    app.unmount();
+  });
+
+  it("follows what the other tab saved while Next kept this page hidden, so its next change keeps it", async () => {
+    env.auth = signedOut();
+    browser.answer((path) => (path === "/api/demo" ? json(demoPayload()) : undefined));
+    const app = open("demo");
+    await settle();
+    expect(app.result().status.kind).toBe("ready");
+    // This tab's app is hidden (the brand link) while the other tab takes a record out: no event reaches it.
+    app.hide();
+    const saved = JSON.parse(browser.storage.get("ro:local-v1")!) as { records: StoredRecord[]; locations: Array<{ id: string; name: string }> };
+    saved.records[0] = { ...saved.records[0]!, temp_location_id: "loc-x", taken_out_at: at(0) };
+    saved.locations = [{ id: "loc-x", name: "Gig bag" }];
+    browser.storage.set("ro:local-v1", JSON.stringify(saved));
+    app.show();
+    await settle();
+    expect(app.result().data?.records[0]?.temp_location_id).toBe("loc-x");
+    // This tab's next change keeps the other tab's.
+    await app.result().takeOut(app.result().data!.records[1]!.id, "Gig bag");
+    await settle();
+    const after = JSON.parse(browser.storage.get("ro:local-v1")!) as { records: StoredRecord[] };
+    expect(after.records.filter((r) => r.temp_location_id)).toHaveLength(2);
     app.unmount();
   });
 });

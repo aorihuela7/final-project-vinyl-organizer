@@ -200,6 +200,15 @@ function takePendingParam(): string | null {
   return nonce;
 }
 
+/** The browser demo as this browser has it saved, as text (to tell whether another tab saved it since). */
+function savedDemoText(): string | null {
+  try {
+    return localStorage.getItem(LOCAL_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /** Stands for the demo where a username is expected (no Discogs username has parentheses). */
 const DEMO_KEY = "(demo)";
 
@@ -703,7 +712,11 @@ export function useShelfApp(startParam: string | null) {
         gone = null;
       };
       for (let attempt = 1; ; ) {
-        while (saves.busy) await sleep(200);
+        // After any save of the user's (one answered while the page is hidden waits for the page too, so this does).
+        while (saves.busy) {
+          await sleep(200);
+          await onScreen.whenShown();
+        }
         if (!(await stillCurrent(gen))) return;
         const mark = saves.mark();
         let hides = onScreen.hides;
@@ -1071,11 +1084,15 @@ export function useShelfApp(startParam: string | null) {
   // A change saved in another tab (a record taken out, added, a new map) shows
   // here too, so the next change made here doesn't overwrite it. So does the
   // demo being cleared there ("Start over", or saved into a new account).
+  // While Next keeps this page hidden nothing is heard: what another tab saved
+  // meanwhile is read when the page is shown again.
+  const savedWhenLeft = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (mode !== "local") return;
-    const onStorage = (event: StorageEvent) => {
-      // No key: the other tab cleared the whole storage.
-      if (event.key !== LOCAL_KEY && event.key !== null) return;
+    if (mode !== "local") {
+      savedWhenLeft.current = undefined;
+      return;
+    }
+    const follow = () => {
       const snapshot = loadLocal();
       if (!snapshot) {
         // Gone there, so gone here too: this tab's next change would write the old demo back. Its notices go
@@ -1089,8 +1106,28 @@ export function useShelfApp(startParam: string | null) {
       // Only a demo already on screen follows along (onboarding stays as it is).
       setData((current) => (current ? fromSnapshot(snapshot, tRef.current("builder.cubeShelf")) : current));
     };
+    const onStorage = (event: StorageEvent) => {
+      // No key: the other tab cleared the whole storage.
+      if (event.key === LOCAL_KEY || event.key === null) follow();
+    };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    // Shown again: anything saved since the page was left, another tab saved. (Kept until followed: in development,
+    // StrictMode runs this cleanup and this effect once more right away.)
+    let missed: ReturnType<typeof setTimeout> | undefined;
+    if (savedWhenLeft.current !== undefined) {
+      if (savedWhenLeft.current === savedDemoText()) savedWhenLeft.current = undefined;
+      else
+        missed = setTimeout(() => {
+          savedWhenLeft.current = undefined;
+          follow();
+        }, 0);
+    }
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      clearTimeout(missed);
+      // What's saved as the page is left (unless what was saved before is still to be followed).
+      if (savedWhenLeft.current === undefined) savedWhenLeft.current = savedDemoText();
+    };
   }, [mode]);
 
   // ------------------------------------------------------------ freshness in an open tab
@@ -1160,10 +1197,15 @@ export function useShelfApp(startParam: string | null) {
     window.addEventListener("focus", onFocus);
     const timer = setInterval(onTimer, FRESHNESS_CHECK_MS);
     // Next showing this page again (the brand link, then Back) is coming back into view too, with no event to say so:
-    // checked once what was waiting while it was hidden has gone on.
-    const back = onScreen.hides !== hidesSeen.current;
-    hidesSeen.current = onScreen.hides;
-    const shown = back ? setTimeout(onFocus, 0) : undefined;
+    // checked once what was waiting while it was hidden has gone on. (Counted as seen only then: in development,
+    // StrictMode runs this cleanup and this effect once more right away.)
+    const shown =
+      onScreen.hides !== hidesSeen.current
+        ? setTimeout(() => {
+            hidesSeen.current = onScreen.hides;
+            checkFreshness(true);
+          }, 0)
+        : undefined;
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onFocus);

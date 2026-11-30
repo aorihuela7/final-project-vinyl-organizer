@@ -134,8 +134,9 @@ function cleanUp(slot: Slot | undefined) {
  * `unmount()` runs every cleanup. `hide()` is what React's <Activity> does
  * to a page Next keeps alive after leaving it: every cleanup runs, the state
  * stays, and it goes on rendering without running effects; `show()` runs
- * every effect again, as coming back to the page does. Unmounting a hidden
- * hook runs no cleanup twice.
+ * every effect again, as coming back to the page does, then (as StrictMode
+ * does in development, unless `strict` is false) every cleanup and every
+ * effect once more. Unmounting a hidden hook runs no cleanup twice.
  */
 export function renderHook<P, R>(hook: (props: P) => R, initialProps: P) {
   let props = initialProps;
@@ -188,14 +189,21 @@ export function renderHook<P, R>(hook: (props: P) => R, initialProps: P) {
       root.hidden = true;
       for (const s of root.slots) cleanUp(s);
     },
-    show() {
+    show({ strict = true }: { strict?: boolean } = {}) {
       root.hidden = false;
-      for (const s of root.slots) {
-        if (s?.kind !== "effect") continue;
-        s.pending = undefined;
-        const cleanup = s.latest();
-        s.cleanup = typeof cleanup === "function" ? cleanup : undefined;
-      }
+      const runAll = () => {
+        for (const s of root.slots) {
+          if (s?.kind !== "effect") continue;
+          s.pending = undefined;
+          const cleanup = s.latest();
+          s.cleanup = typeof cleanup === "function" ? cleanup : undefined;
+        }
+      };
+      runAll();
+      // In development, StrictMode runs them once more, right away, when an <Activity> is shown: cleanups, then effects.
+      if (!strict) return;
+      for (const s of root.slots) cleanUp(s);
+      runAll();
     },
     unmount() {
       root.unmounted = true;
