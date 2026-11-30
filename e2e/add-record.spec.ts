@@ -220,6 +220,26 @@ test("a full shelf: adding names what would fall off, offers to make room first,
   await expect(page.getByText("1 move", { exact: false })).toHaveCount(0);
 });
 
+test("“Add a new record”, opened again once a bigger shelf is generated, gives focus to its button when it closes", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page, { cols: 1, capacity: 2, records: [["John Coltrane", "A Love Supreme"], ["Miles Davis", "Kind Of Blue"]] });
+  await discogs(page, [hit(910_001, "Bill Evans", "Sunday At The Village Vanguard")]);
+  await page.goto("/app");
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "+ Add a new record" }).first().press("Enter");
+  const add = page.getByRole("dialog", { name: "Add a new record" });
+  await add.getByRole("searchbox").fill("jazz");
+  await add.getByRole("button", { name: /Bill Evans/ }).press("Enter");
+  await add.getByRole("button", { name: "Make the shelf bigger" }).press("Enter");
+  await page.getByRole("button", { name: "Generate map" }).press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: "Recompute" }).press("Enter");
+  // It opens again by itself, with the record that was waiting: the button that opened it the first time is gone.
+  await expect(add.getByText("Sunday At The Village Vanguard").first()).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press("Escape");
+  await expect(add).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "+ Add a new record" })).toBeFocused();
+});
+
 test("a record whose Discogs copy got old while it waited is fetched again before it's added", async ({ page }) => {
   test.setTimeout(120_000);
   await seed(page, { cols: 2, capacity: 10, records: [["John Coltrane", "A Love Supreme"], ["Miles Davis", "Kind Of Blue"]] });

@@ -58,12 +58,14 @@ export function useTourSteps(who: "owner" | "guest", views: readonly MediaView[]
 
 /**
  * Where focus goes when the tour ends and what started it is gone (the offer
- * closed): the search field, where the tour began. On touch screens Help
- * instead, so the keyboard doesn't pop up over the shelf.
+ * closed), or when the offer, which opens by itself, is turned down: the
+ * search field, where the tour begins. On touch screens Help instead, so the
+ * keyboard doesn't pop up over the shelf; Help too before there's a map.
  */
 function fallbackFocus(): HTMLElement | null {
   const fine = window.matchMedia("(pointer: fine)").matches;
-  return document.querySelector<HTMLElement>(fine ? '[data-tour="search"] input' : '[data-tour="help"]');
+  const search = fine ? document.querySelector<HTMLElement>('[data-tour="search"] input') : null;
+  return search ?? document.querySelector<HTMLElement>('[data-tour="help"]');
 }
 
 function readLocal(): TourStatus | null {
@@ -176,7 +178,7 @@ export function useTourState({
 export function TourOffer({ onAccept, onDecline }: { onAccept: () => void; onDecline: () => void }) {
   const { t } = useI18n();
   return (
-    <Sheet title={t("tour.offerTitle")} onClose={onDecline} labelledBy="tour-offer-title">
+    <Sheet title={t("tour.offerTitle")} onClose={onDecline} labelledBy="tour-offer-title" focusFallback={fallbackFocus}>
       <div className="flex flex-col gap-4">
         <p className="text-ink">{t("tour.offerText")}</p>
         <div className="flex flex-wrap gap-2">

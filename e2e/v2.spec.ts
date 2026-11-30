@@ -64,6 +64,69 @@ test("the tour is offered on the first demo visit and walks through seven steps"
   if (testInfo.project.name === "desktop") await expect(recordCard(page)).toBeVisible();
 });
 
+test("turning down the tour offer leaves focus on the search, or on Help on a phone, since nothing opened it", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await noTracklist(page);
+  // A small demo saved in this browser: no server and no Discogs, and the offer of a first visit.
+  const records = ["Abba", "Beck", "Cream", "Doors"].map((artist, i) => ({
+    id: `t${i}`,
+    discogs_release_id: 950_000 + i,
+    discogs_instance_id: 960_000 + i,
+    artist,
+    title: `${artist} 1`,
+    year: 1970,
+    label: "Label",
+    genre: "Rock",
+    styles: [],
+    format_name: "Vinyl",
+    format_qty: 1,
+    format_descriptions: ["LP"],
+    media: "vinyl",
+    size_inches: 12,
+    format_group: "lp",
+    cover_url: null,
+    thumb_url: null,
+    discogs_url: `https://www.discogs.com/release/${950_000 + i}`,
+    date_added: null,
+    origin: "import",
+  }));
+  const snapshot = {
+    version: 2,
+    records,
+    fetchedAt: new Date().toISOString(),
+    config: {
+      furniture: [{ key: "f0", name: "Bench", template: "custom", media: "lp", rows: 1, cols: 2, traversal: "rows", defaultCapacity: 20, sortIndex: 0, compartments: [] }],
+      settings: { sortLevels: ["artist"], ignoreArticles: false, slackPct: 10 },
+    },
+    placement: records.map((r) => [r.id, "0:0:0"]),
+    events: [],
+    locations: [],
+  };
+  await page.addInitScript((value) => {
+    if (sessionStorage.getItem("seeded")) return;
+    localStorage.setItem("ro:local-v1", value);
+    localStorage.removeItem("ro:tour");
+    sessionStorage.setItem("seeded", "1");
+  }, JSON.stringify(snapshot));
+  const where = () =>
+    testInfo.project.name === "mobile" ? page.getByRole("button", { name: /^Help/ }) : page.getByLabel("Search for an artist or a title in your collection");
+  const offer = page.getByRole("dialog", { name: "Want a quick tour?" });
+
+  await page.goto("/app");
+  await expect(offer).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press("Escape");
+  await expect(offer).toHaveCount(0);
+  await expect(where()).toBeFocused();
+
+  // The same with "Not now", offered again once the answer is forgotten.
+  await page.evaluate(() => localStorage.removeItem("ro:tour"));
+  await page.reload();
+  await expect(offer).toBeVisible({ timeout: 60_000 });
+  await offer.getByRole("button", { name: "Not now" }).press("Enter");
+  await expect(offer).toHaveCount(0);
+  await expect(where()).toBeFocused();
+});
+
 test("changing the language keeps the open record and translates the app", async ({ page }) => {
   test.setTimeout(120_000);
   await skipTour(page);

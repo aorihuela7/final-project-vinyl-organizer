@@ -315,7 +315,8 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     : null;
 
   return (
-    <Sheet title={t("add.title")} onClose={close}>
+    // Opened again by itself once the map is generated (the button that opened it is gone): focus goes to "+ Add a new record" after.
+    <Sheet title={t("add.title")} onClose={close} focusFallback={() => document.querySelector<HTMLElement>('[data-tour="add"]')}>
       <div className="flex flex-col gap-5">
         {added && (
           <div ref={addedLineRef}>

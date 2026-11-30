@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/client";
+import { sheetTab, type SheetSpot } from "./sheet-tab";
 
 /**
  * A bottom sheet on phones, a centered panel on larger screens. Escape and the
@@ -21,6 +22,7 @@ export function Sheet({
   bare = false,
   locked = false,
   focusAfter,
+  focusFallback,
 }: {
   title: ReactNode;
   onClose: () => void;
@@ -32,22 +34,29 @@ export function Sheet({
   locked?: boolean;
   /** Where focus goes once it closes, instead of back to what had focus when it opened (null: there, as usual). */
   focusAfter?: () => HTMLElement | null;
+  /** Where focus goes once it closes when nothing had focus before it, or that's gone too (a sheet that opened by itself). */
+  focusFallback?: () => HTMLElement | null;
 }) {
   const { t } = useI18n();
   const panel = useRef<HTMLDivElement>(null);
   const titleId = labelledBy ?? "sheet-title";
   // What had focus when the sheet opened (read while it first renders, before anything inside can take focus): it gets focus back on close.
   const [opener] = useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
+  // What has focus outside once it's open: the opener may have left with whatever opened this sheet (a sheet that
+  // closed as this one opened, a row that went away), and then focus is where that one gave it back.
+  const settled = useRef<HTMLElement | null>(null);
   // The last element focused inside, for when React runs the effect below twice in development.
   const lastInside = useRef<HTMLElement | null>(null);
   // The parent re-renders often (a sync redraws the app on every page): the latest onClose is used, and the effect below runs once.
   const close = useEffectEvent(() => {
     if (!locked) onClose();
   });
-  // Read when it closes: the latest one.
+  // Read when it closes: the latest ones.
   const after = useRef(focusAfter);
+  const fallback = useRef(focusFallback);
   useLayoutEffect(() => {
     after.current = focusAfter;
+    fallback.current = focusFallback;
   });
 
   useEffect(() => {
@@ -55,6 +64,7 @@ export function Sheet({
     if (!el) return;
     // A field with autoFocus already has focus and keeps it; otherwise the panel takes it.
     const active = document.activeElement;
+    if (!settled.current && active instanceof HTMLElement && active !== document.body && !el.contains(active)) settled.current = active;
     if (active instanceof HTMLElement && el.contains(active)) lastInside.current = active;
     else (lastInside.current && el.contains(lastInside.current) ? lastInside.current : el).focus({ preventScroll: true });
     const onFocusIn = (e: FocusEvent) => {
@@ -67,16 +77,31 @@ export function Sheet({
       const focusable = Array.from(
         el.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea, [tabindex]:not([tabindex="-1"])'),
       );
-      if (focusable.length === 0) return;
+      // Nothing to reach (every button waits for a save): focus stays on the sheet.
+      if (focusable.length === 0) {
+        e.preventDefault();
+        el.focus({ preventScroll: true });
+        return;
+      }
       const first = focusable[0]!;
       const last = focusable[focusable.length - 1]!;
-      if (e.shiftKey && (document.activeElement === first || document.activeElement === el)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
+      const spotOf = (now: Element | null): SheetSpot => {
+        // What had focus went away (a button that left with the card it was in).
+        if (!(now instanceof HTMLElement) || !el.contains(now)) return "outside";
+        if (now === el) return "panel";
+        if (now === first && now === last) return "only";
+        if (now === first) return "first";
+        if (now === last) return "last";
+        if (focusable.includes(now)) return "between";
+        // Something only the app focuses (the card's heading, a message): where it sits says where Tab goes from it.
+        if (first.compareDocumentPosition(now) & Node.DOCUMENT_POSITION_PRECEDING) return "before";
+        if (last.compareDocumentPosition(now) & Node.DOCUMENT_POSITION_FOLLOWING) return "after";
+        return "between";
+      };
+      const to = sheetTab(spotOf(document.activeElement), e.shiftKey);
+      if (!to) return;
+      e.preventDefault();
+      (to === "first" ? first : last).focus();
     };
     document.addEventListener("keydown", onKey);
     el.addEventListener("focusin", onFocusIn);
@@ -87,7 +112,8 @@ export function Sheet({
       el.removeEventListener("focusin", onFocusIn);
       document.body.style.overflow = overflow;
       // Back where the user was, or where the caller says, without scrolling the page to it (it may be far up the map).
-      const target = after.current?.() ?? (opener?.isConnected ? opener : null);
+      const there = (x: Element | null | undefined) => (x instanceof HTMLElement && x !== document.body && x.isConnected ? x : null);
+      const target = after.current?.() ?? there(opener) ?? there(settled.current) ?? fallback.current?.() ?? null;
       target?.focus({ preventScroll: true });
     };
   }, [opener]);
