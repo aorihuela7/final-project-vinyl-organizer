@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DiscogsError, INTERACTIVE_FLOOR, getCollectionPage, getRelease, interactiveWaitMs, resetDiscogsBudget, searchReleases } from "./client";
+import { DiscogsError, INTERACTIVE_FLOOR, discogsFailure, getCollectionPage, getRelease, interactiveWaitMs, resetDiscogsBudget, searchReleases } from "./client";
 
 function reply(status: number, remaining: number | null, body: unknown = {}) {
   const headers = new Headers({ "content-type": "application/json" });
@@ -80,5 +80,35 @@ describe("Discogs budget shared by the whole app", () => {
     await vi.advanceTimersByTimeAsync(1000);
     await expect(page).resolves.toMatchObject({ remaining: 40 });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("what Discogs answered, read after the server cache", () => {
+  /** An error as Next hands it back from a "use cache" function: a plain Error with only the digest. */
+  const plain = (digest: string) => Object.assign(new Error("An error occurred in the Server Components render."), { digest });
+
+  it("reads the status and the wait from the error, or from its digest once it crossed the cache", () => {
+    const busy = new DiscogsError("Discogs is busy right now.", 429, 16_000);
+    expect(discogsFailure(busy)).toEqual({ status: 429, retryAfterMs: 16_000 });
+    expect(discogsFailure(plain(busy.digest))).toEqual({ status: 429, retryAfterMs: 16_000 });
+    const gone = new DiscogsError("Release not found.", 404);
+    expect(discogsFailure(gone)).toEqual({ status: 404 });
+    expect(discogsFailure(plain(gone.digest))).toEqual({ status: 404 });
+  });
+
+  it("knows nothing about other errors, Next's own digests included", () => {
+    expect(discogsFailure(new Error("socket hang up"))).toBeNull();
+    expect(discogsFailure(plain("2867531147"))).toBeNull();
+    expect(discogsFailure(plain("NEXT_HTTP_ERROR_FALLBACK;404"))).toBeNull();
+    expect(discogsFailure(null)).toBeNull();
+    expect(discogsFailure("DISCOGS:404:0")).toBeNull();
+  });
+
+  it("never looks like a digest Next reserves for itself", () => {
+    const digest = new DiscogsError("Discogs is busy right now.", 429, 1500.4).digest;
+    expect(digest).toBe("DISCOGS:429:1500");
+    for (const reserved of ["NEXT_REDIRECT", "NEXT_HTTP_ERROR_FALLBACK", "NEXT_PRERENDER_INTERRUPTED", "DYNAMIC_SERVER_USAGE", "BAILOUT_TO_CLIENT_SIDE_RENDERING", "INSTANT_VALIDATION_ERROR"]) {
+      expect(digest.startsWith(reserved)).toBe(false);
+    }
   });
 });

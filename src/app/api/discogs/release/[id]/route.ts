@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
-import { DiscogsError } from "@/lib/discogs/client";
+import { discogsFailure } from "@/lib/discogs/client";
 import { getCachedRelease, releaseWarmth } from "@/lib/discogs/release-cache";
 import { cachedRouteLimit, clientKey } from "@/lib/rate-limit";
 
@@ -29,8 +29,10 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
     const { tracklist, fetchedAt } = await getCachedRelease(parsed.data);
     return Response.json({ tracklist, fetchedAt });
   } catch (err) {
-    if (err instanceof DiscogsError && err.status === 404) return Response.json({ code: "release_not_found" }, { status: 404 });
-    if (err instanceof DiscogsError && err.status === 429) return Response.json({ code: "discogs_busy", retryAfterMs: err.retryAfterMs }, { status: 503 });
+    // Thrown inside the server cache, it arrives without its class: its digest says what Discogs answered.
+    const failure = discogsFailure(err);
+    if (failure?.status === 404) return Response.json({ code: "release_not_found" }, { status: 404 });
+    if (failure?.status === 429) return Response.json({ code: "discogs_busy", retryAfterMs: failure.retryAfterMs }, { status: 503 });
     return Response.json({ code: "discogs_down" }, { status: 502 });
   }
 }
