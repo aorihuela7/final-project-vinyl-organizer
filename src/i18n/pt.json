@@ -620,17 +620,16 @@
     "marker": "Disco no trilho: arraste e solte, ou use as setas e pressione Enter, para escolher outro"
   },
   "compartment": {
-    "count": {
-      "one": "{count} de {capacity} discos",
-      "other": "{count} de {capacity} discos"
-    },
     "over": "Este nicho tem mais discos do que a capacidade dele. Aumente a capacidade em Estantes e ordem, ou gere o mapa de novo.",
     "drawingHint": "Aponte para um disco para vê-lo; clique para ver os detalhes e a capa.",
     "list": "Discos deste nicho, da esquerda para a direita",
     "empty": "Este nicho está vazio.",
     "added": "adicionado por você",
     "position": "{index} de {total}",
-    "places": "{count} de {capacity} lugares"
+    "places": {
+      "one": "{held} de {count} lugar",
+      "other": "{held} de {count} lugares"
+    }
   },
   "collection": {
     "title": "Coleção",

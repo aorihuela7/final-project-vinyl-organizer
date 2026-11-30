@@ -72,6 +72,13 @@ describe("translations", () => {
     expect(translate("en", "app.buildText", { count: 1 })).toMatch(/^1 record imported\./);
   });
 
+  it("says how full a compartment is with the noun its capacity takes", () => {
+    expect(translate("en", "map.compartmentHolds", { held: 1, count: 1 })).toBe("1 of 1 record");
+    expect(translate("en", "map.compartmentHolds", { held: 3, count: 80 })).toBe("3 of 80 records");
+    expect(translate("es", "compartment.places", { held: 1, count: 1 })).toBe("1 de 1 lugar");
+    expect(translate("pt", "compartment.places", { held: 7, count: 10 })).toBe("7 de 10 lugares");
+  });
+
   it("translates the 15 Discogs genres and keeps unknown ones as they are", () => {
     expect(genreName("es", "Folk, World, & Country")).toBe("Folk, world y country");
     expect(genreName("pt", "Stage & Screen")).toBe("Cinema e teatro");

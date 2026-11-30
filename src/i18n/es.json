@@ -620,17 +620,16 @@
     "marker": "Disco en el riel: arrástralo y suéltalo, o usa las flechas y presiona Enter, para elegir otro"
   },
   "compartment": {
-    "count": {
-      "one": "{count} de {capacity} discos",
-      "other": "{count} de {capacity} discos"
-    },
     "over": "Este compartimiento tiene más discos que su capacidad. Sube su capacidad en Repisas y orden, o vuelve a generar el mapa.",
     "drawingHint": "Pasa el puntero por un disco para verlo; haz clic para ver los detalles y la portada.",
     "list": "Discos de este compartimiento, de izquierda a derecha",
     "empty": "Este compartimiento está vacío.",
     "added": "agregado por ti",
     "position": "{index} de {total}",
-    "places": "{count} de {capacity} lugares"
+    "places": {
+      "one": "{held} de {count} lugar",
+      "other": "{held} de {count} lugares"
+    }
   },
   "collection": {
     "title": "Colección",

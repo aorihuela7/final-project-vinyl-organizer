@@ -620,17 +620,16 @@
     "marker": "Record on the rail: drag it and let go, or use the arrow keys and press Enter, to pick another"
   },
   "compartment": {
-    "count": {
-      "one": "{count} of {capacity} records",
-      "other": "{count} of {capacity} records"
-    },
     "over": "This compartment has more records than its capacity. Raise its capacity in Shelves & order, or generate the map again.",
     "drawingHint": "Point at a record to see it; click it for the details and the cover.",
     "list": "Records in this compartment, left to right",
     "empty": "This compartment is empty.",
     "added": "added by you",
     "position": "{index} of {total}",
-    "places": "{count} of {capacity} places"
+    "places": {
+      "one": "{held} of {count} place",
+      "other": "{held} of {count} places"
+    }
   },
   "collection": {
     "title": "Collection",

@@ -76,9 +76,10 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
               </h2>
               <p className="text-sm">
                 <span className={over ? "rounded-[3px] bg-mustard px-1.5 font-semibold text-ink" : "opacity-85"}>
+                  {/* "3 of 80 records", as the map's compartment says it: the noun follows the capacity ("1 of 1 record"). */}
                   {config.settings.thicknessByFormat
-                    ? `${t("common.records", { count: records.length })}, ${t("compartment.places", { count: load, capacity: slot.capacity })}`
-                    : t("compartment.count", { count: records.length, capacity: slot.capacity })}
+                    ? `${t("common.records", { count: records.length })}, ${t("compartment.places", { held: load, count: slot.capacity })}`
+                    : t("map.compartmentHolds", { held: records.length, count: slot.capacity })}
                 </span>
               </p>
             </div>
