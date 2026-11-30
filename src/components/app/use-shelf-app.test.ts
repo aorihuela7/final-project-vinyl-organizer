@@ -42,8 +42,15 @@ vi.mock("@/lib/store/remote", () => ({
   ensureLocationRemote: vi.fn(),
   setRecordLocationRemote: vi.fn(async () => {}),
 }));
+// Watched, not changed: when and how often the placement of records off the map is worked out.
+vi.mock("@/lib/shelf/place-new", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/shelf/place-new")>();
+  return { ...real, placeNewRecords: vi.fn(real.placeNewRecords), placeNewRecordsOnce: vi.fn(real.placeNewRecordsOnce) };
+});
 
 const remote = await import("@/lib/store/remote");
+const placeNew = await import("@/lib/shelf/place-new");
+const realPlaceNew = await vi.importActual<typeof import("@/lib/shelf/place-new")>("@/lib/shelf/place-new");
 const { useShelfApp } = await import("./use-shelf-app");
 
 const HOUR = 60 * 60 * 1000;
@@ -238,6 +245,36 @@ describe("records a sync places", () => {
     const app = open();
     await vi.advanceTimersByTimeAsync(1000);
     expect(browser.bodies("/api/import/start")).toHaveLength(1);
+    expect(remote.applyPlacementsRemote).toHaveBeenCalledTimes(1);
+    expect(app.result().data?.placement.has("r5")).toBe(true);
+    expect(app.result().notice?.msg).toMatchObject({ key: "notices.newPlaced", vars: { count: 1 } });
+    app.unmount();
+  });
+
+  it("go in after the map shows, worked out once, when the last sync was within six hours", async () => {
+    // r5 never got its compartment, and the account was synced an hour ago: no sync now.
+    const own = ownCollection();
+    const placement = computeInitial(own.records, own.config!).byPosition;
+    placement.delete("r5");
+    env.account.state = { ...own, placement, collection: { ...own.collection!, last_synced_at: at(-HOUR) } };
+    const worked = vi.mocked(placeNew.placeNewRecords);
+    const reused = vi.mocked(placeNew.placeNewRecordsOnce);
+    worked.mockClear();
+    reused.mockClear();
+    const app = open();
+    // Whether the map was on screen when the placement was worked out.
+    const mapShown: boolean[] = [];
+    worked.mockImplementationOnce((...args) => {
+      mapShown.push(app.result().status.kind === "ready" && !!app.result().data);
+      return realPlaceNew.placeNewRecords(...args);
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(browser.bodies("/api/import/start")).toHaveLength(0);
+    expect(mapShown).toEqual([true]);
+    // Once: what the boot worked out is what's saved, not worked out again after reading the account again.
+    expect(worked).toHaveBeenCalledTimes(1);
+    expect(reused).toHaveBeenCalledTimes(1);
+    expect(reused.mock.results[0]!.value).toBe(worked.mock.results[0]!.value);
     expect(remote.applyPlacementsRemote).toHaveBeenCalledTimes(1);
     expect(app.result().data?.placement.has("r5")).toBe(true);
     expect(app.result().notice?.msg).toMatchObject({ key: "notices.newPlaced", vars: { count: 1 } });

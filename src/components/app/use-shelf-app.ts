@@ -13,7 +13,7 @@ import { FRESHNESS_CHECK_MS, REFRESH_AFTER_MS, createAutoRetry, isStale, oldestF
 import { knownSignedOut } from "@/lib/auth-hint";
 import { useClerkFailed } from "../use-clerk-failed";
 import { NO_NOTICES, noticeSlots, type NoticeAction, type NoticeSlots } from "@/lib/notice-queue";
-import { needsRelayout, newSince, placeNewRecords } from "@/lib/shelf/place-new";
+import { needsRelayout, newSince, placeNewRecords, placeNewRecordsOnce, type WorkedOut } from "@/lib/shelf/place-new";
 import { addedNotice, summarizeInsert } from "@/lib/shelf/insert-summary";
 import { msg, type Msg } from "@/i18n/core";
 import { ApiError, apiError, errorReason, importFailure, replacementFailure, retryDelay } from "@/lib/errors";
@@ -156,6 +156,24 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Resolves once what was just rendered is on screen: after the next frame is
+ * painted. A hidden tab paints no frames, so it doesn't wait for one longer
+ * than a quarter of a second.
+ */
+function afterPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame !== "function") return void setTimeout(resolve, 0);
+    const fallback = setTimeout(resolve, 250);
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        clearTimeout(fallback);
+        resolve();
+      }, 0),
+    );
+  });
+}
 
 /** How long saving the shelves may take before it's given up (a phone losing signal mid-save). */
 const SAVE_TIMEOUT_MS = 20_000;
@@ -609,10 +627,11 @@ export function useShelfApp(startParam: string | null) {
    * first: what was read before it is never written back nor shown. This waits
    * for it, reads the account again, and starts over (a few times at most;
    * after that the next sync, or the next visit, places what's new). Resolves
-   * with what it showed, if it got to show it.
+   * with what it showed, if it got to show it. `known`: where the boot found
+   * records to place, worked out on the account as it read it.
    */
   const afterImport = useCallback(
-    async (client: SupabaseClient, sync?: { before: ReadonlySet<string> }, gen = generation.current): Promise<AppData | undefined> => {
+    async (client: SupabaseClient, sync?: { before: ReadonlySet<string> }, gen = generation.current, known?: WorkedOut): Promise<AppData | undefined> => {
       const notify = (n: Notice) => setNotice(sync ? { background: n } : n);
       for (let attempt = 1; ; attempt++) {
         while (saves.busy) await sleep(200);
@@ -689,7 +708,8 @@ export function useShelfApp(startParam: string | null) {
             // what it brought (and records taken off a shelf of the wrong format) is announced when it doesn't fit: a
             // record already off the shelf for lack of room isn't announced again.
             const announced = sync ? new Set([...newSince(next.records, sync.before), ...fixed.removed]) : null;
-            const placed = placeNewRecords(next.records, state.config, next.placement);
+            // Not worked out twice: what the boot found is used again when the account read now is the same.
+            const placed = placeNewRecordsOnce(next.records, state.config, next.placement, known);
             const skipped = announced ? placed.skippedIds.filter((id) => announced.has(id)).length : placed.skipped;
             let saved = placed.moves.length > 0;
             if (saved) {
@@ -1137,9 +1157,11 @@ export function useShelfApp(startParam: string | null) {
         }
         setData(next);
         setStatus({ kind: "ready" });
+        let shown = next;
         if (state.config && misplacedRecords(next.records, state.config, next.placement).length > 0) {
           const fixed = await removeMisplaced(client, next);
           if (isCurrent(gen)) setData(fixed.data);
+          shown = fixed.data;
         }
         if (!state.config && state.collection.source === "demo") {
           // A demo import that finished without its shelves (e.g. the tab closed at the end): build them now.
@@ -1149,8 +1171,13 @@ export function useShelfApp(startParam: string | null) {
           // Just read: the collection the account has now.
           await startRemoteImport(client, syncInput(state.collection), true);
         } else if (state.config) {
-          const placed = placeNewRecords(next.records, state.config, next.placement);
-          if (placed.moves.length > 0) await afterImport(client);
+          // Records off the map that fit go in, once the map is on screen: with a big collection that takes a moment.
+          await afterPaint();
+          if (!isCurrent(gen)) return;
+          const placed = placeNewRecords(shown.records, state.config, shown.placement);
+          if (placed.moves.length > 0) {
+            await afterImport(client, undefined, gen, { records: shown.records, config: state.config, placement: shown.placement, result: placed });
+          }
         }
       } catch (err) {
         if (isCurrent(gen)) setStatus({ kind: "error", message: errorMsg(err, msg("notices.loadFailed")) });

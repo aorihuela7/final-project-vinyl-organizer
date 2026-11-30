@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, computeInitial, newFurniture, type ShelfConfig, type StoredRecord } from "./model";
-import { needsRelayout, newSince, placeNewRecords } from "./place-new";
+import { needsRelayout, newSince, placeNewRecords, placeNewRecordsOnce } from "./place-new";
 
 const lp = (id: string, artist: string) => ({ id, media: "vinyl", format_group: "lp", artist, title: "T", genre: "Rock" }) as unknown as StoredRecord;
 
@@ -55,6 +55,31 @@ describe("placing what a sync brought", () => {
   it("tells the new records apart from the ones already there", () => {
     const records = [...placedSix, lp("new", "Hendrix")];
     expect([...newSince(records, new Set(placedSix.map((r) => r.id)))]).toEqual(["new"]);
+  });
+});
+
+describe("placing what the boot found, read again", () => {
+  const config = shelf(4);
+  const { byPosition } = computeInitial(placedSix, config);
+  const records = [...placedSix, lp("left", "Gene")];
+  const known = { records, config, placement: byPosition, result: placeNewRecords(records, config, byPosition) };
+
+  it("uses the boot's answer when the account read again is the same", () => {
+    // Read again: equal copies, not the same objects.
+    const again = structuredClone({ records, config, placement: byPosition });
+    expect(placeNewRecordsOnce(again.records, again.config, again.placement, known)).toBe(known.result);
+  });
+
+  it("works it out again when anything it depends on changed meanwhile", () => {
+    const fresh = (r: ReturnType<typeof placeNewRecords>) => {
+      expect(r).not.toBe(known.result);
+      return r;
+    };
+    // A record renamed on Discogs, another one gone, a record placed elsewhere, or smaller compartments.
+    expect(fresh(placeNewRecordsOnce(records.map((r) => (r.id === "left" ? { ...r, artist: "Abe" } : r)), config, byPosition, known)).placed).toBe(1);
+    expect(fresh(placeNewRecordsOnce(records.slice(1), config, byPosition, known)).placed).toBe(1);
+    expect(fresh(placeNewRecordsOnce(records, config, new Map([...byPosition, ["left", [...byPosition.values()][0]!]]), known)).placed).toBe(0);
+    expect(fresh(placeNewRecordsOnce(records, shelf(3), byPosition, known))).toMatchObject({ placed: 0, skipped: 1 });
   });
 });
 

@@ -6,7 +6,22 @@
  * already off the shelf for lack of room isn't announced again (the map's
  * banner says so).
  */
-import { collapseMoves, insertRecord, restrictToSection, sortRecords, type Move, type Placement } from "@/lib/layout";
+import {
+  artistIdentity,
+  collapseMoves,
+  insertRecord,
+  normalizeArtist,
+  placesOf,
+  restrictToSection,
+  sectionKeyOf,
+  sectionsOf,
+  sortRecords,
+  type LayoutRecord,
+  type Move,
+  type Placement,
+  type Slot,
+  type SortSettings,
+} from "@/lib/layout";
 import { buildViews, groupOf, offMapReasons, toLayoutRecord, toSortSettings, type ShelfConfig, type StoredRecord } from "./model";
 
 export type PlacedNew = {
@@ -37,7 +52,14 @@ export function placeNewRecords(records: StoredRecord[], config: ShelfConfig, pl
     const unplaced = candidates ? view.unplaced.filter((r) => candidates.has(r.id)) : view.unplaced;
     if (unplaced.length === 0) continue;
     let group = records.filter((r) => groupOf(r) === view.media && current.has(r.id)).map(toLayoutRecord);
+    let room = roomLeft(view.index.slots, group, current, settings);
     for (const r of sortRecords(unplaced.map(toLayoutRecord), settings)) {
+      // Skipped at once when it surely doesn't fit: the same answer the insertion gives, without sorting the whole
+      // group for each record (a collection that doesn't fit would otherwise pay that at every visit).
+      if (!room.mayFit(r)) {
+        skippedIds.push(r.id);
+        continue;
+      }
       const result = insertRecord({ ...restrictToSection(view.index.slots, group, r), placement: current, settings }, r, "minimum");
       if (result.overflow.length > 0 || !result.target) {
         skippedIds.push(r.id);
@@ -45,6 +67,7 @@ export function placeNewRecords(records: StoredRecord[], config: ShelfConfig, pl
       }
       current = result.placement;
       group = [...group, r];
+      room = roomLeft(view.index.slots, group, current, settings);
       moves.push(...result.moves);
       placed++;
     }
@@ -52,9 +75,101 @@ export function placeNewRecords(records: StoredRecord[], config: ShelfConfig, pl
   return { placement: current, moves: collapseMoves(moves), placed, skipped: skippedIds.length, skippedIds };
 }
 
+/**
+ * Whether a record may fit on its format group's shelves, as insertRecord
+ * would find: false only when it surely pushes a record off the shelf.
+ *
+ * That's when its section has no compartment at all, or when its section's
+ * free places (each compartment's capacity minus the places its section's
+ * records take, never below 0) are fewer than the record takes and adding it
+ * renames no artist. Then no compartment has room for it, so the insertion
+ * only pushes forward, and a forward push that ends with every compartment
+ * within its limit would need those free places: one record goes off the end.
+ * Adding a record renames artists when it brings the other spelling of one
+ * ("Beatles" next to "The Beatles"): those records are taken off and put back,
+ * which this count doesn't follow, so such a record is always worked out. So
+ * is one that already has a compartment entry (an old one, for a shelf that's
+ * gone), which the insertion treats as new.
+ */
+function roomLeft(slots: readonly Slot[], group: readonly LayoutRecord[], placement: Placement, settings: SortSettings) {
+  const sections = sectionsOf(slots);
+  const sectionOf = (r: LayoutRecord) => (sections.length === 0 ? null : sectionKeyOf(r, sections));
+  const sectionOfSlot = new Map(slots.map((s) => [s.id, s.section ?? null]));
+  // The places each compartment's records take, counting only its own section's records (as the insertion does).
+  const load = new Map<string, number>();
+  for (const r of group) {
+    const slotId = placement.get(r.id);
+    const section = slotId === undefined ? undefined : sectionOfSlot.get(slotId);
+    if (section === undefined || sectionOf(r) !== section) continue;
+    load.set(slotId!, (load.get(slotId!) ?? 0) + placesOf(r, settings));
+  }
+  const free = new Map<string | null, number>();
+  for (const s of slots) {
+    const section = s.section ?? null;
+    free.set(section, (free.get(section) ?? 0) + Math.max(0, s.capacity - (load.get(s.id) ?? 0)));
+  }
+  // The artist spellings in each section, read only when needed.
+  const spellings = new Map<string | null, { names: Set<string>; identities: Set<string> }>();
+  const spellingsOf = (section: string | null) => {
+    let found = spellings.get(section);
+    if (!found) {
+      found = { names: new Set(), identities: new Set() };
+      for (const r of group) {
+        if (sectionOf(r) !== section) continue;
+        found.names.add(normalizeArtist(r.artist, false));
+        found.identities.add(artistIdentity(r.artist, settings.articles));
+      }
+      spellings.set(section, found);
+    }
+    return found;
+  };
+  /** No alias changes with "ignore articles" on (none are used), for a spelling the section has already, or for an artist new to it. */
+  const renamesNoOne = (r: LayoutRecord, section: string | null) => {
+    if (settings.ignoreArticles) return true;
+    const { names, identities } = spellingsOf(section);
+    return names.has(normalizeArtist(r.artist, false)) || !identities.has(artistIdentity(r.artist, settings.articles));
+  };
+  return {
+    mayFit(r: LayoutRecord): boolean {
+      const section = sectionOf(r);
+      const left = free.get(section);
+      if (left === undefined) return false;
+      if (placement.has(r.id) || left >= placesOf(r, settings)) return true;
+      return !renamesNoOne(r, section);
+    },
+  };
+}
+
 /** The records a sync brought: in the collection now, not in it before. */
 export function newSince(records: readonly StoredRecord[], before: ReadonlySet<string>): Set<string> {
   return new Set(records.filter((r) => !before.has(r.id)).map((r) => r.id));
+}
+
+/** What placeNewRecords was given (without candidates), and what it answered. */
+export type WorkedOut = { records: readonly StoredRecord[]; config: ShelfConfig; placement: Placement; result: PlacedNew };
+
+/**
+ * placeNewRecords' answer for this account, from `known` when that was worked
+ * out on the same records, shelves, and placement (read again, e.g. right
+ * after the boot), and worked out now otherwise. The answer depends only on
+ * those, so it's the same either way.
+ */
+export function placeNewRecordsOnce(records: StoredRecord[], config: ShelfConfig, placement: Placement, known?: WorkedOut): PlacedNew {
+  if (known && sameRecords(known.records, records) && samePlacement(known.placement, placement) && JSON.stringify(known.config) === JSON.stringify(config)) {
+    return known.result;
+  }
+  return placeNewRecords(records, config, placement);
+}
+
+/** The same records in the same order, alike in everything the layout reads. */
+function sameRecords(a: readonly StoredRecord[], b: readonly StoredRecord[]): boolean {
+  return a.length === b.length && a.every((r, i) => JSON.stringify(toLayoutRecord(r)) === JSON.stringify(toLayoutRecord(b[i]!)));
+}
+
+function samePlacement(a: Placement, b: Placement): boolean {
+  if (a.size !== b.size) return false;
+  for (const [id, slot] of a) if (b.get(id) !== slot) return false;
+  return true;
 }
 
 /**
