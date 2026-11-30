@@ -284,11 +284,13 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
   // Nothing from Discogs stays on screen more than six hours after Discogs sent it (a dialog left open overnight, or
   // a record that waited while its shelf was built): the results and the chosen record go, and the line under the
   // field asks to search again; the line about the record just added goes too.
-  const deadline = Math.min(search?.until ?? Infinity, chosen ? (chosenUntil ?? Infinity) : Infinity, added?.until ?? Infinity);
+  // (A search that found nothing showed nothing from Discogs.)
+  const resultsUntil = search?.results.length ? search.until : undefined;
+  const deadline = Math.min(resultsUntil ?? Infinity, chosen ? (chosenUntil ?? Infinity) : Infinity, added?.until ?? Infinity);
   useDeadline(Number.isFinite(deadline) ? deadline : null, () => {
     const now = Date.now();
     let cleared = false;
-    if (search?.until !== undefined && now >= search.until) {
+    if (resultsUntil !== undefined && now >= resultsUntil) {
       setSearch(null);
       setQuery("");
       cleared = true;

@@ -432,6 +432,15 @@ test("nothing from Discogs stays in the dialog past six hours: the results and t
   await expect(add.getByText(/^Added “Waltz For Debby”/)).toBeVisible();
   await page.clock.fastForward("06:01:00");
   await expect(add.getByText(/^Added “Waltz For Debby”/)).toHaveCount(0);
+
+  // A search that found nothing showed nothing from Discogs: it stays as it was.
+  await page.route("**/api/discogs/search?q=zzzz", (route) => route.fulfill({ json: { results: [], fetchedAt: new Date().toISOString() }, headers: serverDate() }));
+  await search.fill("zzzz");
+  const none = add.getByText("No releases match. Try the artist and the title.");
+  await expect(none).toBeVisible();
+  await page.clock.fastForward("06:01:00");
+  await expect(none).toBeVisible();
+  await expect(search).toHaveValue("zzzz");
 });
 
 test("a record that waited more than six hours for its shelf isn't shown again: Shelves & order drops its title, and Add asks to search again", async ({ page }) => {
