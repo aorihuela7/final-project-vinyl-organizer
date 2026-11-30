@@ -12,6 +12,7 @@ import { DiscogsError, IMPORT_PACE, getCollectionPage, getRelease } from "@/lib/
 import { mapCollectionItem, mapRelease } from "@/lib/discogs/map";
 import type { DiscogsCollectionItem, DiscogsCollectionPage } from "@/lib/discogs/types";
 import { replacesCollection } from "./replace";
+import { resumable } from "./sync";
 import { storedJobSchema } from "@/lib/validation";
 import { discogsErrorCode, type ApiErrorCode, type ImportErrorCode } from "@/lib/error-codes";
 
@@ -70,7 +71,8 @@ async function activeJob(supabase: SupabaseClient): Promise<ImportJob | null> {
 const collectionChanged = (why: string) => new ImportError(why, 409, "collection_changed");
 
 /**
- * Starts an import, or returns the active one (one active job per user).
+ * Starts an import, or returns the active one (one active job per user) when
+ * it's for the same collection and started less than five hours ago (resumable).
  * `sync`: a background update of the collection the account has. It's refused
  * (409, collection_changed) when that's another collection now, or while
  * another collection is being imported, so a tab that kept an older
@@ -91,10 +93,12 @@ export async function startImport(
 
   const existing = await activeJob(supabase);
   if (existing) {
-    if (!replacesCollection(existing, wanted)) return existing;
+    const sameCollection = !replacesCollection(existing, wanted);
+    if (sameCollection && resumable(existing)) return existing;
     // A replacement started elsewhere: a sync never retires it.
-    if (input.sync) throw collectionChanged("Another collection is being imported.");
-    // A different collection was asked for: retire the active job and start the new one.
+    if (!sameCollection && input.sync) throw collectionChanged("Another collection is being imported.");
+    // A different collection was asked for, or the same one by a job left running for hours (its first pages are
+    // old by now, and the collection would count as synced when it started): retire the active job and start a new one.
     const { error: retireError } = await supabase
       .from("import_jobs")
       .update({ status: "error", last_error: "replaced" satisfies ImportErrorCode, finished_at: new Date().toISOString(), updated_at: new Date().toISOString() })
@@ -329,14 +333,15 @@ async function finishPages(supabase: SupabaseClient, job: ImportJob, expected: n
     // One collection per user: the new one replaces the old one entirely. Every
     // record this job didn't see goes, including records added by hand, and so do
     // the shelves (their compartments and placements cascade); the user builds
-    // shelves again for the new collection. Everything left was read just now.
+    // shelves again for the new collection. Everything left was read by this job.
     const { error: recordsError } = await supabase.from("records").delete().eq("user_id", job.user_id).or(`last_seen_job_id.is.null,last_seen_job_id.neq.${job.id}`);
     if (recordsError) throw new ImportError(recordsError.message, 500);
     const { error: furnitureError } = await supabase.from("furniture").delete().eq("user_id", job.user_id);
     if (furnitureError) throw new ImportError(furnitureError.message, 500);
+    // Synced when the job started: a job picked up again later read its first pages then.
     const { error: stampError } = await supabase
       .from("collections")
-      .update({ source: job.source, discogs_username: job.discogs_username, last_synced_at: new Date().toISOString() })
+      .update({ source: job.source, discogs_username: job.discogs_username, last_synced_at: syncedThrough(Date.now(), job.created_at) })
       .eq("id", job.collection_id);
     if (stampError) throw new ImportError(stampError.message, 500);
     return true;
@@ -463,10 +468,11 @@ async function finishRefresh(supabase: SupabaseClient, job: ImportJob): Promise<
 
 /**
  * The collection's sync time is the oldest Discogs data it keeps: the job read
- * every imported record just now, and each record added by hand carries its own
- * time (refreshed by this job, added since, or left as it was while Discogs
- * refused). The open tab, the next visit, and guest links go by it, and so
- * does the nightly purge of inactive accounts, so it never goes further back
+ * every imported record since it started (a job picked up again later, within
+ * five hours, read its first pages then), and each record added by hand carries
+ * its own time (refreshed by this job, added since, or left as it was while
+ * Discogs refused). The open tab, the next visit, and guest links go by it, and
+ * so does the nightly purge of inactive accounts, so it never goes further back
  * than a day (syncedThrough).
  */
 async function stampSynced(supabase: SupabaseClient, job: ImportJob) {
@@ -481,15 +487,21 @@ async function stampSynced(supabase: SupabaseClient, job: ImportJob) {
   if (error) throw new ImportError(error.message, 500);
   const { error: stampError } = await supabase
     .from("collections")
-    .update({ last_synced_at: syncedThrough(Date.now(), (oldest?.synced_at as string | undefined) ?? null) })
+    .update({ last_synced_at: syncedThrough(Date.now(), job.created_at, oldest?.synced_at as string | undefined) })
     .eq("id", job.collection_id);
   if (stampError) throw new ImportError(stampError.message, 500);
 }
 
 /**
- * A collection synced `now` whose oldest record added by hand was refreshed at `oldestAdded`: the earlier of the
- * two, but never further back than a day (syncStamp), so the nightly purge never takes it for an inactive account.
+ * A collection synced `now` whose Discogs data came at these times (when its job started, when its oldest record
+ * added by hand was refreshed): the earliest of them, never later than `now`, and never further back than a day
+ * (syncStamp), so the nightly purge never takes it for an inactive account. Missing or unreadable times don't count.
  */
-export function syncedThrough(now: number, oldestAdded: string | null): string {
-  return syncStamp(oldestAdded ? Date.parse(oldestAdded) : NaN, now);
+export function syncedThrough(now: number, ...times: Array<string | null | undefined>): string {
+  let oldest = now;
+  for (const time of times) {
+    const at = time ? Date.parse(time) : NaN;
+    if (Number.isFinite(at)) oldest = Math.min(oldest, at);
+  }
+  return syncStamp(oldest, now);
 }

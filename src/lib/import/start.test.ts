@@ -87,10 +87,19 @@ describe("starting a sync", () => {
   });
 
   it("joins another tab's sync of the same collection", async () => {
-    const running = { id: "job-s", status: "running", source: "discogs", discogs_username: "Alice" };
+    const running = { id: "job-s", status: "running", source: "discogs", discogs_username: "Alice", created_at: new Date(Date.now() - 60_000).toISOString() };
     const { client, writes } = fakeDb({ collection: { id: "c1", source: "discogs", discogs_username: "alice" }, activeJob: running });
     expect(await startImport(client, "user_a", { source: "discogs", username: "alice", sync: true })).toBe(running);
     expect(writes).toEqual([]);
+  });
+
+  it("doesn't join one left running for over five hours: it retires it and starts its own", async () => {
+    const left = { id: "job-s", status: "running", source: "discogs", discogs_username: "alice", created_at: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString() };
+    const { client, writes } = fakeDb({ collection: { id: "c1", source: "discogs", discogs_username: "alice" }, activeJob: left });
+    const job = await startImport(client, "user_a", { source: "discogs", username: "alice", sync: true });
+    expect(job).toMatchObject({ id: "job-new", source: "discogs", discogs_username: "alice" });
+    expect(writes.map((w) => `${w.table}.${w.op}`)).toEqual(["import_jobs.update", "import_jobs.insert"]);
+    expect(writes[0]!.value).toMatchObject({ status: "error", last_error: "replaced" });
   });
 });
 

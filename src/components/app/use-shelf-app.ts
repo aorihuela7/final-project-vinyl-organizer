@@ -44,7 +44,7 @@ import {
   type LayoutEvent,
 } from "@/lib/store/remote";
 import { replacesCollection } from "@/lib/import/replace";
-import { planSync, sameCollection, syncInput, type StartInput } from "@/lib/import/sync";
+import { planSync, resumable, sameCollection, syncInput, type StartInput } from "@/lib/import/sync";
 import { createActivity } from "@/lib/activity";
 import type { CollectionKind } from "@/lib/import/confirm";
 import { ConnectionLost, SESSION_RETRIES, onStepFailure } from "@/lib/import/retry";
@@ -946,14 +946,20 @@ export function useShelfApp(startParam: string | null) {
     [showAccount, startRemoteImport, isCurrent, syncs, autoRetry],
   );
 
-  /** "Try again" after the connection dropped for good, and coming back online: the saved import goes on. */
+  /**
+   * "Try again" after the connection dropped for good, and coming back online: the saved import goes on. One that
+   * started hours ago (a laptop asleep, a long time offline) starts over instead: its first pages are old by now.
+   */
   const resumeImport = useCallback(() => {
     const lost = lostJob.current;
     if (!lost || !alive.current) return;
     lostJob.current = null;
     if (!lost.options.background) setStatus((s) => (s.kind === "importing" ? { ...s, lost: false } : s));
-    void followJob(lost.client, lost.job, lost.options);
-  }, [followJob]);
+    if (resumable(lost.job)) void followJob(lost.client, lost.job, lost.options);
+    // A sync updates what the account has now, if it's still due.
+    else if (lost.options.background) void syncAccount(lost.client, false);
+    else void startRemoteImport(lost.client, syncInput(lost.job), false, lost.options.replacing);
+  }, [followJob, syncAccount, startRemoteImport]);
   useEffect(() => {
     window.addEventListener("online", resumeImport);
     return () => window.removeEventListener("online", resumeImport);
@@ -1137,7 +1143,10 @@ export function useShelfApp(startParam: string | null) {
             const scratch = isZeroStart(job.discogs_username);
             setStatus({ kind: "importing", job, message: msg(scratch ? "importing.scratch" : "importing.importing"), scratch });
           }
-          await followJob(client, job, { background, replacing });
+          // Left running for hours (its tab closed mid-import): its first pages are old by now, so a new job reads the
+          // collection again (the server retires the old one).
+          if (resumable(job)) await followJob(client, job, { background, replacing });
+          else await startRemoteImport(client, syncInput(job), background, replacing);
           return;
         }
         if (!hasShelf && state.lastJob?.status === "error") {

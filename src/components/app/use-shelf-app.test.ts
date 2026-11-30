@@ -342,6 +342,91 @@ describe("a background sync that fails", () => {
   });
 });
 
+describe("an import left running", () => {
+  it("isn't picked up hours later: the next visit starts a new sync, so the collection never counts as fresher than it is", async () => {
+    // The tab closed at page 8 of 30 six hours ago.
+    const own = ownCollection();
+    const left = job({ id: "job-old", source: "discogs", discogs_username: "alice-records", status: "running", next_page: 9, total_pages: 30, created_at: at(-6 * HOUR) });
+    env.account.state = { ...own, collection: { ...own.collection!, last_synced_at: at(-12 * HOUR) }, activeJob: left };
+    const fresh = job({ id: "job-new", source: "discogs", discogs_username: "alice-records" });
+    browser.answer((path) => {
+      if (path === "/api/import/start") return json({ job: fresh });
+      if (path !== "/api/import/step") return undefined;
+      env.account.state = { ...own, collection: { ...own.collection!, last_synced_at: at(0) } };
+      return json({ job: { ...fresh, status: "done", next_page: 2, total_pages: 1 } });
+    });
+    const app = open();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(browser.bodies("/api/import/start")).toEqual([{ source: "discogs", username: "alice-records", sync: true }]);
+    expect(browser.bodies("/api/import/step")).toEqual([{ jobId: "job-new" }]);
+    expect(app.result().status.kind).toBe("ready");
+    expect(isStaleNow(app.result().data?.collection?.last_synced_at)).toBe(false);
+    app.unmount();
+  });
+
+  it("is picked up where it stopped when it started less than five hours ago", async () => {
+    const own = ownCollection();
+    const left = job({ id: "job-old", source: "discogs", discogs_username: "alice-records", status: "running", next_page: 9, total_pages: 9, created_at: at(-4 * HOUR) });
+    env.account.state = { ...own, collection: { ...own.collection!, last_synced_at: at(-10 * HOUR) }, activeJob: left };
+    browser.answer((path) => {
+      if (path !== "/api/import/step") return undefined;
+      env.account.state = { ...own, collection: { ...own.collection!, last_synced_at: at(-4 * HOUR) } };
+      return json({ job: { ...left, status: "done", next_page: 10 } });
+    });
+    const app = open();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(browser.bodies("/api/import/start")).toHaveLength(0);
+    expect(browser.bodies("/api/import/step")).toEqual([{ jobId: "job-old" }]);
+    app.unmount();
+  });
+
+  it("on the import screen hours later, starts the import again instead of going on", async () => {
+    // A first import, with no shelf yet, whose tab closed six hours ago.
+    env.account.state = account(null, { config: null, activeJob: job({ id: "job-old", source: "discogs", discogs_username: "alice-records", status: "running", created_at: at(-6 * HOUR) }) });
+    browser.answer((path) => {
+      if (path === "/api/import/start") return json({ job: job({ id: "job-new", source: "discogs", discogs_username: "alice-records" }) });
+      // Still going: the next page after a pause.
+      if (path === "/api/import/step") return json({ job: job({ id: "job-new", source: "discogs", discogs_username: "alice-records", status: "running", next_page: 2, total_pages: 30 }), retryAfterMs: 60_000 });
+      return undefined;
+    });
+    const app = open();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(browser.bodies("/api/import/start")).toEqual([{ source: "discogs", username: "alice-records" }]);
+    expect(new Set(browser.bodies("/api/import/step").map((b) => (b as { jobId: string }).jobId))).toEqual(new Set(["job-new"]));
+    expect(app.result().status.kind).toBe("importing");
+    app.unmount();
+  });
+
+  it("starts over, instead of going on, once the connection comes back hours after it dropped", async () => {
+    const own = ownCollection();
+    env.account.state = { ...own, collection: { ...own.collection!, last_synced_at: at(-7 * HOUR) } };
+    const first = job({ id: "job1", source: "discogs", discogs_username: "alice-records", status: "running", total_pages: 2 });
+    let connected = false;
+    const steps: Array<{ jobId: string; at: number }> = [];
+    browser.answer((path, body) => {
+      if (path === "/api/import/start") return json({ job: browser.bodies(path).length === 1 ? first : { ...first, id: "job2", created_at: new Date().toISOString() } });
+      if (path !== "/api/import/step") return undefined;
+      const jobId = (body as { jobId: string }).jobId;
+      steps.push({ jobId, at: Date.now() });
+      if (!connected) return Promise.reject(new TypeError("Failed to fetch"));
+      env.account.state = { ...own, collection: { ...own.collection!, last_synced_at: new Date().toISOString() } };
+      return json({ job: { ...first, id: jobId, status: "done", next_page: 3 } });
+    });
+    const app = open();
+    // A laptop asleep with the sync paused: six hours without a connection.
+    await vi.advanceTimersByTimeAsync(6 * HOUR);
+    connected = true;
+    browser.window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(1000);
+    // The job from before the sleep is never asked for once it's over five hours old (its last try may end a minute later).
+    expect(steps.filter((s) => s.jobId === "job1").every((s) => s.at < T0 + 5 * HOUR + 2 * 60_000)).toBe(true);
+    expect(browser.bodies("/api/import/start").at(-1)).toEqual({ source: "discogs", username: "alice-records", sync: true });
+    expect(steps.at(-1)!.jobId).toBe("job2");
+    expect(isStaleNow(app.result().data?.collection?.last_synced_at)).toBe(false);
+    app.unmount();
+  });
+});
+
 describe("records added by hand stay within six hours", () => {
   it("a sync that leaves some of them old (Discogs refused) is tried again after a wait, not at every check", async () => {
     const own = ownCollection();

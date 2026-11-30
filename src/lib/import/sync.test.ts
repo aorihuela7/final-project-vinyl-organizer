@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planSync, sameCollection, syncInput } from "./sync";
+import { planSync, resumable, sameCollection, syncInput } from "./sync";
 
 const HOUR = 60 * 60 * 1000;
 const NOW = new Date("2026-11-27T16:06:00Z").getTime();
@@ -57,5 +57,19 @@ describe("what a background sync updates", () => {
 
   it("has nothing to sync once the account has no collection", () => {
     expect(planSync({ collection: null, activeJob: null }, demo, { force: true, now: NOW })).toEqual({ reload: true, input: null });
+  });
+});
+
+describe("an import left running", () => {
+  it("is picked up where it stopped within five hours of its start, and not after", () => {
+    expect(resumable({ created_at: ago(0) }, NOW)).toBe(true);
+    expect(resumable({ created_at: ago(5) }, NOW)).toBe(true);
+    expect(resumable({ created_at: ago(5.01) }, NOW)).toBe(false);
+    expect(resumable({ created_at: ago(30 * 24) }, NOW)).toBe(false);
+  });
+
+  it("isn't picked up when its start can't be read", () => {
+    expect(resumable({ created_at: "" }, NOW)).toBe(false);
+    expect(resumable({ created_at: "yesterday" }, NOW)).toBe(false);
   });
 });

@@ -5,8 +5,24 @@
  * (finishPages deletes what the job didn't see, records added by hand and
  * shelves included). Shared by the browser and the server.
  */
+import { FRESHNESS_MS } from "@/lib/config";
 import { isStale } from "@/lib/freshness";
 import { replacesCollection } from "./replace";
+
+/**
+ * How long after it started an import left running (its tab closed mid-import,
+ * or the connection dropped) is picked up again: five hours. Its first pages
+ * were read when it started, so the collection counts as synced then (see
+ * stampSynced); one picked up later would end already old, or nearly. Older
+ * than that, it's retired and a new one reads the collection from page 1.
+ */
+export const RESUME_MAX_AGE_MS = FRESHNESS_MS - 60 * 60 * 1000;
+
+/** An import that may be picked up where it stopped: it started less than five hours before `now`. */
+export function resumable(job: { created_at: string }, now = Date.now()): boolean {
+  const started = Date.parse(job.created_at);
+  return Number.isFinite(started) && now - started <= RESUME_MAX_AGE_MS;
+}
 
 /** What /api/import/start is asked for. */
 export type StartInput = { source: "discogs"; username: string } | { source: "demo" };

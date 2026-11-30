@@ -195,9 +195,8 @@ describe("a sync's records added by hand", () => {
     expect(vi.mocked(discogs.getRelease).mock.calls.map(([id]) => id)).toEqual([500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511]);
     const rows = db.tables.records!.filter((r) => r.origin === "added");
     expect(rows.every((r) => r.title === `Fresh ${r.discogs_release_id}` && Date.parse(r.synced_at as string) > T0)).toBe(true);
-    // The collection is as fresh as its oldest record: the first one refreshed, at the second step.
-    const oldest = Math.min(...rows.map((r) => Date.parse(r.synced_at as string)));
-    expect(db.tables.collections![0]!.last_synced_at).toBe(new Date(oldest).toISOString());
+    // The collection counts as synced when the job started: everything it keeps was read from Discogs since.
+    expect(db.tables.collections![0]!.last_synced_at).toBe(at(0));
   });
 
   it("leave the rest of Discogs' shared budget to other people, going on after a pause", async () => {
@@ -217,7 +216,7 @@ describe("a sync's records added by hand", () => {
     const steps = await run(client);
     expect(steps.at(-1)!.job.status).toBe("done");
     expect(ids(db.tables.records)).toEqual(["a2", "i1", "i2"]);
-    expect(Date.parse(db.tables.collections![0]!.last_synced_at as string)).toBeGreaterThan(T0);
+    expect(db.tables.collections![0]!.last_synced_at).toBe(at(0));
   });
 
   it("stay as they were when Discogs keeps refusing, and the collection's sync time says how old they are", async () => {
@@ -252,7 +251,8 @@ describe("a sync's records added by hand", () => {
     const steps = await run(client);
     expect(steps.at(-1)!.job.status).toBe("done");
     expect(vi.mocked(discogs.getRelease).mock.calls.map(([id]) => id)).toEqual([501, 502]);
-    expect(Date.parse(db.tables.collections![0]!.last_synced_at as string)).toBeGreaterThan(T0);
+    // Six more hours from when the update started.
+    expect(db.tables.collections![0]!.last_synced_at).toBe(at(0));
   });
 
   it("pass over a release Discogs can't serve right now, so it doesn't hold up the others", async () => {
@@ -293,7 +293,7 @@ describe("a sync's records added by hand", () => {
     const steps = await run(client);
     expect(steps.at(-1)!.job.status).toBe("done");
     expect(db.tables.records!.filter((r) => r.origin === "added").every((r) => Date.parse(r.synced_at as string) > T0)).toBe(true);
-    expect(Date.parse(db.tables.collections![0]!.last_synced_at as string)).toBeGreaterThan(T0);
+    expect(db.tables.collections![0]!.last_synced_at).toBe(at(0));
   });
 
   it("are refreshed for a collection started from scratch, and for the demo, past its last page", async () => {
@@ -324,6 +324,56 @@ describe("a sync's records added by hand", () => {
   });
 });
 
+describe("an import left running", () => {
+  it("counts the collection as synced when it started, though it was picked up again hours later", async () => {
+    // The tab closed after the first page; the next visit, four hours later, picks the job up at the second.
+    const { client, db } = fakeSupabase({ collections: [{ ...own }], records: [], import_jobs: [job()] });
+    vi.mocked(discogs.getCollectionPage).mockResolvedValueOnce(page([1, 2], 2, 4)).mockResolvedValueOnce(page([3, 4], 2, 4));
+    expect((await stepImport(client, "user_a", "job-1")).job.status).toBe("running");
+    vi.setSystemTime(T0 + 4 * HOUR);
+    expect((await stepImport(client, "user_a", "job-1")).job.status).toBe("done");
+    // Records 1 and 2 hold what Discogs said four hours ago: the collection is as old as they are, not just synced.
+    expect(db.tables.collections![0]!.last_synced_at).toBe(at(0));
+  });
+
+  it("is picked up again within five hours", async () => {
+    const { client, db } = fakeSupabase({ collections: [{ ...own }], records: [], import_jobs: [job({ next_page: 9 })] });
+    vi.setSystemTime(T0 + 4.5 * HOUR);
+    const resumed = await startImport(client, "user_a", { source: "discogs", username: "aorihuelar", sync: true });
+    expect(resumed).toMatchObject({ id: "job-1", next_page: 9 });
+    expect(db.tables.import_jobs).toHaveLength(1);
+  });
+
+  it("is retired after five hours, quietly, and a new one reads the collection again", async () => {
+    const { client, db } = fakeSupabase({ collections: [{ ...own }], records: [record("i1", { discogs_instance_id: 1, last_seen_job_id: "job-1" })], import_jobs: [job({ next_page: 9 })] });
+    vi.setSystemTime(T0 + 5.5 * HOUR);
+    const fresh = await startImport(client, "user_a", { source: "discogs", username: "aorihuelar", sync: true });
+    expect(fresh).toMatchObject({ status: "queued", discogs_username: "aorihuelar" });
+    expect(fresh.id).not.toBe("job-1");
+    // "replaced": a tab still following it stops without a word.
+    expect(db.tables.import_jobs!.find((j) => j.id === "job-1")).toMatchObject({ status: "error", last_error: "replaced" });
+    // A sync keeps what it read.
+    expect(ids(db.tables.records)).toEqual(["i1"]);
+  });
+
+  it("starts over when it was replacing the collection, leaving nothing of its first pages behind", async () => {
+    // The demo, being replaced by aorihuelar's own collection: the first page brought record 3, then the tab closed.
+    const { client, db } = fakeSupabase({
+      collections: [{ ...demo }],
+      records: [record("d1", { discogs_instance_id: 1 }), record("d2", { discogs_instance_id: 2 })],
+      import_jobs: [job()],
+    });
+    vi.mocked(discogs.getCollectionPage).mockResolvedValueOnce(page([1, 3], 2));
+    await stepImport(client, "user_a", "job-1");
+    expect(db.tables.records).toHaveLength(3);
+    vi.setSystemTime(T0 + 6 * HOUR);
+    const fresh = await startImport(client, "user_a", { source: "discogs", username: "aorihuelar" });
+    expect(fresh).toMatchObject({ status: "queued", discogs_username: "aorihuelar" });
+    expect(fresh.id).not.toBe("job-1");
+    expect(ids(db.tables.records)).toEqual(["d1", "d2"]);
+  });
+});
+
 describe("a collection's sync time", () => {
   it("is the oldest Discogs data it keeps, never later than now", () => {
     const now = T0;
@@ -335,5 +385,11 @@ describe("a collection's sync time", () => {
 
   it("goes no further back than a day, which is as stale for the six-hour rule and never looks inactive to the purge", () => {
     expect(syncedThrough(T0, at(-100 * 24 * HOUR))).toBe(at(-24 * HOUR));
+  });
+
+  it("is the earliest of when its job started and when its oldest record added by hand was refreshed", () => {
+    expect(syncedThrough(T0, at(-HOUR), at(-2 * HOUR))).toBe(at(-2 * HOUR));
+    expect(syncedThrough(T0, at(-3 * HOUR), at(-2 * HOUR))).toBe(at(-3 * HOUR));
+    expect(syncedThrough(T0, at(-3 * HOUR), null)).toBe(at(-3 * HOUR));
   });
 });
