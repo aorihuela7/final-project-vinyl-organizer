@@ -1,8 +1,6 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useAuth, useClerk } from "@clerk/nextjs";
 import { usernameIssue, type UsernameIssue } from "@/lib/validation";
 import { pendingImportUrl, setPendingImport } from "@/lib/local/pending";
@@ -58,9 +56,11 @@ export function StartChoices({ title, notice, demo, onScratch, onImport, ready =
         {/* Full width on phones, where "Experimentar a coleção de demonstração" can be wider than a small screen. */}
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           {"href" in demo ? (
-            <Link href={demo.href} className={`${btnPrimary} text-center max-sm:whitespace-normal`}>
+            // A full page load, not a client-side one: Next may still keep an /app visited earlier in this tab, which
+            // answered its own ?start=demo long ago and wouldn't read this one.
+            <a href={demo.href} className={`${btnPrimary} text-center max-sm:whitespace-normal`}>
               {t("landing.tryDemo")}
-            </Link>
+            </a>
           ) : (
             <button type="button" onClick={demo.onClick} className={`${btnPrimary} text-center max-sm:whitespace-normal`}>
               {t("landing.tryDemo")}
@@ -126,10 +126,11 @@ export function StartChoices({ title, notice, demo, onScratch, onImport, ready =
  * the choice and show nothing, so those buttons wait. `signedInHint`: what
  * Clerk's cookie said with the request, so someone signed in reads their own
  * lines from the first paint instead of the ones about creating an account.
+ * The app opens with a full page load: Next may still keep an /app visited
+ * earlier in this tab, which reads what it was asked for only when it starts.
  */
 export function LandingStartChoices({ signedInHint = false }: { signedInHint?: boolean }) {
   const { t } = useI18n();
-  const router = useRouter();
   const { isLoaded, isSignedIn } = useAuth();
   const clerk = useClerk();
   const clerkFailed = useClerkFailed();
@@ -137,7 +138,8 @@ export function LandingStartChoices({ signedInHint = false }: { signedInHint?: b
     if (!isLoaded) return;
     // Kept for the sign-up this opens (or this visit, signed in): only the app opened with its nonce imports it.
     const url = pendingImportUrl(setPendingImport(username));
-    if (isSignedIn) router.push(url);
+    if (isSignedIn) window.location.assign(url);
+    // The sign-up's redirect opens the app as someone else (signed in now), so even a kept /app starts again for it.
     else clerk.openSignUp({ forceRedirectUrl: url, signInForceRedirectUrl: url });
   };
   return (

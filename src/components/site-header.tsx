@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { SignInButton, SignUpButton, UserButton, useAuth } from "@clerk/nextjs";
 import { APP_NAME } from "@/lib/config";
@@ -42,13 +42,13 @@ export function SiteHeader() {
   const { isLoaded, isSignedIn } = useAuth();
   const { t } = useI18n();
   const pathname = usePathname();
-  const router = useRouter();
   // The tour runs where the person is (the app, a shared shelf); from the landing page it runs on the app.
   const showHelp = () => {
     // Before Clerk loads, Clerk's cookie can already tell a visitor who isn't signed in.
     const signedOut = isLoaded ? !isSignedIn : knownSignedOut(document.cookie);
     const href = helpHref(pathname, { signedOut, hasLocalDemo: hasLocalDemo() });
-    if (href) router.push(href);
+    // A full page load: Next may still keep an /app visited earlier in this tab, which reads ?start=demo only when it starts.
+    if (href) window.location.assign(href);
     else window.dispatchEvent(new Event(START_TOUR_EVENT));
   };
 

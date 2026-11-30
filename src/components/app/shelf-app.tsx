@@ -37,20 +37,13 @@ import { AddRecord, type ChosenRecord } from "./add-record";
 import { MoveList, SingleMove } from "./move-list";
 import { CollectionPanel } from "./collection-panel";
 import { useShelfApp, type Notice } from "./use-shelf-app";
+import { useTourParam } from "./use-tour-param";
 import { focusMapTab, focusRecordCard, focusSearch, jumpToSlot, slotButton } from "./map-focus";
 import { onLocaleChange, useI18n } from "@/i18n/client";
 import { renderMsg } from "@/i18n/core";
 import { scrollBehavior } from "@/lib/motion";
 import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, btnText, card, hitArea } from "../ui";
 import { collectionSummary } from "./summary";
-
-/** Drops ?tour=1 from the address once the tour it asked for has started (like ?start=demo). */
-function dropTourParam() {
-  const url = new URL(window.location.href);
-  if (!url.searchParams.has("tour")) return;
-  url.searchParams.delete("tour");
-  window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-}
 
 export function ShelfApp() {
   const params = useSearchParams();
@@ -219,19 +212,7 @@ export function ShelfApp() {
     return () => window.removeEventListener(START_TOUR_EVENT, onStart);
   }, [startTourOnMap]);
   const wantsTour = params.get("tour") === "1";
-  const tourReady = app.status.kind !== "loading";
-  // Once per visit with ?tour=1, not again each time the map changes.
-  const tourParamHandled = useRef(false);
-  useEffect(() => {
-    if (!wantsTour || !tourReady || tourParamHandled.current) return;
-    const timer = setTimeout(() => {
-      tourParamHandled.current = true;
-      startTourOnMap();
-      // Asked for once: a reload doesn't start it again.
-      dropTourParam();
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [wantsTour, tourReady, startTourOnMap]);
+  useTourParam(wantsTour, app.status.kind !== "loading", startTourOnMap);
   // An empty map has no record to open and no rail: those steps are skipped.
   const { steps: tourSteps, sample } = useTourSteps("owner", app.views, app.data?.config ?? null, wide);
   // While the tour runs, the map shows its example record; the user's own selection waits, untouched, until it ends.
