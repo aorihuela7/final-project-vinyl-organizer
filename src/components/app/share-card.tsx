@@ -66,7 +66,7 @@ export function ShareCard({
   const url = token && typeof window !== "undefined" ? `${window.location.origin}/s/${token}` : "";
   return (
     <section className={`${card} flex flex-col gap-3 p-[18px]`} aria-labelledby="share-heading">
-      <h2 id="share-heading" className="font-display text-2xl text-ink">
+      <h2 id="share-heading" className="font-display text-lg text-ink">
         {t("share.title")}
       </h2>
       <p className="text-sm text-muted">{t("share.text")}</p>

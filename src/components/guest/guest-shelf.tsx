@@ -126,7 +126,7 @@ export function GuestShelf({ token }: { token: string }) {
     return (
       <>
         <div className={`${card} mx-auto flex max-w-md flex-col gap-2 p-5`} role={state.status === "loading" ? "status" : "alert"}>
-          <h1 className="font-display text-xl text-ink">{t("guest.title")}</h1>
+          <h1 className="font-display text-lg text-ink">{t("guest.title")}</h1>
           <p className="text-sm text-muted">{message}</p>
         </div>
         {/* While it loads, the tour waits for the shelf. */}
@@ -178,7 +178,7 @@ export function GuestShelf({ token }: { token: string }) {
     <div className="flex flex-col gap-4">
       {touring && <TourOverlay steps={tourSteps} onEnd={endTour} onStep={setTourStep} />}
       <div>
-        <h1 className="font-display text-2xl text-ink">{t("guest.title")}</h1>
+        <h1 className="font-display text-brand text-ink">{t("guest.title")}</h1>
         <p className="text-sm text-muted">{t("guest.intro")}</p>
       </div>
       <Banner>{t("guest.readOnly")}</Banner>

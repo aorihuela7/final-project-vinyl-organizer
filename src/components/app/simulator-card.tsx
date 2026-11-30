@@ -40,7 +40,7 @@ export function SimulatorCard({ records, config }: { records: StoredRecord[]; co
 
   return (
     <section className={`${card} flex flex-col gap-3 p-[18px]`} aria-labelledby="simulator-heading">
-      <h2 id="simulator-heading" className="font-display text-2xl text-ink">
+      <h2 id="simulator-heading" className="font-display text-lg text-ink">
         {t("simulator.title")}
       </h2>
       <p className="text-sm text-muted">

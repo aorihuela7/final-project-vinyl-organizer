@@ -147,7 +147,7 @@ export function RecordCard({
             id={headingId}
             tabIndex={-1}
             data-card-heading
-            className="font-display text-xl leading-tight focus-visible:underline focus-visible:decoration-mustard focus-visible:decoration-2 focus-visible:underline-offset-4 focus-visible:shadow-none focus-visible:outline-none"
+            className="font-display text-lg leading-tight focus-visible:underline focus-visible:decoration-mustard focus-visible:decoration-2 focus-visible:underline-offset-4 focus-visible:shadow-none focus-visible:outline-none"
           >
             {place ?? t("record.offMap")}
           </h2>
@@ -544,7 +544,7 @@ export function RecordCardEmpty({ tryRecords }: { tryRecords?: ReactNode }) {
   return (
     <article className={`${card} overflow-hidden`}>
       <header className="surface-walnut px-[18px] py-3">
-        <h2 className="font-display text-xl">{t("record.emptyTitle")}</h2>
+        <h2 className="font-display text-lg">{t("record.emptyTitle")}</h2>
       </header>
       <div className="grid gap-3 px-[18px] py-4">
         <p className="text-sm text-muted">{t("record.emptyText")}</p>

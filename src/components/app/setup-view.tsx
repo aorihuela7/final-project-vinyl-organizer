@@ -562,7 +562,7 @@ function RoomCard({
   const { t } = useI18n();
   return (
     <section className={`${card} flex flex-col gap-3.5 p-[18px]`} aria-labelledby="room-heading" data-room>
-      <h2 id="room-heading" className="font-display text-2xl text-ink">
+      <h2 id="room-heading" className="font-display text-lg text-ink">
         {t("builder.room")}
       </h2>
       <div className="flex flex-col gap-1">
@@ -801,7 +801,7 @@ function ShelfBuilder({
       {/* What gives the shelf its shape: the drawing comes right after these on phones. */}
       <div className={`${card} flex flex-col gap-3.5 p-[18px] min-[900px]:col-start-1 min-[900px]:row-start-1`}>
         <div className="flex items-start justify-between gap-2">
-          <h3 id={`${id}-title`} tabIndex={-1} className="font-display text-xl text-ink">
+          <h3 id={`${id}-title`} tabIndex={-1} className="font-display text-lg text-ink">
             {f.name.trim() || t("builder.newShelf")}
           </h3>
           <button type="button" onClick={onClose} className={btnSecondarySm}>
@@ -1107,7 +1107,7 @@ function SortOrder({
   const suggestTitle = suggestTitleLevel(levels);
   return (
     <section className={`${card} flex flex-col gap-3 p-[18px]`} aria-labelledby="order-heading">
-      <h2 id="order-heading" className="font-display text-2xl text-ink">
+      <h2 id="order-heading" className="font-display text-lg text-ink">
         {t("builder.sortOrder")}
       </h2>
       <div className="grid gap-3 sm:grid-cols-3">

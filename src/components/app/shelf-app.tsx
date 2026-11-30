@@ -279,7 +279,7 @@ export function ShelfApp() {
     return (
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
         <Banner tone="warning" role="alert">
-          <h1 id="replace-title" className="font-display text-xl text-ink">
+          <h1 id="replace-title" className="font-display text-lg text-ink">
             {title}
           </h1>
           <p className="mt-1">{replaceConfirmText(t, kind, current, count)}</p>
@@ -501,7 +501,7 @@ export function ShelfApp() {
       {!config ? (
         <div className="flex flex-col gap-3">
           <div>
-            <h1 className="font-display text-2xl text-ink">{t("app.buildTitle")}</h1>
+            <h1 className="font-display text-brand text-ink">{t("app.buildTitle")}</h1>
             <p className="text-sm text-muted">{data.records.length === 0 ? t("app.buildTextEmpty") : t("app.buildText", { count: data.records.length })}</p>
           </div>
           <SetupView

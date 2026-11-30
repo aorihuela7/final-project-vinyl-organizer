@@ -29,7 +29,7 @@ export function Cover({
   const { t } = useI18n();
   const [failed, setFailed] = useState(false);
   const box = { sm: "size-12", md: "size-20", lg: "w-full max-w-64", detail: "size-[104px]", fill: "w-full" }[size];
-  const text = { sm: "text-sm", md: "text-xl", lg: "text-5xl", detail: "text-[22px]", fill: "text-base" }[size];
+  const text = { sm: "text-sm", md: "text-lg", lg: "text-5xl", detail: "text-[22px]", fill: "text-base" }[size];
 
   if (!src || failed) {
     return (

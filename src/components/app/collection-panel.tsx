@@ -38,7 +38,7 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
 
   return (
     <section aria-labelledby="collection-heading" className={`${card} p-[18px]`}>
-      <h2 id="collection-heading" className="font-display text-xl text-ink">
+      <h2 id="collection-heading" className="font-display text-lg text-ink">
         {t("collection.title")}
       </h2>
       <p className="mt-1 text-sm text-muted">{summary}</p>
