@@ -107,7 +107,7 @@
       "other": "{count} singles (7″) quedan fuera del mapa: los singles van en una repisa propia."
     },
     "toolsTitle": "Más para tu colección",
-    "toolsText": "Esto se guarda solo; no necesita “Generar el mapa”.",
+    "toolsText": "El enlace para compartir y los cambios en tu colección se guardan al instante; no necesitan “Generar el mapa”.",
     "buildTextEmpty": "Por ahora tu colección está vacía. Elige tus muebles y tu orden, y después agrega tus discos uno por uno: la app te dice dónde va cada uno.",
     "emptyShelf": "Tu repisa está vacía. Agrega tu primer disco y la app te dice dónde va.",
     "spreadHint": "¿Estás agregando discos que ya tienes? Cuando termines, Generar el mapa en Repisas y orden los reparte en tus repisas con el espacio libre que elegiste.",
@@ -733,31 +733,47 @@
   "simulator": {
     "title": "Simulador de compras",
     "text": {
-      "one": "Repite {count} compra en tu colección y tus repisas, con la inserción de v1 (solo empuja discos hacia adelante) y con la de mínimos movimientos de v2 (corre discos hacia el lugar libre más cercano, adelante o atrás).",
-      "other": "Repite {count} compras en tu colección y tus repisas, con la inserción de v1 (solo empuja discos hacia adelante) y con la de mínimos movimientos de v2 (corre discos hacia el lugar libre más cercano, adelante o atrás)."
+      "one": "Repite {count} compra en tu colección de dos maneras: empujando discos hacia adelante para hacer lugar, o con menos movimientos, desplazando discos hacia el lugar libre más cercano, adelante o atrás. La app usa la de menos movimientos.",
+      "other": "Repite {count} compras en tu colección de dos maneras: empujando discos hacia adelante para hacer lugar, o con menos movimientos, desplazando discos hacia el lugar libre más cercano, adelante o atrás. La app usa la de menos movimientos."
     },
+    "saved": "Usa tus repisas guardadas.",
     "run": {
       "one": "Repetir {count} compra",
       "other": "Repetir {count} compras"
     },
     "running": "Calculando…",
-    "naive": "v1, ingenua",
-    "minimum": "v2, mínimos movimientos",
+    "naive": "Empujar hacia adelante",
+    "minimum": "Menos movimientos",
     "moved": {
       "one": "{count} disco movido",
       "other": "{count} discos movidos"
     },
-    "fewer": {
-      "one": "{scenario}, {purchases} compras mueven {count} disco menos con v2.",
-      "other": "{scenario}, {purchases} compras mueven {count} discos menos con v2."
+    "purchases": {
+      "one": "{count} compra",
+      "other": "{count} compras"
     },
-    "same": "{scenario}, {purchases} compras mueven los mismos discos con los dos métodos: el espacio libre las absorbe.",
-    "details": "Entraron directo: {naiveDirect} con v1, {minimumDirect} con v2. Más movimientos en una sola compra: {naiveWorst} con v1, {minimumWorst} con v2.",
-    "howFull": "Qué tan llenas quedan tus repisas",
+    "fewer": {
+      "one": "{scenario}, en {purchases} la app mueve {count} disco menos que empujando hacia adelante.",
+      "other": "{scenario}, en {purchases} la app mueve {count} discos menos que empujando hacia adelante."
+    },
+    "more": {
+      "one": "{scenario}, en {purchases} la app mueve {count} disco más que empujando hacia adelante.",
+      "other": "{scenario}, en {purchases} la app mueve {count} discos más que empujando hacia adelante."
+    },
+    "same": {
+      "one": "{scenario}, {count} compra mueve la misma cantidad de discos de las dos maneras.",
+      "other": "{scenario}, {count} compras mueven la misma cantidad de discos de las dos maneras."
+    },
+    "none": {
+      "one": "{scenario}, {count} compra entra directo de las dos maneras: el espacio libre la absorbe.",
+      "other": "{scenario}, {count} compras entran directo de las dos maneras: el espacio libre las absorbe."
+    },
+    "details": "Entraron directo, sin mover otro disco: {naiveDirect} empujando hacia adelante, {minimumDirect} con menos movimientos. Más movimientos en una sola compra: {naiveWorst} y {minimumWorst}.",
+    "howFull": "Cuánto se llenan tus repisas",
     "asIs": "Como están ahora",
-    "fullPct": "Llenas al {pct}% después de las compras",
+    "fullPct": "Al {pct}% después de comprar",
     "scenarioNow": "Con tus repisas como están",
-    "scenarioFull": "Con repisas llenas al {pct}% después de las compras"
+    "scenarioFull": "Con repisas que terminan llenas al {pct}%"
   },
   "mediaHeader": {
     "lp": "LP (12″ y 10″)",

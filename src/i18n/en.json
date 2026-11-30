@@ -107,7 +107,7 @@
       "other": "{count} singles (7″) are off the map: singles go on a shelf of their own."
     },
     "toolsTitle": "More for your collection",
-    "toolsText": "These save on their own; they don't need “Generate map”.",
+    "toolsText": "The share link and changes to your collection save right away; they don't need “Generate map”.",
     "buildTextEmpty": "Your collection is empty for now. Pick your furniture and your sort order, then add your records one by one: the app tells you where each one goes.",
     "emptyShelf": "Your shelf is empty. Add your first record and the app tells you where it goes.",
     "spreadHint": "Adding records you already have? When you're done, Generate map in Shelves & order spreads them over your shelves with the free space you chose.",
@@ -733,31 +733,47 @@
   "simulator": {
     "title": "Purchase simulator",
     "text": {
-      "one": "Replays {count} purchase on your collection and shelves, with v1's insertion (it only pushes records forward) and with v2's minimum moves (it shifts toward the nearest free place, forward or back).",
-      "other": "Replays {count} purchases on your collection and shelves, with v1's insertion (it only pushes records forward) and with v2's minimum moves (it shifts toward the nearest free place, forward or back)."
+      "one": "Replays {count} purchase on your collection in two ways: pushing records forward to make room, or with the fewest moves, shifting records toward the nearest free place, forward or back. The app uses the fewest moves.",
+      "other": "Replays {count} purchases on your collection in two ways: pushing records forward to make room, or with the fewest moves, shifting records toward the nearest free place, forward or back. The app uses the fewest moves."
     },
+    "saved": "Uses your saved shelves.",
     "run": {
       "one": "Replay {count} purchase",
       "other": "Replay {count} purchases"
     },
     "running": "Running…",
-    "naive": "v1, naive",
-    "minimum": "v2, minimum moves",
+    "naive": "Push forward",
+    "minimum": "Fewest moves (what the app uses)",
     "moved": {
       "one": "{count} record moved",
       "other": "{count} records moved"
     },
-    "fewer": {
-      "one": "{scenario}, {purchases} purchases move {count} record fewer with v2.",
-      "other": "{scenario}, {purchases} purchases move {count} records fewer with v2."
+    "purchases": {
+      "one": "{count} purchase",
+      "other": "{count} purchases"
     },
-    "same": "{scenario}, {purchases} purchases move the same records with both methods: the free space absorbs them.",
-    "details": "Straight in: {naiveDirect} with v1, {minimumDirect} with v2. Most moves for a single purchase: {naiveWorst} with v1, {minimumWorst} with v2.",
+    "fewer": {
+      "one": "{scenario}, over {purchases} the app moves {count} fewer record than pushing forward.",
+      "other": "{scenario}, over {purchases} the app moves {count} fewer records than pushing forward."
+    },
+    "more": {
+      "one": "{scenario}, over {purchases} the app moves {count} more record than pushing forward.",
+      "other": "{scenario}, over {purchases} the app moves {count} more records than pushing forward."
+    },
+    "same": {
+      "one": "{scenario}, {count} purchase moves the same number of records both ways.",
+      "other": "{scenario}, {count} purchases move the same number of records both ways."
+    },
+    "none": {
+      "one": "{scenario}, {count} purchase goes straight in both ways: the free space absorbs it.",
+      "other": "{scenario}, {count} purchases go straight in both ways: the free space absorbs them."
+    },
+    "details": "Went straight in, no other record moved: {naiveDirect} pushing forward, {minimumDirect} with the fewest moves. Most moves for one purchase: {naiveWorst} and {minimumWorst}.",
     "howFull": "How full your shelves end up",
     "asIs": "As they are now",
     "fullPct": "{pct}% full after the purchases",
     "scenarioNow": "With your shelves as they are",
-    "scenarioFull": "With shelves {pct}% full after the purchases"
+    "scenarioFull": "With shelves that end up {pct}% full"
   },
   "mediaHeader": {
     "lp": "LPs (12″ and 10″)",

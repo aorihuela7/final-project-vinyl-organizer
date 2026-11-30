@@ -107,7 +107,7 @@
       "other": "{count} compactos (7″) ficam fora do mapa: os compactos vão em uma estante própria."
     },
     "toolsTitle": "Mais para a sua coleção",
-    "toolsText": "Isto se salva sozinho; não precisa de “Gerar o mapa”.",
+    "toolsText": "O link para compartilhar e as mudanças na sua coleção são salvos na hora; não precisam de “Gerar o mapa”.",
     "buildTextEmpty": "Por enquanto sua coleção está vazia. Escolha seus móveis e sua ordem, e depois adicione seus discos um por um: o app diz onde vai cada um.",
     "emptyShelf": "Sua estante está vazia. Adicione seu primeiro disco e o app diz onde ele vai.",
     "spreadHint": "Adicionando discos que você já tem? Quando terminar, Gerar o mapa em Estantes e ordem distribui os discos nas suas estantes com o espaço livre que você escolheu.",
@@ -733,31 +733,47 @@
   "simulator": {
     "title": "Simulador de compras",
     "text": {
-      "one": "Repete {count} compra na sua coleção e nas suas estantes, com a inserção da v1 (só empurra discos para a frente) e com a de mínimas mudanças da v2 (desloca discos para o lugar livre mais próximo, para a frente ou para trás).",
-      "other": "Repete {count} compras na sua coleção e nas suas estantes, com a inserção da v1 (só empurra discos para a frente) e com a de mínimas mudanças da v2 (desloca discos para o lugar livre mais próximo, para a frente ou para trás)."
+      "one": "Repete {count} compra na sua coleção de dois jeitos: empurrando discos para a frente para abrir espaço, ou com menos mudanças, deslocando discos para o lugar livre mais próximo, para a frente ou para trás. O app usa o de menos mudanças.",
+      "other": "Repete {count} compras na sua coleção de dois jeitos: empurrando discos para a frente para abrir espaço, ou com menos mudanças, deslocando discos para o lugar livre mais próximo, para a frente ou para trás. O app usa o de menos mudanças."
     },
+    "saved": "Usa as suas estantes salvas.",
     "run": {
       "one": "Repetir {count} compra",
       "other": "Repetir {count} compras"
     },
     "running": "Calculando…",
-    "naive": "v1, ingênua",
-    "minimum": "v2, mínimas mudanças",
+    "naive": "Empurrar para a frente",
+    "minimum": "Menos mudanças",
     "moved": {
       "one": "{count} disco mudou de lugar",
       "other": "{count} discos mudaram de lugar"
     },
-    "fewer": {
-      "one": "{scenario}, {purchases} compras mudam {count} disco a menos com a v2.",
-      "other": "{scenario}, {purchases} compras mudam {count} discos a menos com a v2."
+    "purchases": {
+      "one": "{count} compra",
+      "other": "{count} compras"
     },
-    "same": "{scenario}, {purchases} compras mudam os mesmos discos com os dois métodos: o espaço livre as absorve.",
-    "details": "Entraram direto: {naiveDirect} com a v1, {minimumDirect} com a v2. Mais mudanças em uma só compra: {naiveWorst} com a v1, {minimumWorst} com a v2.",
+    "fewer": {
+      "one": "{scenario}, em {purchases} o app mexe em {count} disco a menos do que empurrando para a frente.",
+      "other": "{scenario}, em {purchases} o app mexe em {count} discos a menos do que empurrando para a frente."
+    },
+    "more": {
+      "one": "{scenario}, em {purchases} o app mexe em {count} disco a mais do que empurrando para a frente.",
+      "other": "{scenario}, em {purchases} o app mexe em {count} discos a mais do que empurrando para a frente."
+    },
+    "same": {
+      "one": "{scenario}, {count} compra mexe no mesmo número de discos dos dois jeitos.",
+      "other": "{scenario}, {count} compras mexem no mesmo número de discos dos dois jeitos."
+    },
+    "none": {
+      "one": "{scenario}, {count} compra entra direto dos dois jeitos: o espaço livre a absorve.",
+      "other": "{scenario}, {count} compras entram direto dos dois jeitos: o espaço livre as absorve."
+    },
+    "details": "Entraram direto, sem mudar outro disco de lugar: {naiveDirect} empurrando para a frente, {minimumDirect} com menos mudanças. Mais mudanças em uma só compra: {naiveWorst} e {minimumWorst}.",
     "howFull": "Quão cheias suas estantes ficam",
     "asIs": "Como estão agora",
-    "fullPct": "{pct}% cheias depois das compras",
+    "fullPct": "{pct}% cheias ao final",
     "scenarioNow": "Com suas estantes como estão",
-    "scenarioFull": "Com estantes {pct}% cheias depois das compras"
+    "scenarioFull": "Com estantes que terminam {pct}% cheias"
   },
   "mediaHeader": {
     "lp": "LPs (12″ e 10″)",

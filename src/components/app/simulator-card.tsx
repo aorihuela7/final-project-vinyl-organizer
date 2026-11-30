@@ -3,20 +3,24 @@
 import { useState } from "react";
 import { simulatePurchases, type SimulationResult } from "@/lib/layout/simulate";
 import { toLayoutRecord, toShelfSpecs, toSortSettings, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
+import { simulatorDetails, simulatorVerdict, type SimulatorScenario } from "@/lib/shelf/simulator-summary";
+import { renderMsg } from "@/i18n/core";
 import { useI18n } from "@/i18n/client";
 import { btnPrimarySm, card } from "../ui";
 
 const PURCHASES = 100;
 
 /**
- * The purchase simulator: replay 100 purchases on this collection and shelves
- * with v1's naive insertion and with v2's minimum moves, and compare.
+ * The purchase simulator: replay 100 purchases on this collection and its
+ * saved shelves, pushing records forward (the naive insertion) and with the
+ * fewest moves (what the app uses), and compare. The card names the methods by
+ * what they do, not by the project's versions.
  */
 export function SimulatorCard({ records, config }: { records: StoredRecord[]; config: ShelfConfig }) {
   const { t } = useI18n();
   // "now": the shelves and free space as they are; a number: how full the shelves end up after the purchases.
-  const [scenario, setScenario] = useState<"now" | number>(98);
-  const [result, setResult] = useState<{ scenario: "now" | number; data: SimulationResult } | null>(null);
+  const [scenario, setScenario] = useState<SimulatorScenario>(98);
+  const [result, setResult] = useState<{ scenario: SimulatorScenario; data: SimulationResult } | null>(null);
   const [running, setRunning] = useState(false);
 
   const run = () => {
@@ -34,13 +38,14 @@ export function SimulatorCard({ records, config }: { records: StoredRecord[]; co
     }, 30);
   };
 
-  const fewer = result ? result.data.naive.recordsMoved - result.data.minimum.recordsMoved : 0;
   return (
     <section className={`${card} flex flex-col gap-3 p-[18px]`} aria-labelledby="simulator-heading">
       <h2 id="simulator-heading" className="font-display text-2xl text-ink">
         {t("simulator.title")}
       </h2>
-      <p className="text-sm text-muted">{t("simulator.text", { count: PURCHASES })}</p>
+      <p className="text-sm text-muted">
+        {t("simulator.text", { count: PURCHASES })} {t("simulator.saved")}
+      </p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm text-muted">
           {t("simulator.howFull")}
@@ -73,22 +78,8 @@ export function SimulatorCard({ records, config }: { records: StoredRecord[]; co
               <strong className="font-display text-2xl font-normal">{t("simulator.moved", { count: result.data.minimum.recordsMoved })}</strong>
             </p>
           </div>
-          <p className="text-sm text-ink">
-            {(() => {
-              const label = result.scenario === "now" ? t("simulator.scenarioNow") : t("simulator.scenarioFull", { pct: result.scenario });
-              return fewer > 0
-                ? t("simulator.fewer", { count: fewer, purchases: result.data.purchases, scenario: label })
-                : t("simulator.same", { purchases: result.data.purchases, scenario: label });
-            })()}
-          </p>
-          <p className="text-xs text-muted">
-            {t("simulator.details", {
-              naiveDirect: result.data.naive.direct,
-              minimumDirect: result.data.minimum.direct,
-              naiveWorst: result.data.naive.worst,
-              minimumWorst: result.data.minimum.worst,
-            })}
-          </p>
+          <p className="text-sm text-ink">{renderMsg(t, simulatorVerdict(result.data, result.scenario))}</p>
+          <p className="text-xs text-muted">{renderMsg(t, simulatorDetails(result.data))}</p>
         </div>
       )}
     </section>
