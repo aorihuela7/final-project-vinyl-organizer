@@ -859,7 +859,7 @@ function NoticeBar({
         <div className="col-start-1 row-start-1">
           <p>{renderMsg(t, notice.msg)}</p>
           {moves.length === 1 && <SingleMove move={moves[0]!} byId={byId} slotName={slotName} className="mt-0.5 text-ink" />}
-          {notice.also && <p className="mt-1">{renderMsg(t, notice.also)}</p>}
+          {notice.also && <p className="mt-2">{renderMsg(t, notice.also)}</p>}
         </div>
         {actions && (
           <div className="col-span-2 row-start-2 -ml-2 flex flex-wrap gap-1 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:ml-0">
