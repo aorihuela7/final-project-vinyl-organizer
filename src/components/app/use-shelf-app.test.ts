@@ -711,3 +711,85 @@ describe("without Clerk", () => {
     app.unmount();
   });
 });
+
+describe("a browser demo this browser can't save", () => {
+  /** From now on localStorage refuses every write (full, or blocked), as Safari's can. */
+  const refuseWrites = () =>
+    vi.stubGlobal("localStorage", {
+      ...globalThis.localStorage,
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    });
+  const warning = { key: "notices.localSaveFailed" };
+  /** Release 778 as the release route gives it. */
+  const input = (): RecordInput => {
+    const { id: _id, origin: _origin, synced_at: _synced, ...rest } = { ...record(78, "added"), discogs_release_id: 778, discogs_instance_id: null };
+    void [_id, _origin, _synced];
+    return rest as RecordInput;
+  };
+  async function demo() {
+    env.auth = signedOut();
+    browser.answer((path) => (path === "/api/demo" ? json(demoPayload(5)) : undefined));
+    const app = open("demo");
+    await settle();
+    expect(app.result().status.kind).toBe("ready");
+    return app;
+  }
+
+  it("shows the demo with the warning, not as ready, when it can't be saved from the start", async () => {
+    refuseWrites();
+    const app = await demo();
+    expect(app.result().data?.records).toHaveLength(5);
+    expect(app.result().notice?.msg).toMatchObject(warning);
+    app.unmount();
+  });
+
+  it("changes nothing, and keeps the warning, when taking out or putting back can't be saved", async () => {
+    const app = await demo();
+    const id = app.result().data!.records[0]!.id;
+    refuseWrites();
+    expect(await app.result().takeOut(id, "Gig bag")).toBeNull();
+    await settle();
+    expect(app.result().data!.records.find((r) => r.id === id)!.temp_location_id ?? null).toBeNull();
+    expect(app.result().notice?.msg).toMatchObject(warning);
+    app.unmount();
+
+    // Taken out while it could save, then put back once it can't.
+    browser = installBrowser();
+    const again = await demo();
+    expect(await again.result().takeOut(id, "Gig bag")).not.toBeNull();
+    await settle();
+    refuseWrites();
+    expect(await again.result().putBack(id)).toBe(false);
+    await settle();
+    expect(again.result().data!.records.find((r) => r.id === id)!.temp_location_id).toBeTruthy();
+    expect(again.result().notice?.msg).toMatchObject(warning);
+    again.unmount();
+  });
+
+  it("doesn't add a record, nor say it did, when it can't be saved", async () => {
+    const app = await demo();
+    refuseWrites();
+    expect(await app.result().addRecord(input(), at(0))).toBeNull();
+    await settle();
+    expect(app.result().data!.records.some((r) => r.discogs_release_id === 778)).toBe(false);
+    expect(app.result().notice?.msg).toMatchObject(warning);
+    app.unmount();
+  });
+
+  it("keeps a record added by hand, and the Undo with the warning, when removing it can't be saved", async () => {
+    const app = await demo();
+    const added = await app.result().addRecord(input(), at(0));
+    await settle();
+    const undo = app.result().notice!.undo!;
+    expect(undo.recordId).toBe(added!.stored.id);
+    refuseWrites();
+    expect(await app.result().removeRecord(undo.recordId, undo.moves)).toBe(false);
+    await settle();
+    expect(app.result().data!.records.some((r) => r.id === undo.recordId)).toBe(true);
+    expect(app.result().notice?.msg).toMatchObject(warning);
+    expect(app.result().notice?.undo).toEqual(undo);
+    app.unmount();
+  });
+});

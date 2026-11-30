@@ -428,9 +428,11 @@ export function useShelfApp(startParam: string | null) {
         const { byPosition, layout } = computeInitial(records, config);
         if (!wanted()) return;
         const next: AppData = { records, config, placement: byPosition, collection: null, fetchedAt: payload.fetchedAt };
-        persistLocal(next, { kind: "initial", movedCount: byPosition.size });
+        const saved = persistLocal(next, { kind: "initial", movedCount: byPosition.size });
         setData(next);
         setStatus({ kind: "ready" });
+        // Not saved: the warning that it resets when the visitor leaves stays, instead of "Demo ready".
+        if (!saved) return;
         setNotice({
           tone: "success",
           msg: msg(layout.groups.single.sortedIds.length > 0 ? "notices.demoReadySingles" : "notices.demoReady", {
@@ -1386,17 +1388,19 @@ export function useShelfApp(startParam: string | null) {
     [mode, supabase, reloadRemote, persistLocal, beginSave, endSave],
   );
 
+  /** Saves a change and shows it; false when the browser demo couldn't be saved (nothing changes, and its warning stays). */
   const applyChange = useCallback(
-    async (placement: Placement, moves: Move[], event: LayoutEvent, extraRecords: StoredRecord[] = [], patch: Partial<AppData> = {}) => {
-      if (!data) return;
+    async (placement: Placement, moves: Move[], event: LayoutEvent, extraRecords: StoredRecord[] = [], patch: Partial<AppData> = {}): Promise<boolean> => {
+      if (!data) return false;
       const records = extraRecords.length ? [...data.records, ...extraRecords] : data.records;
       const next: AppData = { ...data, ...patch, records, placement };
       if (mode === "remote" && supabase) {
         await applyPlacementsRemote(supabase, placement, moves, event);
-      } else {
-        persistLocal(next, { kind: event.kind, movedCount: event.movedCount });
+      } else if (!persistLocal(next, { kind: event.kind, movedCount: event.movedCount })) {
+        return false;
       }
       setData(next);
+      return true;
     },
     [data, mode, supabase, persistLocal],
   );
@@ -1446,7 +1450,10 @@ export function useShelfApp(startParam: string | null) {
         }
         const view = views.find((v) => v.media === groupOf(stored));
         if (!view || view.index.slots.length === 0) {
-          setData({ ...data, ...patch, records: [...data.records, stored] });
+          const next: AppData = { ...data, ...patch, records: [...data.records, stored] };
+          // The browser demo couldn't save it: not added, and the warning stays.
+          if (mode !== "remote" && !persistLocal(next)) return null;
+          setData(next);
           return { stored, preview: null };
         }
         const settings = toSortSettings(data.config.settings);
@@ -1454,7 +1461,8 @@ export function useShelfApp(startParam: string | null) {
         const layoutRecord = toLayoutRecord(stored);
         const result = insertRecord({ ...restrictToSection(view.index.slots, group, layoutRecord), placement: data.placement, settings }, layoutRecord, "minimum");
         try {
-          await applyChange(result.placement, result.moves, { kind: "insert", moves: result.moves, movedCount: result.movedCount }, [stored], patch);
+          // The browser demo couldn't save it: not added, and the warning that says so stays (no "Record added" over it).
+          if (!(await applyChange(result.placement, result.moves, { kind: "insert", moves: result.moves, movedCount: result.movedCount }, [stored], patch))) return null;
         } catch (err) {
           if (mode === "remote" && supabase) await supabase.from("records").delete().eq("id", stored.id);
           throw err;
@@ -1476,7 +1484,7 @@ export function useShelfApp(startParam: string | null) {
         endSave();
       }
     },
-    [data, mode, supabase, userId, views, applyChange, beginSave, endSave],
+    [data, mode, supabase, userId, views, applyChange, persistLocal, beginSave, endSave],
   );
 
   /**
@@ -1505,7 +1513,11 @@ export function useShelfApp(startParam: string | null) {
           if (back.length > 0) await applyPlacementsRemote(supabase, placement, back, { kind: "insert", moves: back, movedCount: back.length });
         }
         const next: AppData = { ...current, records: current.records.filter((r) => r.id !== recordId), placement };
-        if (mode !== "remote") persistLocal(next);
+        if (mode !== "remote" && !persistLocal(next)) {
+          // The browser demo couldn't save it: the record stays, and the warning keeps an Undo to try again.
+          if (moves.length > 0) setNotice({ tone: "warning", msg: msg("notices.localSaveFailed"), undo: { recordId, moves } });
+          return false;
+        }
         setData(next);
         setNotice({
           tone: "info",
@@ -1548,7 +1560,8 @@ export function useShelfApp(startParam: string | null) {
         const locations = (data.locations ?? []).some((l) => l.id === found.id) ? (data.locations ?? []) : [...(data.locations ?? []), found];
         const records = data.records.map((r) => (r.id === recordId ? { ...r, temp_location_id: found.id, taken_out_at: new Date().toISOString() } : r));
         const next: AppData = { ...data, records, locations };
-        if (mode !== "remote") persistLocal(next);
+        // The browser demo couldn't save it: the record stays on the shelf, and the warning stays.
+        if (mode !== "remote" && !persistLocal(next)) return null;
         setData(next);
         // A suggested place is said in the language shown when the notice is read.
         const suggestion = placeSuggestionOf(found.name);
@@ -1573,7 +1586,8 @@ export function useShelfApp(startParam: string | null) {
         if (mode === "remote" && supabase) await setRecordLocationRemote(supabase, recordId, null);
         const records = data.records.map((r) => (r.id === recordId ? { ...r, temp_location_id: null, taken_out_at: null } : r));
         const next: AppData = { ...data, records };
-        if (mode !== "remote") persistLocal(next);
+        // The browser demo couldn't save it: the record stays out, and the warning stays.
+        if (mode !== "remote" && !persistLocal(next)) return false;
         setData(next);
         setNotice({ tone: "success", msg: msg("temp.putBack") });
         return true;
