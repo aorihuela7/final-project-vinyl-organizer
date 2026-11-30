@@ -138,7 +138,7 @@ test("start from scratch: an empty collection, and records added by hand stay in
   await a.goto("/");
   await a.getByLabel("Your Discogs username").fill("no-such-user-zz9x");
   await a.getByRole("button", { name: "Import", exact: true }).click();
-  await expect(a.getByRole("heading", { name: "Replace your collection with the one of “no-such-user-zz9x”?" })).toBeVisible({ timeout: 60_000 });
+  await expect(a.getByRole("heading", { name: "Replace your collection with the Discogs collection of “no-such-user-zz9x”?" })).toBeVisible({ timeout: 60_000 });
   await expect(a.getByText("Nothing changes on Discogs", { exact: false })).toHaveCount(0);
   await a.getByRole("button", { name: "Replace my collection" }).click();
   await expect(a.getByText(/Couldn't import .no-such-user-zz9x.: We couldn't find the Discogs user .no-such-user-zz9x.\. Check the spelling\. Your current collection didn't change\./)).toBeVisible({
