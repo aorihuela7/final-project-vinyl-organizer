@@ -109,7 +109,7 @@
     "toolsText": "The share link and changes to your collection save right away; they don't need “Generate map”.",
     "buildTextEmpty": "Your collection is empty for now. Pick your furniture and your sort order, then add your records one by one: the app tells you where each one goes.",
     "emptyShelf": "Your shelf is empty. Add your first record and the app tells you where it goes.",
-    "spreadHint": "Adding records you already have? When you're done, Generate map in Shelves & order spreads them over your shelves with the free space you chose.",
+    "spreadHint": "Adding records you already have? When you're done, “Generate map” in Shelves & order spreads them over your shelves with the free space you chose.",
     "spreadHintGo": "Go to Shelves & order",
     "undo": "Undo",
     "updatingPage": "Updating from Discogs: page {page} of {pages}",

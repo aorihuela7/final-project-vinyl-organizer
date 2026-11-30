@@ -109,7 +109,7 @@
     "toolsText": "O link para compartilhar e as mudanças na sua coleção são salvos na hora; não precisam de “Gerar o mapa”.",
     "buildTextEmpty": "Por enquanto sua coleção está vazia. Escolha seus móveis e sua ordem, e depois adicione seus discos um por um: o app diz onde vai cada um.",
     "emptyShelf": "Sua estante está vazia. Adicione seu primeiro disco e o app diz onde ele vai.",
-    "spreadHint": "Adicionando discos que você já tem? Quando terminar, Gerar o mapa em Estantes e ordem distribui os discos nas suas estantes com o espaço livre que você escolheu.",
+    "spreadHint": "Adicionando discos que você já tem? Quando terminar, “Gerar o mapa” em Estantes e ordem distribui os discos nas suas estantes com o espaço livre que você escolheu.",
     "spreadHintGo": "Ir para Estantes e ordem",
     "undo": "Desfazer",
     "updatingPage": "Atualizando do Discogs: página {page} de {pages}",
@@ -700,7 +700,7 @@
       },
       "compartment": {
         "title": "Um nicho",
-        "text": "Cada nicho mostra sua faixa. Toque ou clique em um para ver os discos que tem dentro."
+        "text": "Cada nicho mostra seu intervalo. Toque ou clique em um para ver os discos que tem dentro."
       },
       "record": {
         "title": "A ficha do disco",

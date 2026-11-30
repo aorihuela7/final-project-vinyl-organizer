@@ -291,7 +291,7 @@ test("records added one by one: once a compartment is full, the map suggests spr
   // Enter, not a click: on phones the dev server's badge sits over the sheet's first button.
   if (await confirm.isVisible().catch(() => false)) await confirm.press("Enter");
   await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
-  const hint = page.getByText("Adding records you already have? When you're done, Generate map in Shelves & order spreads them", { exact: false });
+  const hint = page.getByText("Adding records you already have? When you're done, “Generate map” in Shelves & order spreads them", { exact: false });
   await expect(hint).toHaveCount(0);
 
   // Two records, one after the other, fill the first compartment.
