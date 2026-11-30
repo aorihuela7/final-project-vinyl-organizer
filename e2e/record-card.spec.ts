@@ -227,6 +227,33 @@ test("putting a record back from the list of records taken out answers in its ro
   await expect(panel.getByText("Back on the shelf: Bench, column 2.")).toBeFocused();
 });
 
+test("on a shared shelf, a record that's out says only where it goes back", async ({ page }) => {
+  // What the shared_shelf() database function answers for a guest link: Bench with the same records, Abba out in the gig bag.
+  const records = ARTISTS.flatMap(([artist, count]) => Array.from({ length: count }, (_, n) => `${artist} ${n + 1}`).map((title) => [artist, title] as const)).map(
+    ([artist, title], i) => stored(artist, title, i),
+  );
+  Object.assign(records[0]!, { temp_location_id: "loc-0", taken_out_at: new Date().toISOString() });
+  const shelf = {
+    stale: false,
+    last_synced_at: new Date().toISOString(),
+    settings: { sort_levels: ["artist"], ignore_articles: false, slack_pct: 10, thickness_by_format: false },
+    furniture: [{ id: "f0", name: "Bench", template: "custom", media: "vinyl", rows: 1, cols: 2, traversal: "rows", default_capacity: 20, sort_index: 0, section: null, compartments: [] }],
+    placements: records.map((r, i) => [r.id, `0:0:${i < 8 ? 0 : 1}`]),
+    records,
+    locations: [{ id: "loc-0", name: "Gig bag" }],
+  };
+  await page.route("**/rest/v1/rpc/shared_shelf", (route) =>
+    route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(shelf) }),
+  );
+  await tracklists(page);
+  await page.goto("/s/e2eGuestOutLinkToken0001");
+  await pick(page, "Search for an artist or a title on this shelf", "abba");
+  const out = recordCard(page).locator("[data-out-banner]");
+  // A guest can't put it back: no reserved spot to explain, no "Put it back", just where it goes.
+  await expect(out).toHaveText("Out of the shelf: Gig bag.It goes back in Bench, column 1.");
+  await expect(recordCard(page).getByRole("button", { name: "Put it back" })).toHaveCount(0);
+});
+
 test("tracklists: only where the card stays, once per record, and a busy minute tries again by itself", async ({ page }) => {
   await seed(page);
   const { calls, busy } = await tracklists(page);

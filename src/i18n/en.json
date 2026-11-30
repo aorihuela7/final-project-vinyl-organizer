@@ -783,6 +783,7 @@
     "failed": "Couldn't save that. Try again.",
     "outBanner": "Out of the shelf: {location}.",
     "outHint": "Its spot stays reserved. When it comes back, put it in {place}, between the records on each side.",
+    "outHintGuest": "It goes back in {place}.",
     "putBackButton": "Put it back",
     "takeOut": "Take it out…",
     "chooseTitle": "Where is it going?",

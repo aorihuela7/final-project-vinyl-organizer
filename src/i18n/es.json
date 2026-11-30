@@ -783,6 +783,7 @@
     "failed": "No se pudo guardar. Intenta de nuevo.",
     "outBanner": "Fuera de la repisa: {location}.",
     "outHint": "Su lugar queda reservado. Cuando vuelva, ponlo en {place}, entre los discos de cada lado.",
+    "outHintGuest": "Se devuelve a {place}.",
     "putBackButton": "Devolverlo",
     "takeOut": "Sacarlo…",
     "chooseTitle": "¿A dónde va?",

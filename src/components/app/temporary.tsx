@@ -82,8 +82,9 @@ export function OutBanner({ location, place, busy, onPutBack }: { location: Temp
       {/* Gets focus right after "Take it out", so the message is read and seen where the choice was made. */}
       <span tabIndex={-1} data-out-banner className="min-w-[12rem] flex-1 rounded-[3px]">
         <strong className="block">{t("temp.outBanner", { location: localizePlaceName(location.name, locale) })}</strong>
-        {/* Named, not "the compartment above": at the shelf, with the record in hand, "above" reads as one row up. */}
-        {place && <span className="text-muted">{t("temp.outHint", { place })}</span>}
+        {/* Named, not "the compartment above": at the shelf, with the record in hand, "above" reads as one row up.
+            A guest (a shared shelf, no "Put it back") only needs where it goes back. */}
+        {place && <span className="text-muted">{t(onPutBack ? "temp.outHint" : "temp.outHintGuest", { place })}</span>}
       </span>
       {onPutBack && (
         <button type="button" disabled={busy} onClick={onPutBack} className={btnPrimarySm}>

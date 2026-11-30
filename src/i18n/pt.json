@@ -783,6 +783,7 @@
     "failed": "Não foi possível salvar. Tente de novo.",
     "outBanner": "Fora da estante: {location}.",
     "outHint": "O lugar dele fica reservado. Quando ele voltar, coloque em {place}, entre os discos de cada lado.",
+    "outHintGuest": "Ele volta para {place}.",
     "putBackButton": "Devolver",
     "takeOut": "Tirar…",
     "chooseTitle": "Para onde ele vai?",
