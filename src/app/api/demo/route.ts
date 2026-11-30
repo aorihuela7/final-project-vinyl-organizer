@@ -39,13 +39,17 @@ export async function GET(request: Request) {
   const wait = breaker.waitMs();
   if (wait > 0) return Response.json({ code: "discogs_down", retryAfterMs: wait }, { status: 502 });
   // Cached answers are cheap, so a room sharing one IP can all start the demo; fetching it from Discogs again is limited.
+  const startedAt = Date.now();
   const limit = cachedRouteLimit(`demo:${clientKey(null, request)}`, warmth.isWarm("demo"), { all: 120, misses: 20 });
   if (!limit.ok) return Response.json({ code: "too_many", retryAfterMs: limit.retryAfterMs }, { status: 429 });
   try {
     const demo = await getDemoRecords();
+    // Fetched from Discogs for this request (the cache had dropped it): a miss, even if it looked warm.
+    limit.settle(warmth.markedSince("demo", startedAt));
     breaker.succeeded();
     return Response.json(demo);
   } catch (err) {
+    limit.settle(true);
     console.error("[demo]", err);
     // Discogs busy or down: the browser tries again once the wait is over, which grows with each failure.
     breaker.failed();

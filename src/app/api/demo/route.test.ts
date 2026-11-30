@@ -54,3 +54,18 @@ describe("a busy demo", () => {
     expect((await answer(await GET(request()))).body).toMatchObject({ retryAfterMs: 5000 });
   });
 });
+
+describe("a demo the cache keeps dropping", () => {
+  it("is fetched from Discogs no more often than the strict limit allows, though it looks cached", async () => {
+    // Past the last test's wait: the next fill may run.
+    vi.advanceTimersByTime(130_000);
+    vi.mocked(discogs.getCollectionPage).mockResolvedValue({ remaining: 50, data: { pagination: { page: 1, pages: 1, per_page: 100, items: 0 }, releases: [] } });
+    const visitor = () => new Request("http://localhost:3000/api/demo", { headers: { "x-forwarded-for": "198.51.100.77" } });
+    // Here every request fills it again, as when the cache drops it to make room: each is a miss.
+    const statuses: number[] = [];
+    for (let i = 0; i < 40; i++) statuses.push((await GET(visitor())).status);
+    expect(statuses.filter((s) => s === 200)).toHaveLength(20);
+    expect(statuses.slice(20).every((s) => s === 429)).toBe(true);
+    expect(discogs.getCollectionPage).toHaveBeenCalledTimes(20);
+  });
+});

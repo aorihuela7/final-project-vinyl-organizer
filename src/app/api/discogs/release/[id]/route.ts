@@ -22,13 +22,19 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
   if (!parsed.success) return Response.json({ code: "invalid" }, { status: 400 });
 
   // Cached tracklists are cheap; the ones that reach Discogs keep the strict limit.
-  const limit = cachedRouteLimit(`tracklist:${clientKey(userId, request)}`, releaseWarmth.isWarm(String(parsed.data)), { all: 300, misses: userId ? 30 : 15 });
+  const key = String(parsed.data);
+  const startedAt = Date.now();
+  const limit = cachedRouteLimit(`tracklist:${clientKey(userId, request)}`, releaseWarmth.isWarm(key), { all: 300, misses: userId ? 30 : 15 });
   if (!limit.ok) return Response.json({ code: "too_many", retryAfterMs: limit.retryAfterMs }, { status: 429 });
 
   try {
     const { tracklist, fetchedAt } = await getCachedRelease(parsed.data);
+    // Fetched from Discogs for this request (the cache had dropped it, or never had it): a miss, even if it looked warm.
+    limit.settle(releaseWarmth.markedSince(key, startedAt));
     return Response.json({ tracklist, fetchedAt });
   } catch (err) {
+    // Errors aren't cached: this one came from asking Discogs.
+    limit.settle(true);
     // Thrown inside the server cache, it arrives without its class: its digest says what Discogs answered.
     const failure = discogsFailure(err);
     if (failure?.status === 404) return Response.json({ code: "release_not_found" }, { status: 404 });

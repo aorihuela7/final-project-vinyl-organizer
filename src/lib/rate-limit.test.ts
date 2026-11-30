@@ -55,7 +55,61 @@ describe("routes answered from the server cache", () => {
 
   it("let a whole room on one IP start the demo while it's cached", () => {
     const key = `room-${Math.random()}`;
-    for (let i = 0; i < 100; i++) expect(cachedRouteLimit(key, true, { all: 120, misses: 20 }).ok).toBe(true);
+    for (let i = 0; i < 100; i++) {
+      const limit = cachedRouteLimit(key, true, { all: 120, misses: 20 });
+      expect(limit.ok).toBe(true);
+      // Answered from the cache.
+      limit.settle(false);
+    }
+  });
+
+  it("tell a request the cache answered from one that reached Discogs", () => {
+    const warmth = cacheWarmth(60_000);
+    warmth.mark("release:1", 1_000);
+    // Started at 5 s: the mark is older, so the cache answered it.
+    expect(warmth.markedSince("release:1", 5_000)).toBe(false);
+    // The cache had dropped it: fetched again while the request waited.
+    warmth.mark("release:1", 5_200);
+    expect(warmth.markedSince("release:1", 5_000)).toBe(true);
+    expect(warmth.markedSince("release:2", 0)).toBe(false);
+  });
+
+  it("count a warm request that reached Discogs as a miss, so going round values the cache keeps dropping hits the strict limit", () => {
+    const key = `evicted-${Math.random()}`;
+    const limits = { all: 300, misses: 15 };
+    let passed = 0;
+    for (let i = 0; i < 300; i++) {
+      const limit = cachedRouteLimit(key, true, limits);
+      if (!limit.ok) continue;
+      passed++;
+      limit.settle(true);
+    }
+    // Before: all 300 counted only toward the generous limit, each one a request to Discogs.
+    expect(passed).toBe(15);
+    expect(cachedRouteLimit(key, false, limits).ok).toBe(false);
+  });
+
+  it("hold a burst of warm requests in the air to the strict limit, before any answer is in", () => {
+    const key = `burst-${Math.random()}`;
+    const limits = { all: 300, misses: 15 };
+    const inAir = Array.from({ length: 100 }, () => cachedRouteLimit(key, true, limits));
+    // 15 possible misses, then 15 more through the strict limit, and no more.
+    expect(inAir.filter((l) => l.ok)).toHaveLength(30);
+    // Once they turn out to be cached answers, the room is back.
+    for (const l of inAir) l.settle(false);
+    expect(cachedRouteLimit(key, true, limits).ok).toBe(true);
+  });
+
+  it("keep cached answers for a visitor whose strict limit is used up", () => {
+    const key = `busy-room-${Math.random()}`;
+    const limits = { all: 300, misses: 15 };
+    for (let i = 0; i < 15; i++) cachedRouteLimit(key, false, limits);
+    expect(cachedRouteLimit(key, false, limits).ok).toBe(false);
+    for (let i = 0; i < 50; i++) {
+      const limit = cachedRouteLimit(key, true, limits);
+      expect(limit.ok).toBe(true);
+      limit.settle(false);
+    }
   });
 
   it("keep the strict limit for requests that may reach Discogs", () => {

@@ -38,11 +38,16 @@ async function getSampleCounts(): Promise<SampleCount[]> {
 
 export async function GET(request: Request) {
   await connection();
+  const startedAt = Date.now();
   const limit = cachedRouteLimit(`samples:${clientKey(null, request)}`, warmth.isWarm("samples"), { all: 120, misses: 20 });
   if (!limit.ok) return Response.json({ code: "too_many", retryAfterMs: limit.retryAfterMs }, { status: 429 });
   try {
-    return Response.json({ samples: await getSampleCounts() });
+    const samples = await getSampleCounts();
+    // Fetched from Discogs for this request (the cache had dropped it): a miss, even if it looked warm.
+    limit.settle(warmth.markedSince("samples", startedAt));
+    return Response.json({ samples });
   } catch {
+    limit.settle(true);
     return Response.json({ code: "discogs_down" }, { status: 502 });
   }
 }

@@ -13,7 +13,7 @@ import { parseTracklist, type TracklistSection } from "./tracklist";
 /** A release is fetched from Discogs at most once an hour per release and server instance. */
 const REVALIDATE_S = 3600;
 
-/** Which releases this server instance fetched lately (cached answers don't count against the strict limits). */
+/** Which releases this server instance fetched lately (requests for them count against the generous limit while the cache answers them). */
 export const releaseWarmth = cacheWarmth(REVALIDATE_S * 1000);
 
 export type CachedRelease = {
@@ -33,7 +33,8 @@ export async function getCachedRelease(id: number): Promise<CachedRelease> {
   "use cache";
   cacheLife({ stale: 300, revalidate: REVALIDATE_S, expire: 6 * 3600 });
   const { data } = await getRelease(id);
-  // Only a cache miss gets here: until the next revalidation, this release is answered from the cache.
+  // Only a cache miss gets here: until the next revalidation this release is answered from the cache, unless the
+  // cache drops it to make room (the route then sees this mark is newer than its request: a miss, see markedSince).
   releaseWarmth.mark(String(id));
   return { record: mapRelease(data), tracklist: parseTracklist(data.tracklist), fetchedAt: new Date().toISOString() };
 }
