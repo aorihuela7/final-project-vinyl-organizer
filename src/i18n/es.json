@@ -31,7 +31,6 @@
     "label": "Tu usuario de Discogs",
     "placeholder": "Por ejemplo, coleccionista",
     "help": "Tu colección tiene que ser pública en Discogs. Vas a crear una cuenta gratis para guardarla.",
-    "checkUsername": "Revisa el usuario.",
     "helpSignedIn": "Tu colección tiene que ser pública en Discogs.",
     "unavailable": "Importar necesita una cuenta gratis, y crear una cuenta no está disponible en este momento. Vuelve a intentarlo más tarde."
   },
@@ -271,8 +270,6 @@
     },
     "noYear": "Sin año",
     "shelfTitle": "{name}, {media}",
-    "groupTitle": "{media}",
-    "legend": "Cada compartimiento muestra sus letras; el rango completo está en la vista del compartimiento.",
     "shelfTitleSection": "{name}, {media}, sección {section}",
     "shelfSection": "{name}, sección {section}"
   },
@@ -565,7 +562,6 @@
   },
   "record": {
     "offMap": "Fuera del mapa",
-    "otherFormat": "Una edición en {format}: este formato no va en una repisa",
     "doesntFit": "No cabe en tus repisas. Agrega una repisa o sube la capacidad.",
     "outsideSections": {
       "lp": "Ninguna repisa guarda LP fuera de {sections}. Pon la sección de una repisa de LP en “Todo lo demás”.",
@@ -693,7 +689,6 @@
     "skip": "Saltar el recorrido",
     "finish": "Listo",
     "progress": "{n} de {total}",
-    "label": "Recorrido",
     "steps": {
       "search": {
         "title": "Buscar",

@@ -31,7 +31,6 @@
     "label": "Your Discogs username",
     "placeholder": "For example, vinylcollector",
     "help": "Your collection must be public on Discogs. You'll create a free account to save it.",
-    "checkUsername": "Check the username.",
     "helpSignedIn": "Your collection must be public on Discogs.",
     "unavailable": "Importing needs a free account, and signing up isn't available right now. Try again later."
   },
@@ -271,8 +270,6 @@
     },
     "noYear": "No year",
     "shelfTitle": "{name}, {media}",
-    "groupTitle": "{media}",
-    "legend": "Each compartment shows its letters; the full range is in the compartment view.",
     "shelfTitleSection": "{name}, {media}, {section} section",
     "shelfSection": "{name}, {section} section"
   },
@@ -565,7 +562,6 @@
   },
   "record": {
     "offMap": "Not on the map",
-    "otherFormat": "A {format} release: this format doesn't go on a shelf",
     "doesntFit": "It doesn't fit on your shelves. Add a shelf or raise the capacity.",
     "outsideSections": {
       "lp": "No shelf holds LPs outside {sections}. Set the section of one LP shelf to “Everything else”.",
@@ -693,7 +689,6 @@
     "skip": "Skip tour",
     "finish": "Done",
     "progress": "{n} of {total}",
-    "label": "Tour",
     "steps": {
       "search": {
         "title": "Search",

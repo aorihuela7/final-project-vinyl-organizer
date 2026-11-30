@@ -9,7 +9,7 @@ import type { TracklistSection } from "@/lib/discogs/tracklist";
 import { readTracklist, rememberTracklist, tracklistExpiry, tracklistShownUntil } from "@/lib/discogs/tracklist-cache";
 import { ApiError, apiError, retryDelay } from "@/lib/errors";
 import { scrollBehavior } from "@/lib/motion";
-import { drawnRecord, groupOf, offMapReasons, type MediaView, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
+import { drawnRecord, offMapReasons, type MediaView, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
 import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { OutBanner, TakeOutChooser } from "./temporary";
 import { genreName } from "@/i18n/core";
@@ -125,11 +125,10 @@ export function RecordCard({
     setBack(true);
     focusNext.current = "back";
   };
-  const group = groupOf(record);
   // Off the map: the same reasons as the map's banners (no shelf for its format, outside the sections, no room).
+  // Formats that never go on a shelf aren't loaded at all (withoutOtherFormats), so there's no reason to give for them.
   const reason = location ? null : offMapReasons(views)(record);
-  const offMapReason =
-    group === "other" ? t("record.otherFormat", { format: record.format_name ?? "?" }) : reason ? offMapText(reason, tr, "long") : t("record.doesntFit");
+  const offMapReason = reason ? offMapText(reason, tr, "long") : t("record.doesntFit");
 
   const genres = [record.genre ? genreName(locale, record.genre) : null, ...(record.styles ?? [])].filter(Boolean).join(", ");
   const view = location ? views.find((v) => v.index.slotById.has(location.slot.id)) : undefined;

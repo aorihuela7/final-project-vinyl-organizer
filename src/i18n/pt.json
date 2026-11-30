@@ -31,7 +31,6 @@
     "label": "Seu usuário do Discogs",
     "placeholder": "Por exemplo, colecionador",
     "help": "Sua coleção precisa ser pública no Discogs. Você vai criar uma conta grátis para salvá-la.",
-    "checkUsername": "Confira o usuário.",
     "helpSignedIn": "Sua coleção precisa ser pública no Discogs.",
     "unavailable": "Importar precisa de uma conta grátis, e criar uma conta não está disponível agora. Tente de novo mais tarde."
   },
@@ -271,8 +270,6 @@
     },
     "noYear": "Sem ano",
     "shelfTitle": "{name}, {media}",
-    "groupTitle": "{media}",
-    "legend": "Cada nicho mostra suas letras; a faixa completa está na visualização do nicho.",
     "shelfTitleSection": "{name}, {media}, seção {section}",
     "shelfSection": "{name}, seção {section}"
   },
@@ -565,7 +562,6 @@
   },
   "record": {
     "offMap": "Fora do mapa",
-    "otherFormat": "Uma edição em {format}: este formato não vai em uma estante",
     "doesntFit": "Não cabe nas suas estantes. Adicione uma estante ou aumente a capacidade.",
     "outsideSections": {
       "lp": "Nenhuma estante guarda LPs fora de {sections}. Coloque a seção de uma estante de LP em “Todo o resto”.",
@@ -693,7 +689,6 @@
     "skip": "Pular o tour",
     "finish": "Pronto",
     "progress": "{n} de {total}",
-    "label": "Tour",
     "steps": {
       "search": {
         "title": "Buscar",
