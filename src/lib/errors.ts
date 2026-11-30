@@ -66,6 +66,15 @@ export function importFailure(code: string | null | undefined, username: string)
 }
 
 /**
+ * Why replacing the collection with `username`'s failed, naming that user once: the reason alone when it
+ * already says who ("We couldn't find the Discogs user “x”"), "Couldn't import “x”:" before any other.
+ * Either way it ends saying the current collection didn't change.
+ */
+export function replacementFailure(username: string, reason: Msg): Msg {
+  return reason.vars && "username" in reason.vars ? msg("notices.replaceFailedNamed", { message: reason }) : msg("notices.replaceFailed", { username, message: reason });
+}
+
+/**
  * What to tell the person: no connection (`offline`), a reason from the
  * route's code, or `fallback` for anything else. Never the error's own text.
  */

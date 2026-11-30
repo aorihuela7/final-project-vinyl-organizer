@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { msg, renderMsg, translator } from "@/i18n/core";
-import { ApiError, apiError, discogsErrorCode, errorReason, importFailure, isOffline, isTransient, retryDelay } from "./errors";
+import { ApiError, apiError, discogsErrorCode, errorReason, importFailure, isOffline, isTransient, replacementFailure, retryDelay } from "./errors";
 
 const en = translator("en").t;
 const es = translator("es").t;
@@ -98,6 +98,22 @@ describe("import errors", () => {
     expect(renderMsg(en, importFailure("replaced", "bob")!)).toBe("Another import started in another tab or on another device, so this one stopped.");
     expect(renderMsg(es, importFailure("replaced", "bob")!)).toBe("Empezó otra importación en otra pestaña o en otro dispositivo, así que esta se detuvo.");
     expect(renderMsg(pt, importFailure("replaced", "bob")!)).toBe("Outra importação começou em outra aba ou em outro dispositivo, então esta parou.");
+  });
+
+  it("name the user once when replacing a collection fails", () => {
+    expect(renderMsg(en, replacementFailure("no-such-user", importFailure("user_not_found", "no-such-user")!))).toBe(
+      "We couldn't find the Discogs user “no-such-user”. Check the spelling. Your current collection didn't change.",
+    );
+    expect(renderMsg(es, replacementFailure("ana", importFailure("private", "ana")!))).toBe(
+      "La colección de “ana” no es pública. Hazla pública en la configuración de privacidad de Discogs y vuelve a intentarlo. Tu colección actual no cambió.",
+    );
+    // A reason that doesn't say who keeps the name in front of it.
+    expect(renderMsg(en, replacementFailure("wooda", importFailure("discogs_down", "wooda")!))).toBe(
+      "Couldn't import “wooda”: Discogs didn't answer. Try again later. Your current collection didn't change.",
+    );
+    expect(renderMsg(pt, replacementFailure("wooda", msg("errors.offline")))).toBe(
+      "Não foi possível importar “wooda”: Sem conexão. Confira sua internet e tente de novo. Sua coleção atual não mudou.",
+    );
   });
 
   it("leave older free-text errors and unknown codes to the generic message", () => {

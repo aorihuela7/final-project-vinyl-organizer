@@ -161,6 +161,7 @@
       "other": "{count} discos novos não cabem onde deveriam. Adicione uma estante ou gere o mapa de novo."
     },
     "replaceFailed": "Não foi possível importar “{username}”: {message} Sua coleção atual não mudou.",
+    "replaceFailedNamed": "{message} Sua coleção atual não mudou.",
     "syncFailed": "Não foi possível atualizar do Discogs: {message}",
     "importFailed": "A importação falhou. Confira o usuário e se a coleção é pública.",
     "loadFailed": "Não foi possível carregar sua estante.",

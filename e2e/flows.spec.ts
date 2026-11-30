@@ -187,7 +187,7 @@ test("a demo account imports its own Discogs collection: a typo changes nothing,
   await page.getByLabel("Import your own collection from Discogs instead").fill("no-such-user-zz9x");
   await page.getByRole("button", { name: "Import", exact: true }).click();
   await page.getByRole("button", { name: "Replace my collection" }).click();
-  await expect(page.getByText(/Couldn't import .no-such-user-zz9x.*Your current collection didn't change\./)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/(We couldn't find the Discogs user|Couldn't import) .no-such-user-zz9x.*Your current collection didn't change\./)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/The demo collection: [\d,]+ records/)).toBeVisible();
   const { count: shelvesAfterTypo } = await supabase.from("furniture").select("id", { count: "exact", head: true });
   expect(shelvesAfterTypo).toBe(shelvesBefore);

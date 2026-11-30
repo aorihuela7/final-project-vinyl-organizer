@@ -161,6 +161,7 @@
       "other": "{count} new records don't fit where they belong. Add a shelf or generate the map again."
     },
     "replaceFailed": "Couldn't import “{username}”: {message} Your current collection didn't change.",
+    "replaceFailedNamed": "{message} Your current collection didn't change.",
     "syncFailed": "Couldn't update from Discogs: {message}",
     "importFailed": "The import failed. Check the username and that the collection is public.",
     "loadFailed": "Couldn't load your shelf.",

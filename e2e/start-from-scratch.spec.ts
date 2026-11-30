@@ -141,7 +141,8 @@ test("start from scratch: an empty collection, and records added by hand stay in
   await expect(a.getByRole("heading", { name: "Replace your collection with the Discogs collection of “no-such-user-zz9x”?" })).toBeVisible({ timeout: 60_000 });
   await expect(a.getByText("Nothing changes on Discogs", { exact: false })).toHaveCount(0);
   await a.getByRole("button", { name: "Replace my collection" }).click();
-  await expect(a.getByText(/Couldn't import .no-such-user-zz9x.: We couldn't find the Discogs user .no-such-user-zz9x.\. Check the spelling\. Your current collection didn't change\./)).toBeVisible({
+  // The reason names the user, so the notice doesn't say it twice.
+  await expect(a.getByText(/^We couldn't find the Discogs user .no-such-user-zz9x.\. Check the spelling\. Your current collection didn't change\.$/)).toBeVisible({
     timeout: 60_000,
   });
   await expect(a.locator("[data-map]")).toBeVisible();
@@ -169,7 +170,7 @@ test("start from scratch: an empty collection, and records added by hand stay in
   await b.getByRole("button", { name: "Import", exact: true }).click();
   await expect(b.getByText("Your shelves are replaced. You'll set up your shelves again for the new collection.")).toBeVisible();
   await b.getByRole("button", { name: "Replace my collection" }).click();
-  await expect(b.getByText(/Couldn't import .no-such-user-zz9y.*Your current collection didn't change\./)).toBeVisible({ timeout: 60_000 });
+  await expect(b.getByText(/(We couldn't find the Discogs user|Couldn't import) .no-such-user-zz9y.*Your current collection didn't change\./)).toBeVisible({ timeout: 60_000 });
   await expect(b.getByText("Couldn't update from Discogs", { exact: false })).toHaveCount(0);
   await b.reload();
   await expect(b.getByText("Your shelf is empty.", { exact: false })).toBeVisible({ timeout: 60_000 });

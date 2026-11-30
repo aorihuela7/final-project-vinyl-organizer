@@ -16,7 +16,7 @@ import { NO_NOTICES, noticeSlots, type NoticeAction, type NoticeSlots } from "@/
 import { needsRelayout, newSince, placeNewRecords } from "@/lib/shelf/place-new";
 import { addedNotice, summarizeInsert } from "@/lib/shelf/insert-summary";
 import { msg, type Msg } from "@/i18n/core";
-import { ApiError, apiError, errorReason, importFailure, retryDelay } from "@/lib/errors";
+import { ApiError, apiError, errorReason, importFailure, replacementFailure, retryDelay } from "@/lib/errors";
 import { useI18n } from "@/i18n/client";
 import type { RecordInput } from "@/lib/discogs/map";
 import { insertRecord, restrictToSection, sectionsOf, SHELF_MEDIA, type Move, type Placement, type ShelfMedia } from "@/lib/layout";
@@ -741,7 +741,7 @@ export function useShelfApp(startParam: string | null) {
           ? msg("notices.replaceDemoFailed")
           : isZeroStart(username)
             ? msg("notices.replaceZeroFailed")
-            : msg("notices.replaceFailed", { username, message }),
+            : replacementFailure(username, message),
     });
   }, []);
 

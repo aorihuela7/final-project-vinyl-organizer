@@ -161,6 +161,7 @@
       "other": "{count} discos nuevos no caben donde les toca. Agrega una repisa o genera el mapa de nuevo."
     },
     "replaceFailed": "No se pudo importar “{username}”: {message} Tu colección actual no cambió.",
+    "replaceFailedNamed": "{message} Tu colección actual no cambió.",
     "syncFailed": "No se pudo actualizar desde Discogs: {message}",
     "importFailed": "La importación falló. Revisa el usuario y que la colección sea pública.",
     "loadFailed": "No se pudo cargar tu repisa.",
