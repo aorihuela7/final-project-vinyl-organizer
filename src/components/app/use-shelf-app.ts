@@ -1019,10 +1019,13 @@ export function useShelfApp(startParam: string | null) {
    * A background sync of what the account has now, never of what this tab kept in memory: another tab or device
    * may have replaced the collection since, and importing the old one would replace the new one (records added
    * by hand and shelves included). The account is shown first when it isn't what's on screen; its collection is
-   * then updated when it's over six hours old, or always with "Update now" (`force`).
+   * then updated when it's over six hours old, or always with "Update now" (`force`). `look`: only a look at the
+   * account (the tab came back into view): it's shown quietly when it changed elsewhere, a sync starts only when the
+   * account's collection is over six hours old and `mayStart` (no wait after a failed update), and a look that
+   * can't read the account says nothing (nothing was due).
    */
   const syncAccount = useCallback(
-    async (client: SupabaseClient, force: boolean) => {
+    async (client: SupabaseClient, force: boolean, look?: { mayStart: boolean }) => {
       const gen = generation.current;
       syncs.begin();
       try {
@@ -1030,10 +1033,11 @@ export function useShelfApp(startParam: string | null) {
         if (!account) return;
         const plan = planSync(account, latestData.current?.collection ?? null, { force });
         if (plan.reload) await showAccount(client, gen);
-        if (plan.input && (await stillCurrent(gen))) await startRemoteImport(client, plan.input, true);
+        if (plan.input && (look?.mayStart ?? true) && (await stillCurrent(gen))) await startRemoteImport(client, plan.input, true);
       } catch (err) {
         // The account couldn't be read (no connection): nothing started, and the next check tries again after a wait.
-        if (await stillCurrent(gen)) {
+        if (look) console.error(err);
+        else if (await stillCurrent(gen)) {
           autoRetry.failed();
           setNotice({ background: syncFailedNotice(latestData.current?.collection?.discogs_username ?? undefined, errorMsg(err, msg("notices.discogsDown"))) });
         }
@@ -1093,52 +1097,80 @@ export function useShelfApp(startParam: string | null) {
   // The six-hour rule holds while the tab stays open: when it comes back into
   // view, gets focus, or every few minutes, data older than six hours is
   // updated (the owner's collection syncs, the browser demo is fetched again).
+  // Signed in, coming back into view also looks at the account, whatever the
+  // age of what's on screen: its collection may have been replaced in another
+  // tab or on another device, and what's done here would apply to that one.
   const statusRef = useRef(status);
   useEffect(() => {
     statusRef.current = status;
   }, [status]);
   const lastFreshnessCheck = useRef(0);
-  const checkFreshness = useCallback(() => {
-    const current = latestData.current;
-    // Not while a sync runs or starts, or a save is on its way.
-    if (!current || statusRef.current.kind !== "ready" || syncs.busy || saves.busy) return;
-    const now = Date.now();
-    // At most once a minute (focus and visibility often fire together), and after a failed update only once its
-    // wait is over.
-    if (now - lastFreshnessCheck.current < 60_000 || !autoRetry.due(now)) return;
-    const lost = lostJob.current;
-    if (lost) {
-      // A sync whose connection dropped goes on from the job it saved, not from page 1: the connection may be back
-      // without the browser saying so. (An import on the import screen waits for its "Try again".)
-      if (lost.options.background) {
-        lastFreshnessCheck.current = now;
-        resumeImport();
+  const lastLook = useRef(0);
+  // Whose screen this is once their boot has run: until then, what's on screen is still the previous one's.
+  const screenOwner = mode === "remote" ? `remote:${userId}` : mode;
+  /** `shown`: the tab came back into view (focus, visibility, or Next showing this page again), not the timer. */
+  const checkFreshness = useCallback(
+    (shown: boolean) => {
+      const current = latestData.current;
+      // Not while a sync runs or starts, or a save is on its way, nor before the boot of whoever has the tab now.
+      if (!current || statusRef.current.kind !== "ready" || syncs.busy || saves.busy || started.current !== screenOwner) return;
+      const now = Date.now();
+      // An update at most once a minute (focus and visibility often fire together), and after a failed one only once
+      // its wait is over.
+      const due = now - lastFreshnessCheck.current >= 60_000 && autoRetry.due(now);
+      const lost = lostJob.current;
+      if (lost) {
+        // A sync whose connection dropped goes on from the job it saved, not from page 1: the connection may be back
+        // without the browser saying so. (An import on the import screen waits for its "Try again".)
+        if (due && lost.options.background) {
+          lastFreshnessCheck.current = now;
+          resumeImport();
+        }
+        return;
       }
-      return;
-    }
-    if (mode === "local" && isStale(current.fetchedAt)) {
-      lastFreshnessCheck.current = Date.now();
-      const snapshot = loadLocal();
-      if (snapshot) void refreshLocalDemo(snapshot);
-    } else if (mode === "remote" && supabase && current.collection && isStale(current.collection.last_synced_at)) {
-      lastFreshnessCheck.current = Date.now();
-      // What the account has now: the collection on screen may have been replaced elsewhere.
-      void syncAccount(supabase, false);
-    }
-  }, [mode, supabase, refreshLocalDemo, syncAccount, resumeImport, syncs, saves, autoRetry]);
+      if (mode === "local") {
+        if (!due || !isStale(current.fetchedAt)) return;
+        lastFreshnessCheck.current = now;
+        const snapshot = loadLocal();
+        if (snapshot) void refreshLocalDemo(snapshot);
+      } else if (mode === "remote" && supabase && current.collection) {
+        if (due && isStale(current.collection.last_synced_at)) {
+          lastFreshnessCheck.current = now;
+          lastLook.current = now;
+          // What the account has now: the collection on screen may have been replaced elsewhere.
+          void syncAccount(supabase, false);
+        } else if (shown && now - lastLook.current >= 60_000) {
+          // A light look (the collection and any running import), at most once a minute: shown quietly when it changed.
+          lastLook.current = now;
+          void syncAccount(supabase, false, { mayStart: due });
+        }
+      }
+    },
+    [mode, screenOwner, supabase, refreshLocalDemo, syncAccount, resumeImport, syncs, saves, autoRetry],
+  );
+  // The times the page was left that this tab has already come back from.
+  const hidesSeen = useRef(0);
   useEffect(() => {
+    const onFocus = () => checkFreshness(true);
     const onVisible = () => {
-      if (document.visibilityState === "visible") checkFreshness();
+      if (document.visibilityState === "visible") checkFreshness(true);
     };
+    const onTimer = () => checkFreshness(false);
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", checkFreshness);
-    const timer = setInterval(checkFreshness, FRESHNESS_CHECK_MS);
+    window.addEventListener("focus", onFocus);
+    const timer = setInterval(onTimer, FRESHNESS_CHECK_MS);
+    // Next showing this page again (the brand link, then Back) is coming back into view too, with no event to say so:
+    // checked once what was waiting while it was hidden has gone on.
+    const back = onScreen.hides !== hidesSeen.current;
+    hidesSeen.current = onScreen.hides;
+    const shown = back ? setTimeout(onFocus, 0) : undefined;
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("focus", checkFreshness);
+      window.removeEventListener("focus", onFocus);
       clearInterval(timer);
+      clearTimeout(shown);
     };
-  }, [checkFreshness]);
+  }, [checkFreshness, onScreen]);
 
   // ------------------------------------------------------------ boot
   // Signed out once Clerk knows: a pending import from an earlier page had its sign-up closed without an account.

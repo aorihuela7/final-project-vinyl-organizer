@@ -1227,3 +1227,69 @@ describe("a save whose answer comes after the tab changed hands", () => {
     app.unmount();
   });
 });
+
+describe("a tab whose collection was replaced elsewhere while its copy is still fresh", () => {
+  /** Another device started from scratch a minute after this tab opened: a new collection, freshly synced. */
+  const replacedElsewhere = () =>
+    account({ id: "c2", source: "discogs", discogs_username: "aorihuelam", last_synced_at: at(60_000) }, { records: [record(1, "added")] });
+
+  it("shows the account's new collection, quietly, when the tab gets focus", async () => {
+    env.account.state = ownCollection();
+    const app = open();
+    await settle();
+    expect(app.result().data?.collection?.discogs_username).toBe("alice-records");
+    env.account.state = replacedElsewhere();
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    browser.window.dispatchEvent(new Event("focus"));
+    await settle();
+    expect(app.result().data?.collection?.discogs_username).toBe("aorihuelam");
+    expect(app.result().data?.records).toHaveLength(1);
+    expect(app.result().notice).toBeNull();
+    // Still within six hours: nothing to update from Discogs.
+    expect(browser.bodies("/api/import/start")).toEqual([]);
+    app.unmount();
+  });
+
+  it("looks at most once a minute, and says nothing when it can't look", async () => {
+    // Every record on its shelf: the boot has nothing to place, so nothing to say.
+    const own = ownCollection();
+    env.account.state = { ...own, placement: computeInitial(own.records, own.config!).byPosition };
+    const app = open();
+    await settle();
+    const looks = vi.mocked(remote.loadSyncState);
+    looks.mockClear();
+    browser.window.dispatchEvent(new Event("focus"));
+    browser.document.visibilityState = "hidden";
+    browser.document.visibilityState = "visible";
+    browser.document.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    expect(looks).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(30_000);
+    browser.window.dispatchEvent(new Event("focus"));
+    await settle();
+    expect(looks).toHaveBeenCalledTimes(1);
+    // A minute later, offline: nothing is said, nothing was due.
+    looks.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await vi.advanceTimersByTimeAsync(31_000);
+    browser.window.dispatchEvent(new Event("focus"));
+    await settle();
+    expect(looks).toHaveBeenCalledTimes(2);
+    expect(app.result().notice).toBeNull();
+    expect(app.result().data?.collection?.discogs_username).toBe("alice-records");
+    app.unmount();
+  });
+
+  it("looks when Next shows the page again, which no focus event says", async () => {
+    env.account.state = ownCollection();
+    const app = open();
+    await settle();
+    // The brand link, a while on the landing page, then Back.
+    app.hide();
+    env.account.state = replacedElsewhere();
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    app.show();
+    await settle();
+    expect(app.result().data?.collection?.discogs_username).toBe("aorihuelam");
+    app.unmount();
+  });
+});
