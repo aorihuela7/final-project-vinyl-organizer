@@ -179,7 +179,7 @@ export function GuestShelf({ token }: { token: string }) {
       {touring && <TourOverlay steps={tourSteps} onEnd={endTour} onStep={setTourStep} />}
       <div>
         <h1 className="font-display text-brand text-ink">{t("guest.title")}</h1>
-        <p className="text-sm text-muted">{t("guest.intro")}</p>
+        <p className="mt-1 text-sm text-muted">{t("guest.intro")}</p>
       </div>
       <Banner>{t("guest.readOnly")}</Banner>
       <div data-tour="search">

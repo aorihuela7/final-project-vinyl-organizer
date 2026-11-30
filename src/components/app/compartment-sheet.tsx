@@ -67,7 +67,7 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
   return (
     <Sheet bare wide title={title} labelledBy="compartment-title" onClose={onClose}>
       <div className="flex flex-col gap-4 pb-4">
-        <header className="surface-walnut flex flex-col gap-3 px-4 pt-3 pb-4">
+        <header className="surface-walnut flex flex-col gap-3 px-[18px] pt-3 pb-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 id="compartment-title" className="font-display text-lg leading-tight">
@@ -125,7 +125,7 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
           {records.length > 0 && <p className="hidden text-center text-xs text-on-walnut/80 sm:block">{t("compartment.drawingHint")}</p>}
         </header>
 
-        <div className="flex flex-col gap-3 px-4">
+        <div className="flex flex-col gap-3 px-[18px]">
           {over && <Banner tone="warning">{t("compartment.over")}</Banner>}
 
           {records.length === 0 ? (

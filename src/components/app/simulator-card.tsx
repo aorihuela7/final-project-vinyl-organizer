@@ -6,7 +6,7 @@ import { toLayoutRecord, toShelfSpecs, toSortSettings, type ShelfConfig, type St
 import { simulatorDetails, simulatorVerdict, type SimulatorScenario } from "@/lib/shelf/simulator-summary";
 import { renderMsg } from "@/i18n/core";
 import { useI18n } from "@/i18n/client";
-import { btnPrimarySm, card, select } from "../ui";
+import { btnPrimary, card, select } from "../ui";
 
 const PURCHASES = 100;
 
@@ -63,7 +63,8 @@ export function SimulatorCard({ records, config }: { records: StoredRecord[]; co
             ))}
           </select>
         </label>
-        <button type="button" onClick={run} disabled={running || records.length === 0} className={btnPrimarySm}>
+        {/* As tall as the select next to it, like Import next to its field. */}
+        <button type="button" onClick={run} disabled={running || records.length === 0} className={btnPrimary}>
           {running ? t("simulator.running") : t("simulator.run", { count: PURCHASES })}
         </button>
       </div>

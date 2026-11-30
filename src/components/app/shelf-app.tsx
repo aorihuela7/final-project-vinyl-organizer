@@ -502,7 +502,7 @@ export function ShelfApp() {
         <div className="flex flex-col gap-3">
           <div>
             <h1 className="font-display text-brand text-ink">{t("app.buildTitle")}</h1>
-            <p className="text-sm text-muted">{data.records.length === 0 ? t("app.buildTextEmpty") : t("app.buildText", { count: data.records.length })}</p>
+            <p className="mt-1 text-sm text-muted">{data.records.length === 0 ? t("app.buildTextEmpty") : t("app.buildText", { count: data.records.length })}</p>
           </div>
           <SetupView
             app={app}
