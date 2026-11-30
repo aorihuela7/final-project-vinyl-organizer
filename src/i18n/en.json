@@ -697,7 +697,7 @@
       },
       "rail": {
         "title": "The brass rail",
-        "text": "The whole collection from start to end. Tap or click {part} to jump there, or drag the mustard marker and let go to open the record there."
+        "text": "The whole collection from start to end. Tap or click {part} to jump there. Drag the marker and let go to open the record at that spot, or use the arrow keys and press Enter. Until you pick a record, the marker is brass and waits at the left end."
       },
       "compartment": {
         "title": "A compartment",

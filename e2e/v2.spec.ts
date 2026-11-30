@@ -30,7 +30,9 @@ test("the tour is offered on the first demo visit and walks through seven steps"
       // The record shown just before is marked, so the rail's marker is there to explain, and how to use it is said.
       await expect(marker).toHaveCount(1);
       await expect(foundSlot).toHaveCount(1);
-      await expect(step.getByText("Tap or click a letter to jump there, or drag the mustard marker and let go to open the record there.")).toBeVisible();
+      await expect(step.getByText("Tap or click a letter to jump there. Drag the marker and let go to open the record at that spot, or use the arrow keys and press Enter.", { exact: false })).toBeVisible();
+      // Outside the tour no record is picked: the step says what the parked brass marker is.
+      await expect(step.getByText("Until you pick a record, the marker is brass and waits at the left end.", { exact: false })).toBeVisible();
     }
     await step.getByRole("button", { name: i === 7 ? "Done" : "Next" }).click();
   }

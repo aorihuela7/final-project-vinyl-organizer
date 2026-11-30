@@ -697,7 +697,7 @@
       },
       "rail": {
         "title": "O trilho de latão",
-        "text": "A coleção inteira, do começo ao fim. Toque ou clique em {part} para ir até lá, ou arraste o marcador mostarda e solte para abrir o disco que está ali."
+        "text": "A coleção inteira, do começo ao fim. Toque ou clique em {part} para ir até lá. Arraste o marcador e solte para abrir o disco que está ali, ou use as setas e pressione Enter. Enquanto você não escolhe um disco, o marcador é de latão e fica no começo do trilho."
       },
       "compartment": {
         "title": "Um nicho",

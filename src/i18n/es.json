@@ -697,7 +697,7 @@
       },
       "rail": {
         "title": "El riel de latón",
-        "text": "Toda la colección de principio a fin. Toca o haz clic en {part} para ir ahí, o arrastra el marcador mostaza y suéltalo para abrir el disco que está en ese lugar."
+        "text": "Toda la colección de principio a fin. Toca o haz clic en {part} para ir ahí. Arrastra el marcador y suéltalo para abrir el disco que está en ese lugar, o usa las flechas y presiona Enter. Mientras no elijas un disco, el marcador es de latón y espera al principio del riel."
       },
       "compartment": {
         "title": "Un compartimiento",
