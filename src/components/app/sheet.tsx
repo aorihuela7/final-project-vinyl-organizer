@@ -2,12 +2,15 @@
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/client";
+import { WalnutBand, btnCloseOnWalnut } from "../ui";
 import { sheetTab, type SheetSpot } from "./sheet-tab";
 
 /**
  * A bottom sheet on phones, a centered panel on larger screens. Escape and the
  * backdrop close it; focus stays inside while it's open and returns after.
- * `bare` drops the header so the content brings its own (the record card's walnut band).
+ * Its header is a walnut band with the title and an outlined Close pill, the
+ * same as the record card's and the compartment view's, so every dialog looks
+ * alike. `bare` drops it so the content brings its own (those two bands).
  * `labelledBy` names the dialog: one id, or several (a bare sheet named by its
  * content's title and its place); without it the header's title names it.
  * `locked` keeps it open while something in it finishes (a save): Escape and
@@ -131,23 +134,17 @@ export function Sheet({
         className={`relative flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[10px] bg-paper shadow-sheet outline-none sm:rounded-card ${wide ? "sm:max-w-3xl" : ""}`}
       >
         {!bare && (
-          <div className="flex items-start justify-between gap-3 border-b border-rule px-4 py-3">
-            <h2 id={titleId} className="min-w-0 font-display text-xl text-ink">
+          <WalnutBand className="flex items-center justify-between gap-3">
+            <h2 id={titleId} className="min-w-0 font-display text-lg leading-tight">
               {title}
             </h2>
-            {/* 44 px tall for a finger, reaching into the header's padding so the header keeps its height. */}
-            <button
-              type="button"
-              disabled={locked}
-              onClick={onClose}
-              className="-my-2 -mr-1 min-h-11 shrink-0 rounded-pill px-3 py-1 text-sm font-semibold text-ink hover:bg-ink/5 disabled:opacity-50"
-            >
+            <button type="button" disabled={locked} onClick={onClose} className={btnCloseOnWalnut}>
               {t("common.close")}
             </button>
-          </div>
+          </WalnutBand>
         )}
         {/* Never sideways: content wider than the sheet is a bug, and this keeps it from panning the whole sheet. */}
-        <div className={`overflow-x-hidden overflow-y-auto overscroll-contain ${bare ? "" : "px-4 py-4"}`}>{children}</div>
+        <div className={`overflow-x-hidden overflow-y-auto overscroll-contain ${bare ? "" : "px-[18px] py-4"}`}>{children}</div>
       </div>
     </div>
   );

@@ -9,7 +9,7 @@ import { compartmentAspect } from "@/lib/shelf/templates";
 import { plateLabels } from "@/lib/visual/plates";
 import { genreName } from "@/i18n/core";
 import { useI18n } from "@/i18n/client";
-import { Banner } from "../ui";
+import { Banner, btnCloseOnWalnut } from "../ui";
 import { CompartmentDrawing } from "./compartment-drawing";
 import { DiscogsAttribution } from "./discogs-attribution";
 import { CountBadge } from "./furniture";
@@ -83,7 +83,7 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
                 </span>
               </p>
             </div>
-            <button type="button" onClick={onClose} className="min-h-11 shrink-0 rounded-pill border border-on-walnut/60 px-3 py-1 text-sm font-semibold text-on-walnut hover:bg-on-walnut/10">
+            <button type="button" onClick={onClose} className={btnCloseOnWalnut}>
               {t("common.close")}
             </button>
           </div>

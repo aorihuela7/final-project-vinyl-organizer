@@ -39,6 +39,14 @@ export const btnSecondarySmWrap = `${secondarySm} max-w-full [overflow-wrap:anyw
 /** Destructive actions (replace a collection): an outlined danger pill, never the ink primary. */
 export const btnDangerSm = `inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border border-danger bg-transparent px-4 py-1.5 text-sm font-semibold text-danger hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50 ${hitArea}`;
 
+/**
+ * Close in a dialog's walnut band (every sheet, the record card, the
+ * compartment view): an outlined pill in the band's light color, 44 px tall
+ * for a finger.
+ */
+export const btnCloseOnWalnut =
+  "min-h-11 shrink-0 rounded-pill border border-on-walnut/60 px-3 py-1 text-sm font-semibold text-on-walnut hover:bg-on-walnut/10 disabled:cursor-not-allowed disabled:opacity-50";
+
 /** A quiet text button (Undo, ✕): small on screen, a 44 px tap area on phones. */
 export const btnText = `rounded-pill px-2 py-1 text-sm font-semibold text-ink underline-offset-2 hover:underline disabled:opacity-50 ${hitArea}`;
 
@@ -73,7 +81,7 @@ export function Banner({
   );
 }
 
-/** The walnut band used as a card header (record detail, tour). */
+/** The walnut band used as a dialog's or a card's header (every sheet, the record card). */
 export function WalnutBand({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <div className={`surface-walnut px-[18px] py-3 ${className}`}>{children}</div>;
 }

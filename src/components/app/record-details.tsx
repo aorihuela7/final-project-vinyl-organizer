@@ -14,7 +14,7 @@ import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { OutBanner, TakeOutChooser } from "./temporary";
 import { genreName } from "@/i18n/core";
 import { useI18n } from "@/i18n/client";
-import { Banner, btnPrimarySm, btnSecondarySm, card } from "../ui";
+import { Banner, btnCloseOnWalnut, btnPrimarySm, btnSecondarySm, card } from "../ui";
 import { CompartmentDrawing } from "./compartment-drawing";
 import { Cover } from "./cover";
 import { DiscogsAttribution } from "./discogs-attribution";
@@ -159,7 +159,7 @@ export function RecordCard({
           </p>
         </div>
         {onClose && (
-          <button type="button" onClick={onClose} className="min-h-11 shrink-0 rounded-pill border border-on-walnut/60 px-3 py-1 text-sm font-semibold text-on-walnut hover:bg-on-walnut/10">
+          <button type="button" onClick={onClose} className={btnCloseOnWalnut}>
             {t("common.close")}
           </button>
         )}
