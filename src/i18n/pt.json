@@ -892,12 +892,24 @@
     "passwordSubtitle": "Digite a senha da sua conta.",
     "otherMethod": "Usar outro método",
     "continueWith": "Continuar com {provider}",
+    "lastUsed": "Usado da última vez",
     "or": "ou",
     "emailLabel": "E-mail",
     "emailPlaceholder": "Digite seu e-mail",
     "passwordLabel": "Senha",
     "passwordPlaceholder": "Digite sua senha",
     "newPasswordPlaceholder": "Crie uma senha",
+    "passwordRules": {
+      "prefix": "Sua senha deve ter",
+      "minLength": "{length} caracteres ou mais",
+      "maxLength": "menos de {length} caracteres",
+      "number": "um número",
+      "lowercase": "uma letra minúscula",
+      "uppercase": "uma letra maiúscula",
+      "special": "um caractere especial",
+      "good": "Sua senha atende a todos os requisitos.",
+      "tooShort": "Sua senha é curta demais."
+    },
     "showPassword": "Mostrar a senha",
     "hidePassword": "Ocultar a senha",
     "forgotPassword": "Esqueceu a senha?",
@@ -911,7 +923,8 @@
       "wrongPassword": "A senha está incorreta. Tente de novo ou use outro método.",
       "emailTaken": "Esse e-mail já tem uma conta. Tente outro.",
       "emailInvalid": "Digite um e-mail válido.",
-      "breachedPassword": "Esta senha apareceu em um vazamento de dados e não pode ser usada. Tente outra."
+      "breachedPassword": "Esta senha apareceu em um vazamento de dados e não pode ser usada. Tente outra.",
+      "breachedPasswordSignIn": "Esta senha apareceu em um vazamento de dados e não pode ser usada. Redefina sua senha."
     }
   }
 }

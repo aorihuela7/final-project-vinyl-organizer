@@ -10,9 +10,10 @@ import { LOCALE_TAGS, translator, type Locale } from "./core";
 
 export type ClerkLocalization = NonNullable<Parameters<typeof ClerkProvider>[0]["localization"]>;
 
-/** Clerk fills these in itself; the dictionaries use {app} and {provider} like every other string. */
+/** Clerk fills these in itself; the dictionaries use {app}, {provider} and {length} like every other string. */
 const CLERK_APP_NAME = "{{applicationName}}";
 const CLERK_PROVIDER = "{{provider|titleize}}";
+const CLERK_LENGTH = "{{length}}";
 
 export function clerkLocalization(locale: Locale): ClerkLocalization {
   const { t } = translator(locale);
@@ -22,6 +23,7 @@ export function clerkLocalization(locale: Locale): ClerkLocalization {
     locale: LOCALE_TAGS[locale],
     dividerText: t("clerk.or"),
     socialButtonsBlockButton: t("clerk.continueWith", { provider: CLERK_PROVIDER }),
+    lastAuthenticationStrategy: t("clerk.lastUsed"),
     formFieldLabel__emailAddress: t("clerk.emailLabel"),
     formFieldLabel__password: t("clerk.passwordLabel"),
     formFieldInputPlaceholder__emailAddress: t("clerk.emailPlaceholder"),
@@ -55,6 +57,20 @@ export function clerkLocalization(locale: Locale): ClerkLocalization {
       form_identifier_exists__email_address: t("clerk.errors.emailTaken"),
       form_param_format_invalid__email_address: t("clerk.errors.emailInvalid"),
       form_password_pwned: t("clerk.errors.breachedPassword"),
+      form_password_pwned__sign_in: t("clerk.errors.breachedPasswordSignIn"),
+      form_password_length_too_short: t("clerk.passwordRules.tooShort"),
+      // The hint under the password while it's typed: the prefix, then each rule the password misses, joined as a
+      // list in the page's language ("Tu contraseña debe tener 15 caracteres o más."); then the line once it passes.
+      passwordComplexity: {
+        sentencePrefix: t("clerk.passwordRules.prefix"),
+        minimumLength: t("clerk.passwordRules.minLength", { length: CLERK_LENGTH }),
+        maximumLength: t("clerk.passwordRules.maxLength", { length: CLERK_LENGTH }),
+        requireNumbers: t("clerk.passwordRules.number"),
+        requireLowercase: t("clerk.passwordRules.lowercase"),
+        requireUppercase: t("clerk.passwordRules.uppercase"),
+        requireSpecialCharacter: t("clerk.passwordRules.special"),
+      },
+      zxcvbn: { goodPassword: t("clerk.passwordRules.good") },
     },
   };
 }

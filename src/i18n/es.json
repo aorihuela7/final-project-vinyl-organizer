@@ -892,12 +892,24 @@
     "passwordSubtitle": "Escribe la contraseña de tu cuenta.",
     "otherMethod": "Usar otro método",
     "continueWith": "Continuar con {provider}",
+    "lastUsed": "Usado la última vez",
     "or": "o",
     "emailLabel": "Correo electrónico",
     "emailPlaceholder": "Escribe tu correo electrónico",
     "passwordLabel": "Contraseña",
     "passwordPlaceholder": "Escribe tu contraseña",
     "newPasswordPlaceholder": "Crea una contraseña",
+    "passwordRules": {
+      "prefix": "Tu contraseña debe tener",
+      "minLength": "{length} caracteres o más",
+      "maxLength": "menos de {length} caracteres",
+      "number": "un número",
+      "lowercase": "una letra minúscula",
+      "uppercase": "una letra mayúscula",
+      "special": "un carácter especial",
+      "good": "Tu contraseña cumple con todos los requisitos.",
+      "tooShort": "Tu contraseña es demasiado corta."
+    },
     "showPassword": "Mostrar la contraseña",
     "hidePassword": "Ocultar la contraseña",
     "forgotPassword": "¿Olvidaste tu contraseña?",
@@ -911,7 +923,8 @@
       "wrongPassword": "La contraseña no es correcta. Inténtalo de nuevo o usa otro método.",
       "emailTaken": "Ese correo electrónico ya tiene una cuenta. Prueba con otro.",
       "emailInvalid": "Escribe un correo electrónico válido.",
-      "breachedPassword": "Esta contraseña apareció en una filtración de datos y no se puede usar. Prueba con otra."
+      "breachedPassword": "Esta contraseña apareció en una filtración de datos y no se puede usar. Prueba con otra.",
+      "breachedPasswordSignIn": "Esta contraseña apareció en una filtración de datos y no se puede usar. Restablece tu contraseña."
     }
   }
 }

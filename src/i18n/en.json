@@ -892,12 +892,24 @@
     "passwordSubtitle": "Enter the password associated with your account",
     "otherMethod": "Use another method",
     "continueWith": "Continue with {provider}",
+    "lastUsed": "Last used",
     "or": "or",
     "emailLabel": "Email address",
     "emailPlaceholder": "Enter your email address",
     "passwordLabel": "Password",
     "passwordPlaceholder": "Enter your password",
     "newPasswordPlaceholder": "Create a password",
+    "passwordRules": {
+      "prefix": "Your password must contain",
+      "minLength": "{length} or more characters",
+      "maxLength": "less than {length} characters",
+      "number": "a number",
+      "lowercase": "a lowercase letter",
+      "uppercase": "an uppercase letter",
+      "special": "a special character",
+      "good": "Your password meets all the necessary requirements.",
+      "tooShort": "Your password is too short."
+    },
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "forgotPassword": "Forgot password?",
@@ -911,7 +923,8 @@
       "wrongPassword": "Password is incorrect. Try again, or use another method.",
       "emailTaken": "That email address is taken. Please try another.",
       "emailInvalid": "Email address must be a valid email address.",
-      "breachedPassword": "This password has been found as part of a breach and can not be used, please try another password instead."
+      "breachedPassword": "This password has been found as part of a breach and can not be used, please try another password instead.",
+      "breachedPasswordSignIn": "This password has been found as part of a breach and can not be used, please reset your password."
     }
   }
 }

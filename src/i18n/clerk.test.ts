@@ -25,4 +25,24 @@ describe("clerkLocalization", () => {
     expect(clerkLocalization("es").signIn?.start?.title).toBe("Inicia sesión en {{applicationName}}");
     expect(clerkLocalization("pt").socialButtonsBlockButton).toBe("Continuar com {{provider|titleize}}");
   });
+
+  it("says the password's rules in Spanish and Portuguese while it's typed, with the length left for Clerk", () => {
+    // Clerk writes the prefix, then the rules the password misses as a list, then a full stop.
+    expect(clerkLocalization("es").unstable__errors?.passwordComplexity).toEqual({
+      sentencePrefix: "Tu contraseña debe tener",
+      minimumLength: "{{length}} caracteres o más",
+      maximumLength: "menos de {{length}} caracteres",
+      requireNumbers: "un número",
+      requireLowercase: "una letra minúscula",
+      requireUppercase: "una letra mayúscula",
+      requireSpecialCharacter: "un carácter especial",
+    });
+    expect(clerkLocalization("es").unstable__errors?.zxcvbn?.goodPassword).toBe("Tu contraseña cumple con todos los requisitos.");
+    const pt = clerkLocalization("pt").unstable__errors;
+    expect(pt?.passwordComplexity?.sentencePrefix).toBe("Sua senha deve ter");
+    expect(pt?.passwordComplexity?.minimumLength).toBe("{{length}} caracteres ou mais");
+    expect(pt?.zxcvbn?.goodPassword).toBe("Sua senha atende a todos os requisitos.");
+    expect(pt?.form_password_pwned__sign_in).toBe("Esta senha apareceu em um vazamento de dados e não pode ser usada. Redefina sua senha.");
+    expect(clerkLocalization("pt").lastAuthenticationStrategy).toBe("Usado da última vez");
+  });
 });
