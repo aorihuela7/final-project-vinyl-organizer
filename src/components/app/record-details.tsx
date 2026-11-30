@@ -52,7 +52,7 @@ type CardProps = {
   onShowOnMap?: () => void;
   /** A neighbor picked; `keyboard`: with Enter or Space (the new card's heading can take focus, as the old card is gone). */
   onPickRecord?: (id: string, keyboard: boolean) => void;
-  /** In a sheet: a close button in the walnut band, which is also the sheet's handle area. */
+  /** In a sheet: Close in the walnut band. */
   onClose?: () => void;
   headingId?: string;
   /** Temporary locations: where the record is if it's out, and the places to take it to. Both resolve to whether it worked. */
@@ -142,7 +142,6 @@ export function RecordCard({
     <article ref={root} className={`${card} grid gap-3.5 overflow-hidden pb-[18px]`} aria-labelledby={recordCardLabelledBy(headingId)} data-record-card>
       <header className="surface-walnut flex items-start justify-between gap-3 px-[18px] py-3">
         <div className="min-w-0">
-          {onClose && <span aria-hidden className="mx-auto mb-2 block h-1 w-10 rounded-pill bg-on-walnut/40 sm:hidden" />}
           {/* Takes focus after a pick made with the keyboard (focusRecordCard): marked with a mustard underline, not a frame around the band. */}
           <h2
             id={headingId}

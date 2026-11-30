@@ -70,7 +70,6 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
         <header className="surface-walnut flex flex-col gap-3 px-4 pt-3 pb-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <span aria-hidden className="mx-auto mb-2 block h-1 w-10 rounded-pill bg-on-walnut/40 sm:hidden" />
               <h2 id="compartment-title" className="font-display text-xl leading-tight">
                 {title}
               </h2>
