@@ -176,6 +176,10 @@ test("sign-up and sign-in speak the visitor's language, and follow a language ch
   await page.locator("header").getByRole("button", { name: "Sign up" }).click();
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Save your shelf and open it on any device.")).toBeVisible();
+  // Dressed like the app's own forms: the title in the display face, pill fields, and a pill button.
+  await expect(page.getByRole("heading", { name: "Create your account" })).toHaveCSS("font-family", /Belleza/);
+  await expect(page.getByLabel("Email address")).toHaveCSS("border-radius", "999px");
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toHaveCSS("border-radius", "999px");
 });
 
 test("page titles follow the language", async ({ page }, testInfo) => {
