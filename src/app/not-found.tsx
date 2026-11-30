@@ -1,6 +1,13 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { getTranslator } from "@/i18n/server";
 import { btnPrimary } from "@/components/ui";
+
+/** The tab says what the page says, in the visitor's language, like every other page. */
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getTranslator();
+  return { title: t("notFound.title") };
+}
 
 export default async function NotFound() {
   const { t } = await getTranslator();
