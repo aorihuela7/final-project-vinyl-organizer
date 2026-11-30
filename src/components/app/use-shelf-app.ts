@@ -14,7 +14,7 @@ import { knownSignedOut } from "@/lib/auth-hint";
 import { useClerkFailed } from "../use-clerk-failed";
 import { NO_NOTICES, noticeSlots, type NoticeAction, type NoticeSlots } from "@/lib/notice-queue";
 import { needsRelayout, newSince, placeNewRecords, placeNewRecordsOnce, type WorkedOut } from "@/lib/shelf/place-new";
-import { addedNotice, summarizeInsert } from "@/lib/shelf/insert-summary";
+import { addedNotice, pushedOffNamed, summarizeInsert } from "@/lib/shelf/insert-summary";
 import { msg, type Msg } from "@/i18n/core";
 import { ApiError, apiError, errorReason, importFailure, replacementFailure, retryDelay } from "@/lib/errors";
 import { unlessGoneTwice } from "@/lib/discogs/gone";
@@ -111,10 +111,12 @@ export type LayoutUndo = MapUndo & { owner: string | null };
  * demoReady: the browser demo just loaded; it's shown inside the demo's banner, not as a strip of its own.
  * also: a second thing the same update has to say, under the first (records added by hand gone from Discogs): one
  * notice waits at most, so two notices would drop one.
+ * releaseId: the release of the record the message names by title, for the "Data provided by Discogs" next to it.
  */
 export type Notice = {
   tone: "info" | "success" | "warning";
   msg: Msg;
+  releaseId?: number;
   moves?: Move[];
   undo?: { recordId: string; moves: Move[] };
   undoLayout?: LayoutUndo;
@@ -1704,9 +1706,11 @@ export function useShelfApp(startParam: string | null) {
         // The truth about what happened: no room for it, a record pushed off the shelves, or the moves it takes.
         const summary = summarizeInsert(result, stored.id);
         const titleOf = (id: string) => data.records.find((r) => r.id === id)?.title ?? "";
+        const named = pushedOffNamed(summary);
         setNotice({
           tone: summary.placed && summary.pushedOff.length === 0 ? "success" : "warning",
           msg: addedNotice(summary, titleOf),
+          releaseId: named === null ? undefined : data.records.find((r) => r.id === named)?.discogs_release_id,
           moves: result.moves,
           undo: { recordId: stored.id, moves: result.moves },
         });
@@ -1767,6 +1771,7 @@ export function useShelfApp(startParam: string | null) {
                 msg(current.collection?.source === "discogs" && isZeroStart(current.collection.discogs_username) ? "notices.removedScratch" : "notices.removed", {
                   title: record.title,
                 }),
+          releaseId: record.discogs_release_id,
           moves: back.length > 0 ? back : undefined,
         });
         return true;

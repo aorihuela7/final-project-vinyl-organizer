@@ -651,6 +651,19 @@ describe("a record added by hand", () => {
     app.unmount();
   });
 
+  it("names the release of the record its notice talks about, for the Discogs link next to it", async () => {
+    env.auth = signedOut();
+    browser.answer((path) => (path === "/api/demo" ? json(demoPayload(3)) : undefined));
+    const app = open("demo");
+    await settle();
+    const added = await app.result().addRecord(input(), at(0));
+    await settle();
+    expect(await app.result().removeRecord(added!.stored.id)).toBe(true);
+    await settle();
+    expect(app.result().notice).toMatchObject({ msg: { key: "notices.removed", vars: { title: "Title 77" } }, releaseId: 777 });
+    app.unmount();
+  });
+
   it("in the browser demo, makes the demo count as old as the record's data", async () => {
     env.auth = signedOut();
     browser.answer((path) => (path === "/api/demo" ? json({ ...demoPayload(3), fetchedAt: at(0) }) : undefined));

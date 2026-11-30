@@ -35,6 +35,8 @@ import { SetupView, type PreparedShelf, type SetupDraft } from "./setup-view";
 import { Sheet } from "./sheet";
 import { AddRecord, type ChosenRecord } from "./add-record";
 import { MoveList, SingleMove } from "./move-list";
+import { DiscogsAttribution } from "./discogs-attribution";
+import { attributionHref, noticeReleases } from "@/lib/discogs/attribution";
 import { CollectionPanel } from "./collection-panel";
 import { useShelfApp, type Notice } from "./use-shelf-app";
 import { useTourParam } from "./use-tour-param";
@@ -380,12 +382,13 @@ export function ShelfApp() {
     const record = chosen?.record ?? null;
     const n = data.records.filter((r) => groupOf(r) === media).length + (record ? 1 : 0);
     const again = edits ? preparedAlready(edits.config.furniture, savedConfig?.furniture ?? [], kind, media, n) : null;
-    if (again) setPrepared({ kind: again.kind, key: again.key, title: record?.title ?? null });
+    const waiting = { title: record?.title ?? null, releaseId: record?.discogs_release_id ?? null };
+    if (again) setPrepared({ kind: again.kind, key: again.key, ...waiting });
     else {
       const base = edits?.config ?? setupInitial;
       const result = prepareShelves(base.furniture, kind, media, n, suggestedNames);
       setSetupDraft({ base: draftBase, config: { ...base, furniture: result.furniture }, removed: edits?.removed ?? [] });
-      setPrepared({ kind: result.kind, key: result.key, title: record?.title ?? null });
+      setPrepared({ kind: result.kind, key: result.key, ...waiting });
     }
     setPendingAdd(chosen);
     setAdding(false);
@@ -832,6 +835,8 @@ function NoticeBar({
   // A single move is said right away; only a list waits behind "See the moves".
   const list = moves.length > 1;
   const actions = undo || list;
+  // A title or a move's record in view is Discogs data: "Data provided by Discogs" goes with it, linking to its release when it's only one.
+  const named = noticeReleases(notice, (id) => byId.get(id)?.discogs_release_id, open && list);
   return (
     <Banner tone={notice.tone === "warning" ? "warning" : "info"}>
       {/* The message and ✕ on one line; on phones the actions go under the message instead of squeezing it into a narrow column.
@@ -840,6 +845,7 @@ function NoticeBar({
         <div className="col-start-1 row-start-1">
           <p>{renderMsg(t, notice.msg)}</p>
           {moves.length === 1 && <SingleMove move={moves[0]!} byId={byId} slotName={slotName} className="mt-0.5 text-ink" />}
+          {named.length > 0 && <DiscogsAttribution href={attributionHref(named)} className="mt-0.5 inline-block" />}
           {notice.also && <p className="mt-2">{renderMsg(t, notice.also)}</p>}
         </div>
         {actions && (

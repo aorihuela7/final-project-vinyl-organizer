@@ -5,7 +5,8 @@ import { recordOfSearchResult, releaseUrl, type RecordInput, type SearchResult }
 import { buildIndex, displayArtist, locate, type Move, type ShelfMedia } from "@/lib/layout";
 import { formatLine, slotTitle } from "@/lib/shelf/describe";
 import { findOwnedCopy } from "@/lib/shelf/owned-copy";
-import { addedLine, summarizeInsert, type InsertSummary } from "@/lib/shelf/insert-summary";
+import { addedLine, pushedOffNamed, summarizeInsert, type InsertSummary } from "@/lib/shelf/insert-summary";
+import { attributionHref } from "@/lib/discogs/attribution";
 import { isZeroStart } from "@/lib/config";
 import { drawnRecord, toLayoutRecord, toSortSettings, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
 import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
@@ -318,6 +319,13 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
           .map((m) => renderMsg(t, m))
           .join(" ")
     : null;
+  // What the line names from Discogs (the record added, the one it pushed off, the moves when they're shown), for the link under it.
+  const addedReleases = (() => {
+    if (!added) return [];
+    if (added.undone) return [added.record.discogs_release_id];
+    const releaseOf = (id: string | null) => (id ? byId.get(id)?.discogs_release_id : undefined);
+    return [added.record.discogs_release_id, releaseOf(pushedOffNamed(added.summary)), ...(showMoves ? added.moves.map((m) => releaseOf(m.recordId)) : [])];
+  })();
 
   return (
     // Opened again by itself once the map is generated (the button that opened it is gone): focus goes to "+ Add a new record" after.
@@ -327,6 +335,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
           <div ref={addedLineRef}>
             <Banner tone={added.summary?.placed && added.summary.pushedOff.length === 0 ? "info" : "warning"} className="flex flex-col gap-1">
               <p>{addedText}</p>
+              <DiscogsAttribution href={attributionHref(addedReleases)} className="self-start" />
               {!added.undone && (
                 <div className="-ml-2 flex flex-wrap gap-1">
                   <button type="button" disabled={app.busy} onClick={() => void undo()} className={btnText}>

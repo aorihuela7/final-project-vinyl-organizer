@@ -27,6 +27,14 @@ export function addedNotice(summary: InsertSummary, titleOf: (id: string) => str
 }
 
 /**
+ * The record besides the new one that the notice and the line after adding
+ * name by title: the one pushed off the shelves, when it's only one.
+ */
+export function pushedOffNamed(summary: InsertSummary | null): string | null {
+  return summary?.placed && summary.pushedOff.length === 1 ? summary.pushedOff[0]! : null;
+}
+
+/**
  * The line "Add a new record" keeps at the top after adding, while the next
  * record is searched: where it went (or that there was no room), then what to
  * do on the real shelf or what fell off it.

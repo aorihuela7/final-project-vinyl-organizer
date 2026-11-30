@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { translator, renderMsg, type Msg } from "@/i18n/core";
 import { insertRecord, traverse, type LayoutRecord, type Placement, type SortSettings } from "@/lib/layout";
 import { rec, shelf } from "@/lib/layout/test-helpers";
-import { addedLine, addedNotice, summarizeInsert } from "./insert-summary";
+import { addedLine, addedNotice, pushedOffNamed, summarizeInsert } from "./insert-summary";
 import { moveLine } from "./describe";
 
 const byArtist: SortSettings = { levels: ["artist"], ignoreArticles: false };
@@ -60,6 +60,15 @@ describe("what adding a record says", () => {
     expect(summary).toEqual({ placed: true, movedCount: 2, pushedOff: ["Doors"] });
     expect(say(addedNotice(summary, titleOf))).toBe("Record added. “Doors album” no longer fits on your shelves.");
     expect(say(addedNotice({ ...summary, pushedOff: ["Doors", "Cher"] }, titleOf))).toBe("Record added. 2 records no longer fit on your shelves.");
+  });
+
+  it("knows which record it names besides the new one, for the Discogs link next to it", () => {
+    expect(pushedOffNamed({ placed: true, movedCount: 2, pushedOff: ["Doors"] })).toBe("Doors");
+    // Several are counted, not named; with no room for the new record nothing else is named; nor without a summary.
+    expect(pushedOffNamed({ placed: true, movedCount: 3, pushedOff: ["Doors", "Cher"] })).toBeNull();
+    expect(pushedOffNamed({ placed: false, movedCount: 0, pushedOff: [] })).toBeNull();
+    expect(pushedOffNamed({ placed: true, movedCount: 1, pushedOff: [] })).toBeNull();
+    expect(pushedOffNamed(null)).toBeNull();
   });
 });
 

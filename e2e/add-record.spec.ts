@@ -144,6 +144,8 @@ test("entering records in a row: the dialog stays open, says where each one went
   await add.getByRole("button", { name: /RLP 9399/ }).click();
   await add.getByRole("button", { name: "Add record" }).click();
   await expect(add.getByText("Added “Waltz For Debby” in Bench, column 1. Just put it in: 1 move.")).toBeVisible();
+  // The line names a Discogs release: its attribution links to it.
+  await expect(add.getByRole("link", { name: "Data provided by Discogs" })).toHaveAttribute("href", "https://www.discogs.com/release/900001");
   await expect(search).toHaveValue("");
   await expect(search).toBeFocused();
   await expect(add.getByRole("button", { name: "Done" })).toBeVisible();
@@ -185,6 +187,7 @@ test("entering records in a row: the dialog stays open, says where each one went
   const notice = page.getByRole("status").filter({ hasText: "Record added. Just put it in: 1 move." });
   await expect(notice.getByText("Bill Evans Trio, Waltz For Debby: goes in Bench, column 1", { exact: true })).toBeVisible();
   await expect(notice.getByRole("button", { name: "See the moves" })).toHaveCount(0);
+  await expect(notice.getByRole("link", { name: "Data provided by Discogs" })).toHaveAttribute("href", "https://www.discogs.com/release/900002");
 });
 
 test("a full shelf: adding names what would fall off, offers to make room first, and says what really happened", async ({ page }) => {
@@ -210,6 +213,9 @@ test("a full shelf: adding names what would fall off, offers to make room first,
   await add.getByRole("button", { name: "Add it anyway" }).click();
   await expect(add.getByText("Added “Sunday At The Village Vanguard” in Bench. “Kind Of Blue” no longer fits on your shelves.")).toBeVisible();
   await expect(page.getByText("Record added. “Kind Of Blue” no longer fits on your shelves.")).toBeAttached();
+  // The page's notice names the record pushed off: its attribution links to that release.
+  const pushedNotice = page.getByRole("status").filter({ hasText: "Record added. “Kind Of Blue” no longer fits on your shelves." });
+  await expect(pushedNotice.getByRole("link", { name: "Data provided by Discogs" })).toHaveAttribute("href", "https://www.discogs.com/release/500001");
   await add.getByRole("button", { name: "See the moves" }).click();
   await expect(add.getByRole("listitem").filter({ hasText: "Miles Davis, Kind Of Blue: from Bench, off the shelves (no room)" })).toBeVisible();
   const offTheShelf = page.getByText("1 record isn't on the shelf because it doesn't fit.", { exact: false });
@@ -218,6 +224,7 @@ test("a full shelf: adding names what would fall off, offers to make room first,
   // Undo takes it out again, and the record it pushed off goes back where it was: there's room for it again.
   await add.getByRole("button", { name: "Undo" }).click();
   await expect(add.getByText("Undone: “Sunday At The Village Vanguard” is off your shelf, and everything is back where it was.")).toBeVisible();
+  await expect(add.getByRole("link", { name: "Data provided by Discogs" })).toHaveAttribute("href", "https://www.discogs.com/release/910001");
   await expect(offTheShelf).toHaveCount(0);
   await expect(page.getByText("2 records, sorted by artist", { exact: false })).toBeAttached();
 
@@ -242,6 +249,9 @@ test("“Add a new record”, opened again once a bigger shelf is generated, giv
   await add.getByRole("searchbox").fill("jazz");
   await add.getByRole("button", { name: /Bill Evans/ }).press("Enter");
   await add.getByRole("button", { name: "Make the shelf bigger" }).press("Enter");
+  // Shelves & order names the record waiting for the shelf, with its Discogs attribution.
+  const ready = page.getByRole("status").filter({ hasText: "“Sunday At The Village Vanguard” opens again so you can add it." });
+  await expect(ready.getByRole("link", { name: "Data provided by Discogs" })).toHaveAttribute("href", "https://www.discogs.com/release/910001");
   await page.getByRole("button", { name: "Generate map" }).press("Enter");
   await page.getByRole("dialog").getByRole("button", { name: "Recompute" }).press("Enter");
   // It opens again by itself, with the record that was waiting: the button that opened it the first time is gone.

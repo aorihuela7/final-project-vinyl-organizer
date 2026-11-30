@@ -32,6 +32,8 @@ import type { Translator } from "@/i18n/core";
 import { genreName } from "@/i18n/core";
 import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, card, hitArea, input, select } from "../ui";
 import { Furniture, shelfCells, type CompartmentProps } from "./furniture";
+import { DiscogsAttribution } from "./discogs-attribution";
+import { releaseUrl } from "@/lib/discogs/map";
 import { Sheet } from "./sheet";
 import type { MapPreview, ShelfApp } from "./use-shelf-app";
 
@@ -143,8 +145,11 @@ export type { RemovedShelf };
  */
 export type SetupDraft = { base: string; config: ShelfConfig; removed: RemovedShelf[] };
 
-/** A shelf prepared from "Add a new record" or the map: added or made bigger, and the title of the record waiting for it, if any. */
-export type PreparedShelf = { kind: "add" | "grow"; key: string; title: string | null };
+/**
+ * A shelf prepared from "Add a new record" or the map: added or made bigger, and the record waiting for it, if any
+ * (its title, and its release for the "Data provided by Discogs" next to it).
+ */
+export type PreparedShelf = { kind: "add" | "grow"; key: string; title: string | null; releaseId: number | null };
 
 /** A new shelf's name: the template's, with its size ("Tower 1×5", "Custom shelf 3×3"). */
 function shelfName(t: Translator["t"], id: TemplateId): string {
@@ -392,9 +397,14 @@ export function SetupView({
             <Fragment key={f.key}>
               <div id="prepared-shelf" className="scroll-mt-4">
                 <Banner>
-                  {prepared.title
-                    ? t(prepared.kind === "grow" ? "builder.grownShelfReady" : "builder.newShelfReady", { title: prepared.title })
-                    : t("builder.newShelfReadyNoRecord")}
+                  {prepared.title ? (
+                    <>
+                      <p>{t(prepared.kind === "grow" ? "builder.grownShelfReady" : "builder.newShelfReady", { title: prepared.title })}</p>
+                      {prepared.releaseId !== null && <DiscogsAttribution href={releaseUrl(prepared.releaseId)} />}
+                    </>
+                  ) : (
+                    t("builder.newShelfReadyNoRecord")
+                  )}
                 </Banner>
               </div>
               {shelf}
