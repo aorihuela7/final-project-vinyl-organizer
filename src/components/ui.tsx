@@ -3,7 +3,7 @@
  * banners. Class strings rather than wrappers where a wrapper would only get
  * in the way (Clerk buttons, links, form controls).
  */
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 /**
  * Pills keep their label on one line, as in the Nogal mockup: rows of buttons
@@ -23,21 +23,21 @@ export const hitArea =
 
 /** Primary: an ink pill with paper text. */
 export const btnPrimary =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill bg-ink px-5 py-2.5 text-[15px] font-semibold text-paper hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill bg-ink px-5 py-2.5 text-[15px] font-semibold text-paper hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 
 /** Secondary: an outlined ink pill on a transparent background. */
 export const btnSecondary =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill border border-ink bg-transparent px-5 py-2.5 text-[15px] text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill border border-ink bg-transparent px-5 py-2.5 text-[15px] text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 
 /** Small variants for dense places (sheets, lists): about 32 px tall, with a 44 px tap area on phones (hitArea). */
-export const btnPrimarySm = `inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-pill bg-ink px-4 py-1.5 text-sm font-semibold text-paper hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 ${hitArea}`;
-const secondarySm = `inline-flex items-center justify-center gap-1.5 rounded-pill border border-ink bg-transparent px-4 py-1.5 text-sm text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-50 ${hitArea}`;
+export const btnPrimarySm = `inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-pill bg-ink px-4 py-1.5 text-sm font-semibold text-paper hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${hitArea}`;
+const secondarySm = `inline-flex items-center justify-center gap-1.5 rounded-pill border border-ink bg-transparent px-4 py-1.5 text-sm text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${hitArea}`;
 export const btnSecondarySm = `${secondarySm} whitespace-nowrap`;
 /** The same pill for a label in the user's own words (a place's name, up to 60 characters): it wraps instead of widening its card. */
 export const btnSecondarySmWrap = `${secondarySm} max-w-full [overflow-wrap:anywhere]`;
 
 /** Destructive actions (replace a collection): an outlined danger pill, never the ink primary. */
-export const btnDangerSm = `inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border border-danger bg-transparent px-4 py-1.5 text-sm font-semibold text-danger hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50 ${hitArea}`;
+export const btnDangerSm = `inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border border-danger bg-transparent px-4 py-1.5 text-sm font-semibold text-danger hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${hitArea}`;
 
 /**
  * Close in a dialog's walnut band (every sheet, the record card, the
@@ -45,10 +45,24 @@ export const btnDangerSm = `inline-flex items-center justify-center gap-1.5 whit
  * for a finger.
  */
 export const btnCloseOnWalnut =
-  "min-h-11 shrink-0 rounded-pill border border-on-walnut/60 px-3 py-1 text-sm font-semibold text-on-walnut hover:bg-on-walnut/10 disabled:cursor-not-allowed disabled:opacity-50";
+  "min-h-11 shrink-0 rounded-pill border border-on-walnut/60 px-3 py-1 text-sm font-semibold text-on-walnut hover:bg-on-walnut/10 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
+
+/**
+ * A button that waits for what it started (a save, a run) keeps keyboard focus: it's marked aria-disabled while it
+ * waits, looking like a disabled button (the classes above), and presses do nothing meanwhile. A disabled button
+ * would drop focus to the page, where keyboard and screen reader users lose their place.
+ */
+export function waitingButton(waiting: boolean, onPress: (e: MouseEvent<HTMLButtonElement>) => void) {
+  return {
+    "aria-disabled": waiting || undefined,
+    onClick: (e: MouseEvent<HTMLButtonElement>) => {
+      if (!waiting) onPress(e);
+    },
+  };
+}
 
 /** A quiet text button (Undo, ✕): small on screen, a 44 px tap area on phones. */
-export const btnText = `rounded-pill px-2 py-1 text-sm font-semibold text-ink underline-offset-2 hover:underline disabled:opacity-50 ${hitArea}`;
+export const btnText = `rounded-pill px-2 py-1 text-sm font-semibold text-ink underline-offset-2 hover:underline disabled:opacity-50 aria-disabled:opacity-50 ${hitArea}`;
 
 /**
  * Text and number fields: paper pills with a 1 px line. 16 px text, so a
