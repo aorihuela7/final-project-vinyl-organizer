@@ -79,6 +79,8 @@ There are three cases:
 
 The result is a list of moves ("Fleetwood Mac: C2 → C3") and their count, saved as a `layout_event`. This is the **baseline** for v2: the minimum-moves method (6b) is measured against it on the same purchases.
 
+**Undoing an addition (December 1, 2026).** "Record added" has an Undo that removes the record and reverses the insertion's moves: every record it pushed goes back where it was, including one pushed off the end of the shelves, as long as it's still where the insertion left it (or still off the shelves) and still in the collection (`undoAddMoves` in `src/lib/shelf/undo-add.ts`). The layout code itself didn't change.
+
 ## 6b. Minimum-move insertion (v2, `insert.ts` with `strategy: "minimum"`)
 
 The naive method only ever pushes forward. When the compartment is full and the nearest room is *behind* it, it still cascades all the way forward. v2 looks both ways.
@@ -92,6 +94,8 @@ The naive method only ever pushes forward. When the compartment is full and the 
 It's optimal for **one** insertion. For a sequence of purchases it's greedy: each purchase takes its cheapest plan, which isn't always the cheapest plan for all of them together.
 
 The app uses minimum moves for "Add a new record" and for new records found by a re-sync. The naive method stays as the baseline.
+
+**Placing records after a sync (December 1, 2026).** After a sync, every record off the map that fits goes in through minimum moves, one at a time in sort order (`placeNewRecords` in `src/lib/shelf/place-new.ts`); one whose insertion would push another record off the shelves stays off the map instead. A record is now skipped without running the insertion when its section (or its format group, with no sections) has fewer free places than the record takes and adding it renames no artist (the "The X" and "X" case above). The reason: then no compartment has room for it, so the insertion can only push records forward, and a push that ended with every compartment within its capacity would need the places that are missing. One record always falls off the end, so there's no need to work out which one. The answer is the same as running the insertion (an equivalence test compares it with the old code on 400 random shelves with sections, thickness, articles, suffixes, and overfull compartments). On 1,560 LPs with 136 that don't fit, it takes 2 ms instead of 215 ms, and a signed-in visit no longer pays that before the map shows.
 
 ### The purchase simulator (`simulate.ts`)
 
@@ -114,6 +118,8 @@ What it shows:
 - **The free space is the big win.** With 10% free space kept in every compartment in use (the library-sort idea), 100 purchases go in with either method moving less than one existing record in total.
 - **Minimum moves matter when the shelf is nearly full.** At 98% full, v2 moves about 20% fewer records sorted by artist, and about 7% fewer sorted by genre, then artist.
 - **Greedy has a cost on single purchases.** In one 100%-full run, v2's worst single purchase moved more records than v1's worst, because earlier cheap choices left the room in worse places. The totals were still lower.
+
+**In the app (December 1, 2026).** Shelves & order runs the simulator in a Web Worker (`src/components/app/simulate.worker.ts`, started on the first press of "Replay 100 purchases"), so the page keeps responding: with 1,560 records on a phone with its CPU slowed four times, the run used to freeze the page for 1,385 ms in one go; in the worker there's no long task. A browser that can't start the worker runs it on the page, as before. The card names the two methods by what they do: "Push forward" (the naive method) and "Fewest moves (what the app uses)".
 
 ## 7. Calibration (`calibrate.ts`): "This is the first record in this compartment"
 
@@ -150,13 +156,16 @@ A CD is about 12.5 cm tall, so a 33 cm Kallax cube with a CD insert holds two ro
 
 ## 8. Finding a record (`query.ts`)
 
-- **Position inside the compartment:** if the record is the i-th of n (counting from 0), it sits at (i + 0.5) / n from the left. The 1st of 5 is at 10%, the 3rd of 5 at 50%. Shown as "40% from the left".
+- **Position inside the compartment:** the record's place on the scale the compartment drawing uses. If the record is the i-th (counting from 0) of the n records in a compartment of capacity c, it sits at (i + 0.5) / max(n, c) from the left. Each record is drawn one place of the capacity wide, packed from the left wall, so in a compartment for 5 the 1st of 5 is at 10% and the 3rd at 50%, while record 6 of 6 in a cube for 80 is at about 7%. A compartment holding more than its capacity is drawn squeezed, and the scale is n. The capacity is the real one, not the effective one with slack. With thickness by format, i and n count places, and a record counts at the middle of its places (after two single LPs, a double album spans places 2 and 3, so it counts as 2.5). Shown as "about 40% in from the left". *Changed on December 1, 2026:* it was (i + 0.5) / n, which said 92% for that sixth record while the drawing showed it near the left wall.
 - **Neighbors:** the two records before and the two after in global order, each with its compartment. Even if the percentage is off, "between Blue Train and Bitches Brew" is what the user actually looks for.
 - **Ranges for the map** (`ranges.ts`): each end of a compartment's range is cut to the shortest prefix that tells it apart from the neighboring compartment: "A – Bj", then "Bl – F". If a whole compartment is inside one first-level group (one genre), the label shows it: "Jazz · M – N".
+  - *Note (December 1, 2026):* since v2 the map shows brass letter plates instead (`src/lib/visual/plates.ts`; the rules are in `docs/v2-design-plan.md`, Part 3). The next-level branch added two rules so a plate always reads in shelf order: when both ends of a range start with the same letter, the end shows at least as many letters as the start ("Sa – St", not "Sa – S"), and a name with a space or punctuation right after its first letter keeps one letter ("a-ha" and "A Tribe Called Quest" give "A"), because the sort puts those names before every second letter.
 
 ## 9. Changing the sort order or the shelves
 
-Changing the sort order or the furniture recomputes the whole initial layout. Before saving, the app compares the new placement with the stored one, position by position, and tells the user how many records would change compartment. The user confirms first.
+Changing the sort order or the furniture recomputes the whole initial layout. Before saving, the app compares the new placement with the stored one and tells the user how many records would change compartment. The user confirms first.
+
+The comparison goes compartment by compartment: a record changes compartment when its shelf, row, or column differs, with shelves matched by their key (`relayoutMoves` in `src/lib/shelf/model.ts`). So moving the Singles box above the CD tower moves nobody, while swapping two LP shelves moves every record on them. *Changed on December 1, 2026:* it compared positions in the shelf order, so reordering shelves of different formats counted every record, and swapping two LP shelves counted none. The same comparison gives the moves saved in `layout_events`. During the session, the "Map updated" notice can undo the change; records a sync placed in the meantime go back in through insertion.
 
 ## 10. Worked example: 10 records
 
@@ -184,11 +193,13 @@ One shelf with 3 compartments (C1, C2, C3), capacity 5 each, slack 20%, sorted b
 
 **Calibration.** At the real shelf, the user sees that Björk is actually the first record of C2, and says so. Björk is in C1, the compartment right before C2, so the C1/C2 boundary moves back by one record. **1 move:** Björk C1 → C2. C2 now holds 6 records with capacity 5: it's **flagged as over capacity, not blocked**. Ranges: C1 "A – Be", C2 "Bj – D".
 
-**Search, Daft Punk.** C2, 6th of 6, at (5 + 0.5) / 6 ≈ **92% from the left**. Before it: Bon Iver, The Cure. After it: Fleetwood Mac and Nirvana (2), both in C3.
+**Search, Daft Punk.** C2, 6th of 6, at (5 + 0.5) / max(6, 5) ≈ **92% from the left**: C2 holds more records than its capacity after the calibration, so the drawing squeezes six records into the width of five and the scale is 6. Before it: Bon Iver, The Cure. After it: Fleetwood Mac and Nirvana (2), both in C3.
 
 ## 11. Cost
 
 Sorting n records is O(n log n), and the comparisons use normalized keys computed once per record. The layout itself is one pass over the compartments. The tests check that **3,000 records in 40 compartments are laid out in under 100 ms**. One insertion is a binary search plus at most one push per compartment after the candidate.
+
+The index that the map, search, and every insertion build (`buildIndex` in `query.ts`) sorts the placed records by compartment, then by sort key. Since December 1, 2026 it looks up each record's compartment and key once before sorting, instead of through three maps at every comparison: in Node, building the map's views went from 2.6 to 1.4 ms, and the simulator, which runs hundreds of insertions, from 423 to 270 ms. An equivalence test compares every field with the old version on 300 random seeds.
 
 ## 12. Tests
 
@@ -199,4 +210,5 @@ Sorting n records is O(n log n), and the comparisons use normalized keys compute
 - **Initial layout:** the fewest compartments and proportional counts (a small collection stays together), both invariants for every size from 0 to 60 records, slack reduced, a collection that doesn't fit, vinyl vs CD vs other, an empty shelf, and the 3,000-record timing test.
 - **Insertion:** fits (1 move), next compartment, an empty compartment in between, a new first record with an empty compartment before it, a cascade across three compartments, the new record itself pushed forward, overflow at the end, an empty shelf, 200 random insertions that keep both invariants, and collapsing repeated moves.
 - **Calibration:** boundary moved back (with the over-capacity flag), moved forward, only one boundary touched, no-op, and refusals.
-- **Position, neighbors, ranges, and spine colors.**
+- **Position, neighbors, ranges, and spine colors.** The position is tested on the drawing's scale: a full compartment, a mostly empty one, one over capacity, and thickness by format.
+- **Equivalence (December 1, 2026):** the faster index (`query-equivalence.test.ts`) and the re-sync shortcut (`src/lib/shelf/place-new-equivalence.test.ts`) give the same answers as copies of the old code on random shelves.

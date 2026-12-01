@@ -4,6 +4,8 @@ This file is the source of truth for tonight's unattended run. **Re-read this fi
 
 The visual reference is `docs/design/nogal.html`. Open it with Playwright and read its code. Its colors, layout, lean algorithm (`leanLayout`), brass rail, letter plates, singles shelf, shelf builder and record detail are the specification, not just inspiration. When this file and the mockup disagree, this file wins.
 
+*Notes marked "Changed after v2" record what the next-level branch (December 1, 2026) changed in this plan; the full list is in `docs/next-level-review.md`. The rest of the file is as it was written for the overnight run.*
+
 ## What tonight covers
 
 1. The **Nogal mid-century** redesign.
@@ -47,6 +49,8 @@ Put these in the single design tokens file, with these names or close ones.
 | `mustard` | `#E8A825` | Found record, selected states, full compartments, warnings |
 | `input-line` | `#A9B3A2` | Input borders |
 
+*Changed after v2 (December 1, 2026):* `input-line` is `#6F7A72` (3.1:1 on the wall, 4.3:1 on paper, so field edges meet WCAG's 3:1), and a new `divider` token, `#A9B3A2`, keeps the lines that only divide the page (the footer, the sticky bar).
+
 Record spine palette (mid-century sleeve colors that stand out on walnut): `#2F6F6B`, `#C4552D`, `#E8DCC2`, `#6B7A3A`, `#3D3A35`, `#9C3D2E`, `#5E8C8A`, `#D8CBB0`, `#1F4E5A`. Spines get a thin stroke of `rgba(0,0,0,.3)`. Mustard is reserved for the found record and never appears in the palette.
 
 ### Typography
@@ -63,6 +67,8 @@ The mockup uses Optima and Avenir Next, which only exist on macOS. Use open-lice
 
 Pick by legibility at 14 px on brass, and log the choice. Type scale: 11, 12, 14, 16, 20, 24 to 26. Use sentence case everywhere, with no all-caps labels.
 
+*Changed after v2 (December 1, 2026):* one size per heading role: page titles 26 px, section headings 24 px (the map's format groups among them), card and dialog titles 20 px. The duplicate 20 px step `text-xl` is unset in the tokens.
+
 ### Components
 
 **App bar.**
@@ -77,6 +83,8 @@ Pick by legibility at 14 px on brass, and log the choice. Type scale: 11, 12, 14
 - the word **"or"** in `muted` at 14 px;
 - the button **"+ Add a new record"**, a secondary pill (see Part 5).
 
+*Changed after v2 (December 1, 2026):* on a shared shelf the placeholder is "Search for an artist or a title on this shelf".
+
 **Brass rail (the collection bar).** A 34 px tall pill across the full width.
 
 - Fill: a brass gradient (`brass-light` → `brass` at 45% → `brass-dark`), with an inset top highlight and a soft shadow below.
@@ -85,12 +93,15 @@ Pick by legibility at 14 px on brass, and log the choice. Type scale: 11, 12, 14
 - The marker is a mustard pill 14 px wide with a 2 px `ink` ring that **hangs below the rail** (from 25 px down to 12 px under the rail's bottom), so it never hides a letter.
 - Its behavior is under "Collection bar" in Part 2.
 
+*Changed after v2 (December 1, 2026):* no label is hidden any more. A segment whose label fits stands alone (at least 24 px wide); runs of narrow segments become range buttons ("N–Q") that jump to their first compartment, each wide enough for its label, with widths measured in the rail's own font. Until a record is found, each rail's marker waits at its left end in brass, with the same ink ring, and turns mustard only once a record is picked.
+
 **Furniture.**
 
 - **Frame:** a walnut gradient, 14 px padding, 4 px radius, a faint inset top highlight.
 - **Header line**, display face 14 px, `on-walnut`:
   - left: the shelf name and what it holds ("Kallax 1, LPs (12″ and 10″)", "Singles box, 7″");
   - right: "1,392 of 2,000".
+  - *Changed after v2 (December 1, 2026):* under a format heading the left side is only the shelf's name (plus its section), and a shelf with a single compartment shows no count on the right, since its badge has it.
 - **Legs:** two tapered legs (12 × 34 px, walnut gradient, rounded bottoms, splayed about ±8°) under every shelf; leave 34 px below the frame.
 - **Compartments:** a grid with 10 px gaps. Square interiors for Kallax templates, with the `walnut-inside` gradient and inset shadows from the top and the left.
 
@@ -100,11 +111,13 @@ Pick by legibility at 14 px on brass, and log the choice. Type scale: 11, 12, 14
 - Text in the display face at 14 px in `engraving`. One line for letter ranges ("A – Al"), two lines only in the genre case (Part 3).
 - The full range with names goes in the `title` tooltip, the `aria-label`, and the compartment view.
 - Blocked compartments have no plate. Their interior is `walnut-blocked`, with their reason ("Turntable") centered in `on-walnut`.
+- *Changed after v2 (December 1, 2026):* in compartments narrower than 100 px the plate drops its screws and most of its padding (still 14 px text, 12 px under 80 px), and the narrowest write the range without spaces ("Ma–Mo"). The plate is part of its compartment's tap target, and its text part of the compartment's accessible name, with no button styling. On CD cubes the top row's plate sits on the board in the middle of the cube and the bottom row's under the cube.
 
 **Count badge.** Inside the compartment's top-right corner.
 
 - Normally 11 px text in `on-walnut` on `rgba(34,48,42,.8)`.
 - At 90% or more, `mustard` with `ink` semibold.
+- *Changed after v2 (December 1, 2026):* mustard only when the compartment holds more than capacity × (1 − free space), rounded up the way the layout rounds, or is full. At 90%, a freshly laid-out shelf lit every other badge.
 
 **Found compartment.** A 3 px `mustard` outline around the interior.
 
@@ -125,6 +138,7 @@ Pick by legibility at 14 px on brass, and log the choice. Type scale: 11, 12, 14
 - **Tracklist** (Part 6).
 - **Actions:** "Data provided by Discogs" linking to the release, left; "Show on the map", a secondary pill, right.
 - **On narrow screens** it opens as a bottom sheet, and the walnut band is its handle area.
+- *Changed after v2 (December 1, 2026):* the attribution and the actions (Take it out…, Show on the map, Remove) come right after the neighbors, above the tracklist, and what each action opens appears just under them. Before the first pick, the empty card offers "Try:" with the three artists the collection has most records of and "Show me a random record". The phone sheet has no handle: the walnut band is its header, with an outlined Close, like every dialog's.
 
 **Compartment view** (the existing modal with spines).
 
@@ -138,6 +152,7 @@ Pick by legibility at 14 px on brass, and log the choice. Type scale: 11, 12, 14
 - **Primary:** an `ink` pill with `paper` text.
 - **Secondary:** an outlined `ink` pill on a transparent background.
 - **Inputs and selects:** `paper` or white pills with a 1 px `input-line` border.
+  - *Changed after v2 (December 1, 2026):* every field and select is a `paper` pill with 16 px text (so iPhones don't zoom in); selects use one style with an ink chevron and never grow wider than their card.
 - **Checkboxes** use `ink`.
 
 **Banners.** A `paper` strip with a 4 px `mustard` left rule and `ink` text; links underlined `ink`.
@@ -226,6 +241,7 @@ One component in three sizes (map, compartment view, record detail), so a compar
 - **Color and height:** each record's color comes from a hash of its record ID into the spine palette; its height comes from its size and the same hash.
 - **Found record:** `mustard` with an `ink` stroke (3:1 contrast against the interior), and it lifts about 9 px along its own angle when found.
 - **Interaction:** clicking a compartment opens the compartment view. Each compartment is keyboard-reachable with `role="button"` and an `aria-label` with its full range and count.
+- *Changed after v2 (December 1, 2026):* the found record no longer lifts (decided November 26); it keeps its mustard body with an ink outline that keeps it at least about 3 px wide, and a locator, a small mustard marker above it and a tick on the floor under it, the same size at every scale. The button covers the interior and its plate, and its name is the plate as shown, the full range, the count, then "Open the compartment".
 - **Performance:** drawings are memoized, so typing in the search doesn't redraw every SVG.
 
 ### Collection bar
@@ -239,6 +255,7 @@ One component in three sizes (map, compartment view, record detail), so a compar
 - **Marker:** it shows the found record's position, its index in its group divided by the group's total.
 - **Found moment:** when a search result is chosen, the marker slides to it (1 s, `cubic-bezier(.3,.9,.25,1)`), the compartment gets its mustard outline, and the record lifts. That's the one orchestrated motion of the app.
 - **Navigation:** clicking or pressing Enter on a segment scrolls to the compartment where it starts and highlights it briefly.
+- *Changed after v2 (December 1, 2026):* a segment also moves keyboard focus to that compartment. Each rail is a single tab stop: the arrow keys, Home, and End move between its buttons. The marker is a slider: the arrow keys, Page Up, Page Down, Home, and End only preview (the bubble names the record), Enter picks, and Escape puts it back; a drag picks on release. From 900 px wide, each group's rail stays at the top while its shelves scroll.
 
 ### Copy
 
@@ -272,6 +289,7 @@ Then:
 - Show `start – end` (with an en dash and spaces). If `start` equals `end`, show it once ("S" or "Sa").
 - Capitalize as "Al": the first letter upper case, the second lower case. "#" never takes a second character.
 - Never more than two letters. If two letters can't tell neighbors apart, that's accepted.
+- *Changed after v2 (December 1, 2026):* two rules keep every plate in shelf order. When `start` and `end` share their first letter, `end` shows at least as many letters as `start` ("Sa – St", not "Sa – S"), and the range collapses when both are the same ("Jo"). A name with a space or punctuation right after its first letter keeps that letter alone ("a-ha", "A Tribe Called Quest", "M.I.A."), because the sort puts those names before every second letter, so "A" comes before "Aa".
 
 Examples from Ale's shelf:
 
@@ -331,6 +349,7 @@ Store `size_inches` (7, 10, 12, or empty) and `format_group` on each record. Com
 
 - Singles that are placed on LP shelves today lose their placement, but the LPs don't move (no relayout).
 - A banner explains it: "Singles (7″) now go on their own shelves. 214 singles are off the map until you add a Singles shelf."
+  - *Changed after v2 (December 1, 2026):* the banner says "214 singles (7″) are off the map: singles go on a shelf of their own." with an "Add a singles shelf" button that opens Shelves & order with that shelf added. LPs and CDs without a shelf get the same kind of banner.
 - Singles without a singles shelf stay off the map, with the same message wherever counts appear.
 
 **Templates and defaults.**
@@ -353,6 +372,7 @@ While a shelf is being **created or edited**, the numbers appear **right in the 
   - with the free-space setting, if the records don't fit: "312 won't fit with 10% free space. Add compartments or raise the capacity." in the warning style, with a mustard meter.
 - **During an import**, the rows use the records imported so far ("Importing: 820 of 1,725 so far").
 - **The shelf list** also shows each saved shelf's "Holds 1,280".
+- *Changed after v2 (December 1, 2026):* number fields update when you leave them or press Enter, so a number can be cleared and retyped on a phone; the other controls still update at once. The per-format meters moved to a "Room on the shelves" card, with the free space ("Free space to leave") and thickness by format, and no longer say "with this shelf"; with thickness on, records and places are counted apart ("your 871 records take 1,022 places"). A shelf's card line reads "LPs (12″ and 10″), 14 compartments" (cubes on CD cube shelves) next to "Holds 1,280".
 
 ---
 
@@ -364,6 +384,7 @@ While a shelf is being **created or edited**, the numbers appear **right in the 
   1. "Find it on Discogs";
   2. "It goes in Kallax 1, row 2, column 3, between …";
   3. "Add record", which confirms with "Record added".
+- *Changed after v2 (December 1, 2026):* step 2's heading is short ("It goes in Living room, row 3, column 3"), with a line under it naming the neighbors ("Between “Tantas Veces” by Miki González and …"). The dialog stays open after adding: a line says where the record went, with Undo, Show it, and the moves, above an empty search for the next record. Results show the format, year, country, label, catalog number, and the shelf they'd go on.
 - The size rules from Part 4 decide which shelves it can go on.
 
 ---
@@ -388,6 +409,7 @@ The Discogs API returns each release's tracklist (`GET /releases/{id}`, field `t
   - while loading, three skeleton rows;
   - on error, "Couldn't load the tracklist." with a "Try again" button;
   - records without a Discogs release ID show no section.
+  - *Changed after v2 (December 1, 2026):* when a minute's limit is used up (ours or Discogs'), "Too many tracklists in a minute; this one loads in a few seconds." and one automatic retry. The browser keeps each tracklist for the visit, until six hours after Discogs sent it, and asks only once the card has stayed on a record for 300 ms.
 - **Tests** for the parser: sides, headings, index tracks, missing durations, and positions like "1", "A", or "CD1-1".
 
 ---
@@ -451,6 +473,8 @@ Each step is a popover anchored to the real element, with a spotlight around it.
 7. **The language selector:** "Change the language here."
 8. **Done:** "That's it. You can take the tour again from the menu."
 
+*Changed after v2 (December 1, 2026):* the language step went on November 20, when "Take the tour" became Help in the header. The tour now has seven steps in this order: search, the record detail, the brass rail, a compartment, Add a new record, Shelves & order, done. Its example record is the middle record of the first format group on the map, so the marker sits inside the rail, and the tour never changes the user's own open record, which is back when it ends. The rail step says to tap or click a letter, or drag the mustard marker and let go (or use the arrow keys and press Enter), and that the marker waits in brass until a record is picked; it says genre or decade instead of letter when the first sort level is genre or year. "Click one" became "Tap or click". On a shared shelf, Help runs a 5-step guest tour (search, record, rail, compartment, done) without leaving the page, or opens "About shared shelves" when there's no shelf to show. Signed out with no demo in the browser, Help on the landing page or the app's first screen loads the demo and runs the tour on it.
+
 ### Implementation
 
 - A local component, with no new library:
@@ -464,6 +488,7 @@ Each step is a popover anchored to the real element, with a spotlight around it.
   - the arrow keys move between steps;
   - focus returns to where it was.
 - Respects `prefers-reduced-motion`.
+- *Changed after v2 (December 1, 2026):* each step's title, progress, and text are read out as it appears, while focus stays on Next. When the tour ends, focus returns to what started it; if that's gone, to the search field with a mouse, or to Help on touch screens so the keyboard doesn't open. The popover stands beside a tall element (the record card on larger screens) when there's no room above or below it.
 - **State:**
   - for signed-in users, `tour_status` in the user's settings (`offered`, `accepted_pending`, `completed`, `dismissed`), with RLS;
   - for the accountless demo, `localStorage`.

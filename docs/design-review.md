@@ -34,3 +34,15 @@ Every page at 390 px (a phone) and 1440 px (a laptop), checked for visual hierar
 - Clerk's screens are themed but stay in English (translating them needs `@clerk/localizations`).
 - With several notices at once on a phone, the top of the map page is still busy; notices could collapse into one line after a few seconds.
 - The compartment view is tall on a laptop at 1440 × 900; it scrolls inside the sheet.
+
+## Update (December 1, 2026, the next-level branch)
+
+The review above is left as it was. The next-level audit (`docs/next-level-review.md`) looked at every screen again at 390, 768, 1280, and 1440 px, and in Spanish and Portuguese, and changed these points:
+
+- **Clerk in English:** sign-up, sign-in, and the account menu now follow the language, through a partial localization built from the dictionaries (no new dependency), and look like the app's own forms. Manage account and password reset stay in English.
+- **The busy top of the map on phones:** the two demo banners are one strip, and notices put their buttons under the message, so at 390 × 844 the first row of cubes and its plates are on the first screen. Notices still don't collapse on their own.
+- **The compartment view on a laptop:** unchanged; it still scrolls inside the sheet.
+- **Item 4:** the line under "More for your collection" now reads "The share link and changes to your collection save right away; they don't need “Generate map”."
+- **Item 5, rail labels:** labels that don't fit aren't hidden any more; runs of narrow letters merge into range buttons ("N–Q").
+- **The guided tour** has seven steps (the language step went on November 20), plus a 5-step tour on shared shelves.
+- **New from the audit:** every dialog has the same walnut header with an outlined Close; fields and selects are paper pills with 16 px text; headings follow one scale (26, 24, and 20 px); the landing page, the map, Shelves & order, and a shared shelf don't scroll sideways at 320, 360, or 390 px in any of the three languages; search results fit the room left under the field.
