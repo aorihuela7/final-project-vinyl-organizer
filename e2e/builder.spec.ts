@@ -359,36 +359,9 @@ test("with thickness by format, the compartment view counts places, as the map d
   await expect(sheet.getByText("7 of 10", { exact: true })).toBeVisible();
 });
 
-test("the simulator still answers where a browser can't start a worker", async ({ page }) => {
-  await page.addInitScript(() => {
-    (window as { Worker?: unknown }).Worker = undefined;
-  });
+test("the tools under Shelves & order: sharing offers to sign up", async ({ page }) => {
   await seed(page);
   await openSetup(page);
-  const simulator = page.getByRole("region", { name: "Purchase simulator" });
-  await press(simulator.getByRole("button", { name: "Replay 100 purchases" }));
-  await expect(simulator.getByText(/^With shelves that end up 98% full, .*8 purchases/)).toBeVisible();
-  await expect(simulator.getByRole("button", { name: "Replay 100 purchases" })).toBeEnabled();
-});
-
-test("the tools under Shelves & order: the simulator names its methods by what they do, and sharing offers to sign up", async ({ page }) => {
-  await seed(page);
-  await openSetup(page);
-  const simulator = page.getByRole("region", { name: "Purchase simulator" });
-  await expect(simulator).toContainText("Uses your saved shelves.");
-  // The answer's live region is there, empty, before the first run, so the first answer is read out too.
-  await expect(simulator.locator('[aria-live="polite"]')).toHaveText("");
-  // It runs in a worker, so a big collection doesn't freeze the page meanwhile.
-  const worker = page.waitForEvent("worker", (w) => decodeURIComponent(w.url()).includes("simulate_worker"));
-  await press(simulator.getByRole("button", { name: "Replay 100 purchases" }));
-  await worker;
-  await expect(simulator.getByText("Push forward", { exact: true })).toBeVisible();
-  // The button kept keyboard focus while it ran.
-  await expect(simulator.getByRole("button", { name: "Replay 100 purchases" })).toBeFocused();
-  await expect(simulator.getByText("Fewest moves (what the app uses)", { exact: true })).toBeVisible();
-  // Eight records on the shelves: eight purchases replayed, and the sentence says so.
-  await expect(simulator.getByText(/^With shelves that end up 98% full, .*8 purchases/)).toBeVisible();
-  await expect(simulator).not.toContainText(/\bv[12]\b|naive/);
 
   // Without an account, sharing says why it needs one and opens Clerk's sign-up right there.
   const share = page.getByRole("region", { name: "Share your shelf" });

@@ -202,4 +202,5 @@ Demo collection source: the 1,000 most recently added records of the public Disc
   - The builder says records per compartment is an estimate and how to change it (the way to match the map without calibration).
   - Automatic shelf names show in the current language; names the user wrote don't change.
   - The share card says until when guests can see the shelf, with "Update now". A refresh without the owner isn't possible within the rules (no service key, daily cron).
+- Purchase simulator (December 1, 2026): removed from the app (the card under Shelves & order). The simulation in `src/lib/layout/simulate.ts`, its tests, and `scripts/simulate.ts` stay.
 - Next-level review (November 27, 2026): a user-experience audit of the whole app, its fixes, and the decisions taken while Ale was away are in `docs/next-level-review.md`; Ale reviews them before merging.

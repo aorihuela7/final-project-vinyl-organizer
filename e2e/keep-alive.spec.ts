@@ -159,61 +159,6 @@ test("a demo tab follows what another tab saved while the visitor was away from 
   await expect(page.getByText("1 record taken out")).toBeVisible();
 });
 
-test("the simulator's button comes back after leaving in the middle of a run", async ({ page }) => {
-  test.setTimeout(150_000);
-  // A big collection, so a run takes a moment: 4,000 LPs on a 10×10 shelf.
-  const records = Array.from({ length: 4000 }, (_, i) => ({
-    id: `k${i}`,
-    discogs_release_id: 700_000 + i,
-    discogs_instance_id: 710_000 + i,
-    artist: `Artist ${String(i % 900).padStart(3, "0")}`,
-    title: `Title ${i}`,
-    year: 1960 + (i % 50),
-    label: "Label",
-    genre: "Jazz",
-    styles: [],
-    format_name: "Vinyl",
-    format_qty: 1,
-    format_descriptions: ["LP", "Album"],
-    media: "vinyl",
-    size_inches: 12,
-    format_group: "lp",
-    cover_url: null,
-    thumb_url: null,
-    discogs_url: `https://www.discogs.com/release/${700_000 + i}`,
-    date_added: null,
-    origin: "import",
-  }));
-  const snapshot = {
-    version: 2,
-    records,
-    fetchedAt: new Date().toISOString(),
-    config: {
-      furniture: [{ key: "f0", name: "Wall", template: "custom", media: "lp", rows: 10, cols: 10, traversal: "rows", defaultCapacity: 45, sortIndex: 0, compartments: [] }],
-      settings: { sortLevels: ["artist"], ignoreArticles: false, slackPct: 10 },
-    },
-    placement: records.map((r, i) => [r.id, `0:${Math.floor(Math.floor(i / 40) / 10)}:${Math.floor(i / 40) % 10}`]),
-    events: [],
-    locations: [],
-  };
-  await page.addInitScript((value) => {
-    if (sessionStorage.getItem("seeded")) return;
-    localStorage.setItem("ro:local-v1", value);
-    sessionStorage.setItem("seeded", "1");
-  }, JSON.stringify(snapshot));
-  await page.goto("/app");
-  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 90_000 });
-  await page.getByRole("button", { name: "Shelves & order" }).click();
-  const run = page.getByRole("region", { name: "Purchase simulator" }).getByRole("button");
-  await run.scrollIntoViewIfNeeded();
-  await run.click();
-  await expect(run).toHaveText("Running…");
-  // Left while it runs, and back.
-  await leaveAndComeBack(page, 1000);
-  await expect(run).toHaveText("Replay 100 purchases", { timeout: 15_000 });
-  await expect(run).toBeEnabled();
-});
-
 test("signed in, an import asked for on the landing page after visiting the app starts", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Runs once.");
   test.setTimeout(150_000);

@@ -75,7 +75,7 @@ How to read it: "What changed" goes area by area, in plain words. "Decisions to 
 - A failed save keeps your edits. A new map can be undone from its notice, and a removed shelf can be undone where it was.
 - A "Room on the shelves" card holds the free space, thickness by format, and the meters; with thickness on, records and places are counted apart.
 - Shelf cards are readable on phones, the builder is laid out for phones, and focus stays where you are after Edit, Done, Generate, moving a shelf, and the discard question.
-- The simulator names its methods "Push forward" and "Fewest moves (what the app uses)", runs in a Web Worker so the page keeps responding, and reads out its result.
+- The purchase simulator is gone from the app (December 1, Ale's request): its card under Shelves & order, its worker, and its strings. The simulation in `src/lib/layout/simulate.ts`, its tests, and `scripts/simulate.ts` stay, so the comparison in `docs/algorithm.md` can still be rerun. The simulator items below are kept as a record of the work but no longer apply.
 
 ### Sharing
 
@@ -753,37 +753,6 @@ Every string below is new or changed in `src/i18n/es.json` on this branch. Ale r
 </details>
 
 <details>
-<summary>Purchase simulator (`simulator`): 13 strings, 9 changed</summary>
-
-- `simulator.text` (changed)
-  - one: Repite {count} compra en tu colección de dos maneras: empujando discos hacia adelante para hacer lugar, o con menos movimientos, desplazando discos hacia el lugar libre más cercano, adelante o atrás. La app usa la de menos movimientos.
-  - other: Repite {count} compras en tu colección de dos maneras: empujando discos hacia adelante para hacer lugar, o con menos movimientos, desplazando discos hacia el lugar libre más cercano, adelante o atrás. La app usa la de menos movimientos.
-- `simulator.saved`: Usa tus repisas guardadas.
-- `simulator.naive` (changed): Empujar hacia adelante
-- `simulator.minimum` (changed): Menos movimientos
-- `simulator.purchases`
-  - one: {count} compra
-  - other: {count} compras
-- `simulator.fewer` (changed)
-  - one: {scenario}, en {purchases} la app mueve {count} disco menos que empujando hacia adelante.
-  - other: {scenario}, en {purchases} la app mueve {count} discos menos que empujando hacia adelante.
-- `simulator.more`
-  - one: {scenario}, en {purchases} la app mueve {count} disco más que empujando hacia adelante.
-  - other: {scenario}, en {purchases} la app mueve {count} discos más que empujando hacia adelante.
-- `simulator.same` (changed)
-  - one: {scenario}, {count} compra mueve la misma cantidad de discos de las dos maneras.
-  - other: {scenario}, {count} compras mueven la misma cantidad de discos de las dos maneras.
-- `simulator.none`
-  - one: {scenario}, {count} compra entra directo de las dos maneras: el espacio libre la absorbe.
-  - other: {scenario}, {count} compras entran directo de las dos maneras: el espacio libre las absorbe.
-- `simulator.details` (changed): Entraron directo, sin mover otro disco: {naiveDirect} empujando hacia adelante, {minimumDirect} con menos movimientos. Más movimientos en una sola compra: {naiveWorst} y {minimumWorst}.
-- `simulator.howFull` (changed): Cuánto se llenan tus repisas
-- `simulator.fullPct` (changed): Al {pct}% después de comprar
-- `simulator.scenarioFull` (changed): Con repisas que terminan llenas al {pct}%
-
-</details>
-
-<details>
 <summary>Share card (`share`): 6 strings, 2 changed</summary>
 
 - `share.signUp` (changed): Los invitados solo pueden ver una repisa guardada en una cuenta.
@@ -810,8 +779,10 @@ Every string below is new or changed in `src/i18n/es.json` on this branch. Ale r
 </details>
 
 <details>
-<summary>Guided tour (`tour`): 5 strings, 2 changed</summary>
+<summary>Guided tour (`tour`): 7 strings, 4 changed</summary>
 
+- `tour.steps.add.text` (changed): ¿Compraste algo nuevo? Búscalo y mira dónde va.
+- `tour.steps.setup.text` (changed): Arma tus muebles: los LP, los singles y los CD van en repisas separadas, y vas viendo cuántos discos caben mientras armas.
 - `tour.steps.rail.text` (changed): Toda la colección de principio a fin. Toca o haz clic en {part} para ir ahí. Arrastra el marcador y suéltalo para abrir el disco que está en ese lugar, o usa las flechas y presiona Enter. Mientras no elijas un disco, el marcador es de latón y espera al principio del riel.
 - `tour.steps.compartment.text` (changed): Cada compartimiento muestra su rango. Toca o haz clic en uno para ver los discos que tiene.
 - `tour.railPart.letter`: una letra

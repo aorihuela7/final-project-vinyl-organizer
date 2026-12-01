@@ -706,11 +706,11 @@
       },
       "add": {
         "title": "Adicionar um disco novo",
-        "text": "Comprou algo novo? Encontre no Discogs e veja onde ele vai."
+        "text": "Comprou algo novo? Encontre e veja onde ele vai."
       },
       "setup": {
         "title": "Estantes e ordem",
-        "text": "Monte seus móveis. LPs e compactos vão em estantes separadas, e você vê quantos discos cabem enquanto monta."
+        "text": "Monte seus móveis: LPs, compactos e CDs vão em estantes separadas, e você vê quantos discos cabem enquanto monta."
       },
       "done": {
         "title": "Pronto",
@@ -722,51 +722,6 @@
       "genre": "um gênero",
       "decade": "uma década"
     }
-  },
-  "simulator": {
-    "title": "Simulador de compras",
-    "text": {
-      "one": "Repete {count} compra na sua coleção de dois jeitos: empurrando discos para a frente para abrir espaço, ou com menos mudanças, deslocando discos para o lugar livre mais próximo, para a frente ou para trás. O app usa o de menos mudanças.",
-      "other": "Repete {count} compras na sua coleção de dois jeitos: empurrando discos para a frente para abrir espaço, ou com menos mudanças, deslocando discos para o lugar livre mais próximo, para a frente ou para trás. O app usa o de menos mudanças."
-    },
-    "saved": "Usa as suas estantes salvas.",
-    "run": {
-      "one": "Repetir {count} compra",
-      "other": "Repetir {count} compras"
-    },
-    "running": "Calculando…",
-    "naive": "Empurrar para a frente",
-    "minimum": "Menos mudanças",
-    "moved": {
-      "one": "{count} disco mudou de lugar",
-      "other": "{count} discos mudaram de lugar"
-    },
-    "purchases": {
-      "one": "{count} compra",
-      "other": "{count} compras"
-    },
-    "fewer": {
-      "one": "{scenario}, em {purchases} o app mexe em {count} disco a menos do que empurrando para a frente.",
-      "other": "{scenario}, em {purchases} o app mexe em {count} discos a menos do que empurrando para a frente."
-    },
-    "more": {
-      "one": "{scenario}, em {purchases} o app mexe em {count} disco a mais do que empurrando para a frente.",
-      "other": "{scenario}, em {purchases} o app mexe em {count} discos a mais do que empurrando para a frente."
-    },
-    "same": {
-      "one": "{scenario}, {count} compra mexe no mesmo número de discos dos dois jeitos.",
-      "other": "{scenario}, {count} compras mexem no mesmo número de discos dos dois jeitos."
-    },
-    "none": {
-      "one": "{scenario}, {count} compra entra direto dos dois jeitos: o espaço livre a absorve.",
-      "other": "{scenario}, {count} compras entram direto dos dois jeitos: o espaço livre as absorve."
-    },
-    "details": "Entraram direto, sem mudar outro disco de lugar: {naiveDirect} empurrando para a frente, {minimumDirect} com menos mudanças. Mais mudanças em uma só compra: {naiveWorst} e {minimumWorst}.",
-    "howFull": "Quão cheias suas estantes ficam",
-    "asIs": "Como estão agora",
-    "fullPct": "{pct}% cheias ao final",
-    "scenarioNow": "Com suas estantes como estão",
-    "scenarioFull": "Com estantes que terminam {pct}% cheias"
   },
   "mediaHeader": {
     "lp": "LPs (12″ e 10″)",

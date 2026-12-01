@@ -155,10 +155,10 @@ test("no page is wider than a small phone, in English, Spanish, or Portuguese", 
       }
     };
     await fits("map");
-    // Shelves & order with a shelf open: the builder's selects and the simulator's, the widest in Spanish.
+    // Shelves & order with a shelf open: the builder's selects, the widest in Spanish.
     await page.getByRole("button", { name: words[locale].setup }).first().click();
     await page.getByRole("button", { name: words[locale].edit, exact: true }).first().click();
-    await expect(page.locator("#simulator-heading")).toBeAttached();
+    await expect(page.locator("select").first()).toBeVisible();
     await fits("Shelves & order");
   }
 });

@@ -706,11 +706,11 @@
       },
       "add": {
         "title": "Add a new record",
-        "text": "Bought something new? Find it on Discogs and see where it goes."
+        "text": "Bought something new? Find it and see where it goes."
       },
       "setup": {
         "title": "Shelves & order",
-        "text": "Set up your furniture. LPs and singles go on separate shelves, and you'll see how many records fit as you build."
+        "text": "Set up your furniture, LPs and singles and CDs go on separate shelves, and you'll see how many records fit as you build."
       },
       "done": {
         "title": "Done",
@@ -722,51 +722,6 @@
       "genre": "a genre",
       "decade": "a decade"
     }
-  },
-  "simulator": {
-    "title": "Purchase simulator",
-    "text": {
-      "one": "Replays {count} purchase on your collection in two ways: pushing records forward to make room, or with the fewest moves, shifting records toward the nearest free place, forward or back. The app uses the fewest moves.",
-      "other": "Replays {count} purchases on your collection in two ways: pushing records forward to make room, or with the fewest moves, shifting records toward the nearest free place, forward or back. The app uses the fewest moves."
-    },
-    "saved": "Uses your saved shelves.",
-    "run": {
-      "one": "Replay {count} purchase",
-      "other": "Replay {count} purchases"
-    },
-    "running": "Running…",
-    "naive": "Push forward",
-    "minimum": "Fewest moves (what the app uses)",
-    "moved": {
-      "one": "{count} record moved",
-      "other": "{count} records moved"
-    },
-    "purchases": {
-      "one": "{count} purchase",
-      "other": "{count} purchases"
-    },
-    "fewer": {
-      "one": "{scenario}, over {purchases} the app moves {count} fewer record than pushing forward.",
-      "other": "{scenario}, over {purchases} the app moves {count} fewer records than pushing forward."
-    },
-    "more": {
-      "one": "{scenario}, over {purchases} the app moves {count} more record than pushing forward.",
-      "other": "{scenario}, over {purchases} the app moves {count} more records than pushing forward."
-    },
-    "same": {
-      "one": "{scenario}, {count} purchase moves the same number of records both ways.",
-      "other": "{scenario}, {count} purchases move the same number of records both ways."
-    },
-    "none": {
-      "one": "{scenario}, {count} purchase goes straight in both ways: the free space absorbs it.",
-      "other": "{scenario}, {count} purchases go straight in both ways: the free space absorbs them."
-    },
-    "details": "Went straight in, no other record moved: {naiveDirect} pushing forward, {minimumDirect} with the fewest moves. Most moves for one purchase: {naiveWorst} and {minimumWorst}.",
-    "howFull": "How full your shelves end up",
-    "asIs": "As they are now",
-    "fullPct": "{pct}% full after the purchases",
-    "scenarioNow": "With your shelves as they are",
-    "scenarioFull": "With shelves that end up {pct}% full"
   },
   "mediaHeader": {
     "lp": "LPs (12″ and 10″)",
