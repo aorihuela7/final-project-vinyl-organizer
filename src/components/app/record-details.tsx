@@ -14,7 +14,7 @@ import { CD_ROW_ASPECT } from "@/lib/shelf/templates";
 import { OutBanner, TakeOutChooser } from "./temporary";
 import { genreName } from "@/i18n/core";
 import { useI18n } from "@/i18n/client";
-import { Banner, btnCloseOnWalnut, btnPrimarySm, btnSecondarySm, card } from "../ui";
+import { Banner, btnCloseOnWalnut, btnPrimarySm, btnSecondarySm, card, waitingButton } from "../ui";
 import { CompartmentDrawing } from "./compartment-drawing";
 import { Cover } from "./cover";
 import { DiscogsAttribution } from "./discogs-attribution";
@@ -277,7 +277,8 @@ export function RecordCard({
             <Banner tone="warning" role="alert" className="mx-[18px]">
               <p>{t(fromScratch ? "record.removeConfirmScratch" : "record.removeConfirm", { title: record.title })}</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" disabled={busy} onClick={onRemove} className={btnPrimarySm}>
+                {/* It keeps focus while the removal saves; the card goes once it's done. */}
+                <button type="button" {...waitingButton(busy, onRemove)} className={btnPrimarySm}>
                   {t("record.removeYes")}
                 </button>
                 <button

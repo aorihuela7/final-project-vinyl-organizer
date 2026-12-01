@@ -174,10 +174,15 @@ export function ShelfApp() {
   const tryArtistList = useMemo(() => tryArtists(placed), [placed]);
   /** Removes a record added by hand, closing its card and clearing the map's mark first. */
   const removeOpen = async (id: string) => {
+    // "Remove it", which keeps focus while the removal saves.
+    const button = document.activeElement;
     const ok = await app.removeRecord(id);
     if (!ok) return;
     setOpenRecord(null);
     if (found === id) showFound(null);
+    // Next to the map the card goes with the button: focus goes to the search, as Escape in the card does. (On a
+    // phone the card's sheet closes, giving focus to the record's compartment.)
+    if (wide) passFocus(button, () => document.querySelector<HTMLElement>("[data-collection-search]"));
   };
 
   // ------------------------------------------------------------ guided tour

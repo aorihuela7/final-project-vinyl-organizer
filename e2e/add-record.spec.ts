@@ -485,3 +485,31 @@ test("a record that waited more than six hours for its shelf isn't shown again: 
   await expect(add.getByRole("searchbox")).toHaveValue("");
   await expect(add.getByText("So What")).toHaveCount(0);
 });
+
+test("removing a record added by hand gives keyboard focus to the search next to the map, and to its compartment on a phone", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await seed(page, { cols: 2, capacity: 10, records: [["John Coltrane", "A Love Supreme"], ["Miles Davis", "Kind Of Blue"]] });
+  await discogs(page, [maiden]);
+  await page.goto("/app");
+  await expect(page.locator("[data-map]")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "+ Add a new record" }).first().press("Enter");
+  const add = page.getByRole("dialog", { name: "Add a new record" });
+  await add.getByRole("searchbox").fill("maiden voyage");
+  await add.getByRole("button", { name: /Maiden Voyage/ }).press("Enter");
+  await add.getByRole("button", { name: "Add record" }).press("Enter");
+  await expect(add.getByText(/^Added “Maiden Voyage”/)).toBeVisible();
+  await add.getByRole("button", { name: "Show it" }).press("Enter");
+  const card = recordCard(page);
+  await expect(card.getByRole("heading", { name: "Maiden Voyage" })).toBeVisible();
+
+  // The question takes focus on its Cancel (the safe answer); "Remove it" is pressed from there.
+  await card.getByRole("button", { name: "Remove from my collection" }).press("Enter");
+  await expect(card.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(card.getByRole("button", { name: "Remove it" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("“Maiden Voyage” is off your shelf. Nothing else moved, and nothing changed on Discogs.")).toBeVisible();
+  await expect(card).toHaveCount(0);
+  if (testInfo.project.name === "desktop") await expect(page.getByRole("combobox", { name: "Search for an artist or a title in your collection" })).toBeFocused();
+  else await expect(page.locator(":focus")).toHaveAttribute("aria-label", /Open the compartment$/);
+});
