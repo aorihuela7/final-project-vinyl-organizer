@@ -109,7 +109,7 @@ The end-to-end tests sign up new users with Clerk's testing helpers (`@clerk/tes
 
 ## Deploy
 
-Vercel, framework preset Next.js, with the seven environment variables above. `vercel.json` schedules a daily cron to `/api/cron/keepalive` (Vercel sends `CRON_SECRET` as a bearer token), which runs one minimal query so the free Supabase project isn't paused.
+Vercel, framework preset Next.js, with the environment variables above. `vercel.json` schedules a daily cron to `/api/cron/keepalive` (Vercel sends `CRON_SECRET` as a bearer token), which runs one minimal query so the free Supabase project isn't paused.
 
 ## Data and Discogs
 

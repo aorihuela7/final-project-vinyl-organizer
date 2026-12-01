@@ -4,12 +4,12 @@ This is the core of Record Organizer: given a collection, a sort order, and the 
 
 ## 1. The pieces
 
-- **Record:** artist, title, year, label, genre, and media (vinyl, CD, or other).
-- **Shelf (furniture):** a grid of `rows × cols` compartments, a default capacity, a traversal (by rows or by columns), a media (vinyl or CDs), and a position in the room (`sort_index`).
+- **Record:** artist, title, year, label, genre, and format group (LP, single, CD, or other).
+- **Shelf (furniture):** a grid of `rows × cols` compartments, a default capacity, a traversal (by rows or by columns), a media (LPs, singles, or CDs), and a position in the room (`sort_index`).
 - **Compartment:** a cell of the grid. It can be **blocked** (a turntable, speakers, a door) and can override the shelf's capacity.
 - **Placement:** record → compartment. This is the physical state of the shelf, and it's stored. Order inside a compartment is not stored; it comes from the sort key.
 
-Vinyl and CDs are separate groups: vinyl flows only through vinyl shelves and CDs only through CD shelves. Everything below runs once per group. Records of other formats (cassettes, files) are counted but not placed.
+LPs (12″ and 10″), singles (7″), and CDs are separate groups: each flows only through shelves of its own media, so a 7″ never sits on an LP shelf. Everything below runs once per group. The group comes from the Discogs formats: an explicit size wins (7″ is a single; 10″ and 12″ are LPs); with no size, a vinyl described exactly as Single or EP is a single and any other vinyl is an LP; with several formats, the largest size wins. Records of other formats (cassettes, files) are imported, so a sync can compare its count with Discogs', but they're never placed, counted, or shown.
 
 ## 2. The sort key (`sort.ts`, `normalize.ts`)
 
