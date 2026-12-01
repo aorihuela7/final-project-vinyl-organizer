@@ -410,3 +410,21 @@ test("asking to import another collection moves keyboard focus to the question's
   await page.keyboard.press("Enter");
   await expect(fromScratch).toBeFocused();
 });
+
+test("the question before discarding shelf edits gives keyboard focus back: Keep editing to Cancel, Discard to the Map tab", async ({ page }) => {
+  await seed(page);
+  await openSetup(page);
+  await page.getByRole("button", { name: "Remove Studio" }).click();
+  const cancel = page.locator("[data-setup-bar]").getByRole("button", { name: "Cancel" });
+  await press(cancel);
+  const keepEditing = page.getByRole("button", { name: "Keep editing" });
+  await expect(keepEditing).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(keepEditing).toHaveCount(0);
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(keepEditing).toBeFocused();
+  await press(page.getByRole("button", { name: "Discard" }));
+  await expect(page.locator("[data-map]")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Map", exact: true })).toBeFocused();
+});

@@ -218,8 +218,9 @@ export function SetupView({
     setPreview(null);
     setSaveFailed(false);
   };
-  // Cancel with unsaved edits asks first.
+  // Cancel with unsaved edits asks first. "Keep editing" gives focus back to Cancel; "Discard" leaves for the map.
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const cancelButton = useRef<HTMLButtonElement>(null);
   // A number being typed in the builder, not checked yet: it counts as an edit, so the bar
   // under the shelves is already the one for saving when the click that ends the typing lands on it.
   const [typing, setTyping] = useState(false);
@@ -460,7 +461,9 @@ export function SetupView({
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    // The map comes back: focus goes to its tab, as after generating it.
+                    passFocus(e.currentTarget, () => document.querySelector<HTMLElement>('[data-view-tab="map"]'));
                     setConfirmDiscard(false);
                     onCancel();
                   }}
@@ -468,7 +471,15 @@ export function SetupView({
                 >
                   {t("builder.discard")}
                 </button>
-                <button type="button" autoFocus onClick={() => setConfirmDiscard(false)} className={btnSecondarySm}>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={(e) => {
+                    passFocus(e.currentTarget, () => cancelButton.current);
+                    setConfirmDiscard(false);
+                  }}
+                  className={btnSecondarySm}
+                >
                   {t("builder.keepEditing")}
                 </button>
               </div>
@@ -488,7 +499,7 @@ export function SetupView({
                   {t("builder.generate")}
                 </button>
                 {hasMap && (
-                  <button type="button" onClick={() => (editing ? setConfirmDiscard(true) : onCancel())} className={btnSecondary}>
+                  <button ref={cancelButton} type="button" onClick={() => (editing ? setConfirmDiscard(true) : onCancel())} className={btnSecondary}>
                     {t("common.cancel")}
                   </button>
                 )}
