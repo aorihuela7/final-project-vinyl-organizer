@@ -130,6 +130,40 @@ describe("passFocusIn", () => {
     expect(later.frames).toHaveLength(0);
   });
 
+  it("lets the latest hand-off decide: one still watching from before doesn't take focus to its own target", () => {
+    // The collection card, answered quickly with the keyboard: Cancel gave focus back to Import, then "Start from
+    // scratch instead" opened the question again and its Cancel was pressed, all within a few frames.
+    const page = new Page();
+    const firstCancel = new El(page, "cancel");
+    let importButton: El | null = null;
+    let zeroButton: El | null = null;
+    page.activeEl = firstCancel;
+    // Cancel: back to Import, once the form is drawn again.
+    passFocusIn(page.env, firstCancel, [() => importButton]);
+    firstCancel.isConnected = false;
+    page.activeEl = page.body;
+    importButton = new El(page, "import");
+    zeroButton = new El(page, "zero");
+    page.frame();
+    expect(page.activeEl).toBe(importButton);
+    // "Start from scratch instead", then the question's Cancel, before that hand-off stopped watching: the form is
+    // drawn again with new buttons, and focus fell to the page.
+    const secondCancel = new El(page, "cancel");
+    page.activeEl = secondCancel;
+    passFocusIn(page.env, secondCancel, [() => zeroButton]);
+    secondCancel.isConnected = false;
+    importButton.isConnected = false;
+    zeroButton.isConnected = false;
+    page.activeEl = page.body;
+    importButton = new El(page, "import");
+    zeroButton = new El(page, "zero");
+    page.frame();
+    expect(page.activeEl).toBe(zeroButton);
+    // And it stays there while the older one would still have been watching.
+    while (page.frames.length > 0) page.frame();
+    expect(page.activeEl).toBe(zeroButton);
+  });
+
   it("goes on to the next target when the one it went to goes away too, and stops watching after a few frames", () => {
     const page = new Page();
     const undo = new El(page, "undo");
