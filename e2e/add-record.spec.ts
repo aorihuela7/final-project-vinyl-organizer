@@ -496,7 +496,10 @@ test("removing a record added by hand gives keyboard focus to the search next to
   const add = page.getByRole("dialog", { name: "Add a new record" });
   await add.getByRole("searchbox").fill("maiden voyage");
   await add.getByRole("button", { name: /Maiden Voyage/ }).press("Enter");
-  await add.getByRole("button", { name: "Add record" }).press("Enter");
+  // Pressing a key doesn't wait like a click does: Add record waits for the release, and Enter on it before then does nothing.
+  const addRecord = add.getByRole("button", { name: "Add record" });
+  await expect(addRecord).toBeEnabled();
+  await addRecord.press("Enter");
   await expect(add.getByText(/^Added “Maiden Voyage”/)).toBeVisible();
   await add.getByRole("button", { name: "Show it" }).press("Enter");
   const card = recordCard(page);
