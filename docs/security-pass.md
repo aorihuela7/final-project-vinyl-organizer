@@ -1,6 +1,28 @@
 # Security pass (v2)
 
-What was checked, what was found, and what was fixed, for the v2 submission. Checked on November 20, 2026, against the production Supabase project and the `v2-design` branch.
+What was checked, what was found, and what was fixed, for the v2 submission. The first pass ran on November 20, 2026, against the production Supabase project and the `v2-design` branch (sections 1 to 4). Section 5 covers what changed after it, through `main` on December 1.
+
+## Summary
+
+**What we checked**
+- Every API route that reads or changes someone's data checks who's signed in (§1).
+- Every Supabase table has row level security, own-row policies, and grants to `authenticated` only; every database function's privileges (§1, §2).
+- One account can't read or change another's data: `npm run test:rls`, two real Clerk test users against the real Data API, 47 checks (§1, §5).
+- Keys stay out of the repository, and a deny rule keeps agents out of `.env` files (§1).
+- The app calls no AI model, so there is no model rate limit or token cap to set (§1).
+- A fresh session reviewed the whole project for security problems (§4), and a second review covered the final audit's changes (§5).
+
+**What we found**
+- No way for one account to read or change another's data, no way for an anonymous caller to write anything, and no leaked secrets.
+- In the first pass and the independent review, 15 findings, none high severity: anonymous callers could execute two database functions, database errors reached the browser, no Content-Security-Policy, Discogs data kept for inactive and deleted accounts (§3); anyone could use up the app's single Discogs token or fill the free database, the import routes had no cross-site check of their own, the server trusted fields users can write, Supabase Auth's own sign-up was open, guest links returned stale Discogs data (§4).
+- The final audit and its reviews found more (§5). The most serious, rated high: the sync time could make an active account look abandoned, so the nightly purge would have deleted its records. Another could let a tab that kept an old collection replace the new one.
+
+**What we fixed**
+- All of them, each with a test, except the decisions listed under "Still open" below: grants revoked from `anon`, generic errors, a CSP, a nightly purge and a Clerk deletion webhook, a split Discogs budget and per-IP limits, per-account quotas, same-origin checks, database checks on import jobs, Clerk-only user ids, the 6-hour rule enforced in the database for guest links, and a floor on the sync time.
+
+**Still open**
+- Turning off Supabase Auth's own sign-up, and configuring the Clerk deletion webhook in the dashboards (§4, "Still open, for Ale").
+- Kept on purpose: the CSP allows inline scripts (Next.js needs them); production runs on a Clerk development instance; tests share the production database.
 
 ## 1. The course checklist
 
@@ -70,10 +92,12 @@ The next-level branch (a user-experience audit and its fixes, `docs/next-level-r
 | **The device's clock isn't trusted.** A record added by hand stores the server's time for its data (the release or search route, or the database's `now()`); "Add a new record" clears Discogs data six hours after it came, measured on the server's clock (the `Date` header) | A device clock running fast could store a `synced_at` in the future, so the record wouldn't be refreshed in time | Vitest; an end-to-end test with the device clock a day ahead |
 | **A replacement that stops halfway is undone.** The rows it created are deleted, so a failed replacement changes nothing | An unfinished replacement left part of the other collection in the account | Vitest with the in-memory Supabase stand-in |
 
-The CSP needed no change for the simulator's Web Worker (`worker-src 'self' blob:` was already there).
+The CSP needed no change.
 
 **The RLS test now has 47 checks.** Migration `20261125082144_v2_shelves_up_to_20` (November 25, already on `main`) moved the compartment limit from the 12 × 24 shelf of finding 2 above to 40 rows × 24 columns (20 rows of CD cubes are 40 rows of compartments). The test still inserted a compartment at row 12 and failed; it now checks that row 40 and column 24 are refused and that row 39, the largest shelf's last row, is accepted. `npm run test:rls`: 47 of 47 pass.
 
-**A security review of the branch.** A fresh review of the branch against `main`, in three areas (server and routes, client data, client rendering), with each candidate meant for a second pass that filters false positives, found no high or medium issue at its confidence threshold (0.7), so nothing reached that second pass. It covered the branch through commit `fcd775d`; the commits after it change focus handling, visuals, and tests. Among what it checked: every new query runs with the visitor's Clerk token under RLS; the `sync` flag only adds refusals; PostgREST filter strings interpolate only a uuid read from the database; the "use cache" functions take only public inputs (a release id or constants) and return public Discogs data; module-level state holds only counters and timestamps; no stored value or URL parameter becomes a redirect target.
+**A security review of the branch.** A fresh review of the branch against `main`, in three areas (server and routes, client data, client rendering), with each candidate meant for a second pass that filters false positives, found no high or medium issue at its confidence threshold (0.7), so nothing reached that second pass. It covered the branch through commit `fcd775d`; the commits after it change focus handling, visuals, and tests, and on December 1 the purchase simulator card was removed from the app (no route, table, or permission involved). Among what it checked: every new query runs with the visitor's Clerk token under RLS; the `sync` flag only adds refusals; PostgREST filter strings interpolate only a uuid read from the database; the "use cache" functions take only public inputs (a release id or constants) and return public Discogs data; module-level state holds only counters and timestamps; no stored value or URL parameter becomes a redirect target.
 
-**Still open from this branch:** a migration that clamps `last_synced_at` and `records.synced_at` in the database, so a badly wrong device clock can't move them (today the floor is applied in code, and the browser's copy uses the device's clock); and `/security-review` on the final branch before the PR.
+**Final state on `main` (December 1).** The branch was merged as PR #31. `npm run test:rls`: 47 of 47 pass; 649 unit tests pass; the full end-to-end suite passed on desktop and a Pixel 7 before the merge.
+
+**Still open from this branch:** a migration that clamps `last_synced_at` and `records.synced_at` in the database, so a badly wrong device clock can't move them (today the floor is applied in code, and the browser's copy uses the device's clock).
