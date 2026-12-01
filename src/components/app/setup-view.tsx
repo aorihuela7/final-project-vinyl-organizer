@@ -22,6 +22,7 @@ import {
 } from "@/lib/shelf/model";
 import { builderCellLabel, sectionNames, slotPlace } from "@/lib/shelf/describe";
 import { removeShelf, restoreShelf, setupRows, type RemovedShelf } from "@/lib/shelf/removed-rows";
+import { arrowAfterMove } from "@/lib/shelf/reorder";
 import { groupFills, openUnits, shelfHolds, type FillRecord, type GroupFill } from "@/lib/shelf/capacity";
 import { MAX_COLS, MAX_CUBE_ROWS, TEMPLATES, compartmentAspect, isBoxTemplate, rowsPerCube, type TemplateId } from "@/lib/shelf/templates";
 import { suggestTitleLevel } from "@/lib/shelf/sort-hint";
@@ -35,6 +36,7 @@ import { Furniture, shelfCells, type CompartmentProps } from "./furniture";
 import { DiscogsAttribution } from "./discogs-attribution";
 import { releaseUrl } from "@/lib/discogs/map";
 import { Sheet } from "./sheet";
+import { passFocus } from "./pass-focus";
 import type { MapPreview, ShelfApp } from "./use-shelf-app";
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Number.isFinite(n) ? Math.round(n) : min));
@@ -287,7 +289,7 @@ export function SetupView({
 
   const reindex = (list: FurnitureConfig[]) => list.map((f, i) => ({ ...f, sortIndex: i }));
 
-  const move = (key: string, delta: number) =>
+  const move = (key: string, delta: -1 | 1, button: HTMLElement) => {
     setDraft((d) => {
       const list = sorted(d.furniture);
       const i = list.findIndex((f) => f.key === key);
@@ -296,6 +298,11 @@ export function SetupView({
       [list[i], list[j]] = [list[j]!, list[i]!];
       return { ...d, furniture: reindex(list) };
     });
+    // At the top or the bottom, the arrow pressed is disabled: focus goes to the other one, which can move it back.
+    const at = furniture.findIndex((f) => f.key === key) + delta;
+    const other = at >= 0 && at < furniture.length ? arrowAfterMove(at, furniture.length, delta) : null;
+    if (other) passFocus(button, () => document.getElementById(`move-${other}-${key}`));
+  };
 
   // Removing is undoable: the card turns into "You removed …" with Undo, until the edits are saved or discarded.
   const remove = (key: string) => {
@@ -387,7 +394,7 @@ export function SetupView({
                 first={row.index === 0}
                 last={row.index === furniture.length - 1}
                 onEdit={() => openShelf(f.key)}
-                onMove={(delta) => move(f.key, delta)}
+                onMove={(delta, button) => move(f.key, delta, button)}
                 onRemove={() => remove(f.key)}
               />
             );
@@ -662,7 +669,8 @@ function ShelfCard({
   first: boolean;
   last: boolean;
   onEdit: () => void;
-  onMove: (delta: number) => void;
+  /** Up (-1) or down (+1), from the arrow pressed. */
+  onMove: (delta: -1 | 1, button: HTMLElement) => void;
   onRemove: () => void;
 }) {
   const { t, locale, list } = useI18n();
@@ -700,10 +708,24 @@ function ShelfCard({
         <button id={`edit-shelf-${f.key}`} type="button" onClick={onEdit} className={btnSecondarySm}>
           {t("builder.edit")}
         </button>
-        <button type="button" aria-label={t("builder.moveUp", { name: f.name })} disabled={first} onClick={() => onMove(-1)} className={`${btnSecondarySm} px-3`}>
+        <button
+          id={`move-up-${f.key}`}
+          type="button"
+          aria-label={t("builder.moveUp", { name: f.name })}
+          disabled={first}
+          onClick={(e) => onMove(-1, e.currentTarget)}
+          className={`${btnSecondarySm} px-3`}
+        >
           ↑
         </button>
-        <button type="button" aria-label={t("builder.moveDown", { name: f.name })} disabled={last} onClick={() => onMove(1)} className={`${btnSecondarySm} px-3`}>
+        <button
+          id={`move-down-${f.key}`}
+          type="button"
+          aria-label={t("builder.moveDown", { name: f.name })}
+          disabled={last}
+          onClick={(e) => onMove(1, e.currentTarget)}
+          className={`${btnSecondarySm} px-3`}
+        >
           ↓
         </button>
         <button type="button" aria-label={t("builder.remove", { name: f.name })} onClick={onRemove} className={`${btnDangerSm} ml-2 px-3`}>

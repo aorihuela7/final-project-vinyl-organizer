@@ -153,6 +153,19 @@ test("keyboard focus follows Edit, Done, a new shelf, and Generate map", async (
   await press(page.getByRole("button", { name: "Done" }));
   await expect(page.getByRole("article", { name: "Studio" }).getByRole("button", { name: "Edit" })).toBeFocused();
 
+  // Reordering with the arrows: at the bottom or the top, the arrow pressed can't move the shelf further (it's
+  // disabled), so focus goes to the other one; in between, it stays on the arrow pressed.
+  await press(page.getByRole("button", { name: "Move Studio down" }));
+  await expect.poll(() => rowsOnScreen(page)).toEqual(["Living room", "Singles box", "Studio"]);
+  await expect(page.getByRole("button", { name: "Move Studio down" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Move Studio up" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => rowsOnScreen(page)).toEqual(["Living room", "Studio", "Singles box"]);
+  await expect(page.getByRole("button", { name: "Move Studio up" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => rowsOnScreen(page)).toEqual(["Studio", "Living room", "Singles box"]);
+  await expect(page.getByRole("button", { name: "Move Studio down" })).toBeFocused();
+
   // A shelf added from "Add a shelf" opens with focus on it.
   await press(page.getByRole("button", { name: "Record box", exact: true }));
   await expect(page.getByRole("heading", { name: "Record box", level: 3 })).toBeFocused();
