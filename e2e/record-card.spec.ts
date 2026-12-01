@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, recordCard, test } from "./fixtures";
+import { expect, locatorMiss, recordCard, test } from "./fixtures";
 
 /**
  * The record card and temporary locations, on a shelf seeded in this browser
@@ -375,6 +375,19 @@ test("the position in a compartment with room matches its drawing", async ({ pag
   await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("Bench, column 2, about 38% in from the left");
   await page.getByRole("listbox").getByRole("option").first().click();
   await expect(recordCard(page).getByText("Record 8 of 8, about 38% in from the left")).toBeVisible();
+});
+
+test("the locator points at the record itself in the card's drawing, also first in its compartment", async ({ page }) => {
+  await seed(page);
+  await tracklists(page);
+  await open(page);
+  // Abba sorts first: the end of the compartment, where a drawing narrower than its frame misses most.
+  await pick(page, "Search for an artist or a title in your collection", "abba");
+  const card = recordCard(page);
+  await expect(card.getByText("Record 1 of 8", { exact: false })).toBeVisible();
+  const miss = await locatorMiss(card.getByRole("img", { name: /^The compartment, with this record highlighted/ }));
+  expect(miss.marker).toBeLessThan(1);
+  expect(miss.tick).toBeLessThan(1);
 });
 
 test("a place picked in two languages is one place", async ({ page }) => {

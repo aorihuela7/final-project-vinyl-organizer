@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import { expect, recordCard, test } from "./fixtures";
+import { expect, locatorMiss, recordCard, test } from "./fixtures";
 
 /**
  * "Add a new record" in the browser demo, with a small shelf seeded in this
@@ -136,6 +136,10 @@ test("entering records in a row: the dialog stays open, says where each one went
   const where = add.getByRole("heading", { name: /It goes in Bench, column 1/ });
   await expect(where).toBeFocused();
   await expect(add.getByText("Right before “A Love Supreme” by John Coltrane.")).toBeVisible();
+  // First in its compartment, and the drawing's locator points at it, not at the wall or its neighbor.
+  const miss = await locatorMiss(add.locator("section").filter({ has: page.getByRole("heading", { name: /It goes in/ }) }));
+  expect(miss.marker).toBeLessThan(1);
+  expect(miss.tick).toBeLessThan(1);
   await expect(add.getByText("Europe, OJC20 210-1")).toBeVisible();
 
   // "Pick another" goes back to the same list without asking Discogs again.

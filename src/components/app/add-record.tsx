@@ -546,7 +546,8 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
               <>
                 {between && <p className="text-sm text-ink">{between}</p>}
                 {placed && (
-                  <div className="surface-interior relative w-full rounded-[3px] border-8 border-walnut" style={{ aspectRatio: aspect }}>
+                  // As in the record card: box-content (it fills the step's width as a stretched flex item), so the locator lands on the record.
+                  <div className="surface-interior relative box-content rounded-[3px] border-8 border-walnut" style={{ aspectRatio: aspect }}>
                     <CompartmentDrawing records={placed.drawing} capacity={placed.location.slot.capacity} width={100 * aspect} height={100} foundId={preview.record.id} />
                   </div>
                 )}

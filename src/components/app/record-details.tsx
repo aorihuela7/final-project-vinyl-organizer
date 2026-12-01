@@ -192,8 +192,9 @@ export function RecordCard({
 
       {location && view && (
         <>
+          {/* box-content: the aspect ratio is the inside's, the drawing's own, so the locator lands on the record (see CompartmentDrawing). */}
           <div
-            className="surface-interior relative mx-[18px] rounded-[3px] border-8 border-walnut"
+            className="surface-interior relative mx-[18px] box-content rounded-[3px] border-8 border-walnut"
             style={{ aspectRatio: detailAspect }}
             role="img"
             aria-label={t("record.drawingLabel", { index: location.indexInSlot + 1, total: location.totalInSlot })}

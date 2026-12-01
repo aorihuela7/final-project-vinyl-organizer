@@ -42,7 +42,10 @@ const pct = (share: number) => `${(share * 100).toFixed(2)}%`;
  * in three sizes (map, compartment view, record detail), so a compartment
  * looks identical everywhere. Memoized: typing in the search doesn't redraw it.
  * Its parent is the positioned interior: the locator is laid over the drawing
- * in pixels, so it's the same size in every one of them.
+ * in pixels, so it's the same size in every one of them. That box must have
+ * the viewBox's shape (width × height), or the drawing is letterboxed in it
+ * and the locator misses the record: a bordered interior is box-content, so
+ * its aspect ratio is its inside's, not its border's.
  */
 export const CompartmentDrawing = memo(function CompartmentDrawing({
   records,
@@ -97,6 +100,7 @@ export const CompartmentDrawing = memo(function CompartmentDrawing({
           {/* A tick on the floor under its base. */}
           <span
             aria-hidden="true"
+            data-locator-tick
             className="pointer-events-none absolute bottom-0 z-[1] h-[3px] -translate-x-1/2 rounded-t-[1px] bg-mustard shadow-[0_0_0_1px_var(--color-ink)]"
             style={{ left: pct(at.baseX), width: `max(10px, ${pct(at.baseWidth)})` }}
           />
@@ -132,6 +136,7 @@ function RecordShape({
       {found && <rect {...box} fill="var(--color-ink)" stroke="var(--color-ink)" strokeWidth={3} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
       <rect
         {...box}
+        data-found-record={found ? "" : undefined}
         vectorEffect={found ? "non-scaling-stroke" : undefined}
         style={{
           fill: found ? "var(--color-mustard)" : out ? "none" : recordColor(r.id),
