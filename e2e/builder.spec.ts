@@ -308,8 +308,11 @@ test("a recompute's Undo drops the edits made on the recomputed shelves", async 
   await page.getByRole("button", { name: "Remove Studio" }).click();
   await page.getByRole("button", { name: "Map", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Shelves & order ?\(unsaved changes\)$/ })).toBeVisible();
-  await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByText("Undone: the map is back to how it was.")).toBeVisible();
+  // Pressed with the keyboard, Undo goes once it's done: focus stays in the notice, on its ✕.
+  await press(page.getByRole("button", { name: "Undo" }));
+  const undone = page.getByRole("status").filter({ hasText: "Undone: the map is back to how it was." });
+  await expect(undone).toBeVisible();
+  await expect(undone.getByRole("button", { name: "Dismiss" })).toBeFocused();
   await page.getByRole("button", { name: "Shelves & order", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "First by" })).toHaveValue("artist");
   await expect(page.getByRole("article", { name: "Studio" })).toBeVisible();

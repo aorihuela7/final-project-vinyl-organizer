@@ -42,6 +42,7 @@ import { useShelfApp, type Notice } from "./use-shelf-app";
 import { useTourParam } from "./use-tour-param";
 import { useDeadline } from "./use-deadline";
 import { focusMapTab, focusRecordCard, focusSearch, jumpToSlot, slotButton } from "./map-focus";
+import { passFocus } from "./pass-focus";
 import { onLocaleChange, useI18n } from "@/i18n/client";
 import { renderMsg } from "@/i18n/core";
 import { scrollBehavior } from "@/lib/motion";
@@ -834,6 +835,10 @@ function NoticeBar({
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  // The notice's ✕ stays while one notice gives way to the next: focus goes there when Undo goes away, and to the
+  // view's tab under the notices when the notice goes too.
+  const dismiss = useRef<HTMLButtonElement>(null);
+  const viewTab = () => document.querySelector<HTMLElement>('[data-view-tab][aria-pressed="true"]');
   const undo = !!(notice.undo || notice.undoLayout);
   const moves = notice.moves ?? [];
   // A single move is said right away; only a list waits behind "See the moves".
@@ -855,7 +860,16 @@ function NoticeBar({
         {actions && (
           <div className="col-span-2 row-start-2 -ml-2 flex flex-wrap gap-1 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:ml-0">
             {undo && (
-              <button type="button" disabled={busy} onClick={() => onUndo(notice)} className={btnText}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={(e) => {
+                  // Waiting for the save, then gone: focus stays in the notice, which then says what Undo did.
+                  passFocus(e.currentTarget, () => dismiss.current, viewTab);
+                  onUndo(notice);
+                }}
+                className={btnText}
+              >
                 {t("app.undo")}
               </button>
             )}
@@ -866,7 +880,17 @@ function NoticeBar({
             )}
           </div>
         )}
-        <button type="button" onClick={onDismiss} aria-label={t("common.dismiss")} className={`${btnText} col-start-2 row-start-1 ${actions ? "sm:col-start-3" : ""}`}>
+        <button
+          ref={dismiss}
+          type="button"
+          onClick={(e) => {
+            // The next notice waiting, if any, takes this one's place, ✕ included; otherwise focus goes to the view's tab.
+            passFocus(e.currentTarget, () => dismiss.current, viewTab);
+            onDismiss();
+          }}
+          aria-label={t("common.dismiss")}
+          className={`${btnText} col-start-2 row-start-1 ${actions ? "sm:col-start-3" : ""}`}
+        >
           ✕
         </button>
       </div>

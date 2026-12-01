@@ -168,8 +168,10 @@ test("entering records in a row: the dialog stays open, says where each one went
   await add.getByRole("button", { name: "Add record" }).click();
   await expect(add.getByText("Added “Maiden Voyage” in Bench, column 1. Just put it in: 1 move.")).toBeVisible();
   await expect(page.getByText("4 records, sorted by artist", { exact: false })).toBeAttached();
-  await add.getByRole("button", { name: "Undo" }).click();
+  // Pressed with the keyboard, Undo goes once it's done: focus stays in the dialog, on the search for the next record.
+  await add.getByRole("button", { name: "Undo" }).press("Enter");
   await expect(add.getByText("Undone: “Maiden Voyage” is off your shelf, and everything is back where it was.")).toBeVisible();
+  await expect(search).toBeFocused();
   await expect(page.getByText("3 records, sorted by artist", { exact: false })).toBeAttached();
 
   // Another edition of a record already on the shelf is flagged, and Show it opens that copy.
@@ -198,6 +200,14 @@ test("entering records in a row: the dialog stays open, says where each one went
   await expect(notice.getByText("Bill Evans Trio, Waltz For Debby: goes in Bench, column 1", { exact: true })).toBeVisible();
   await expect(notice.getByRole("button", { name: "See the moves" })).toHaveCount(0);
   await expect(notice.getByRole("link", { name: "Data provided by Discogs" })).toHaveAttribute("href", "https://www.discogs.com/release/900002");
+
+  // The notice's Undo with the keyboard: focus stays in the notice, on its ✕; dismissed, it goes to the map's tab under it.
+  await notice.getByRole("button", { name: "Undo" }).press("Enter");
+  const undone = page.getByRole("status").filter({ hasText: "Undone: “Waltz For Debby” is off your shelf, and everything is back where it was." });
+  await expect(undone.getByRole("button", { name: "Dismiss" })).toBeFocused();
+  await undone.getByRole("button", { name: "Dismiss" }).press("Enter");
+  await expect(undone).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Map", exact: true })).toBeFocused();
 });
 
 test("a full shelf: adding names what would fall off, offers to make room first, and says what really happened", async ({ page }) => {

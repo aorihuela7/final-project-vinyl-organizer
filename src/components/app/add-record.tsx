@@ -20,6 +20,7 @@ import { Cover } from "./cover";
 import { DiscogsAttribution } from "./discogs-attribution";
 import { MoveList } from "./move-list";
 import { Sheet } from "./sheet";
+import { passFocus } from "./pass-focus";
 import { useDeadline } from "./use-deadline";
 import type { ShelfApp } from "./use-shelf-app";
 
@@ -133,6 +134,9 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
   const [addedIds, setAddedIds] = useState<string[]>([]);
   const [showMoves, setShowMoves] = useState(false);
   const addedLineRef = useRef<HTMLDivElement>(null);
+  // Where focus goes when Undo goes away: the search, ready for the next record, or the line that says it's undone.
+  const searchField = useRef<HTMLInputElement>(null);
+  const addedLineText = useRef<HTMLParagraphElement>(null);
   // Adding failed: said here too, since the notice with the reason is behind the dialog.
   const [addFailed, setAddFailed] = useState(false);
 
@@ -271,8 +275,10 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
     setSearch(null);
   }
 
-  async function undo() {
+  async function undo(button: HTMLElement) {
     if (!added) return;
+    // It waits for the save, then goes: focus stays in the dialog (the line above says what Undo did).
+    passFocus(button, () => searchField.current, () => addedLineText.current);
     if (await app.removeRecord(added.record.id, added.moves)) setAdded({ ...added, undone: true });
   }
 
@@ -402,11 +408,13 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
         {added && (
           <div ref={addedLineRef}>
             <Banner tone={added.summary?.placed && added.summary.pushedOff.length === 0 ? "info" : "warning"} className="flex flex-col gap-1">
-              <p>{addedText}</p>
+              <p ref={addedLineText} tabIndex={-1} className="rounded-[3px]">
+                {addedText}
+              </p>
               <DiscogsAttribution href={attributionHref(addedReleases)} className="self-start" />
               {!added.undone && (
                 <div className="-ml-2 flex flex-wrap gap-1">
-                  <button type="button" disabled={app.busy} onClick={() => void undo()} className={btnText}>
+                  <button type="button" disabled={app.busy} onClick={(e) => void undo(e.currentTarget)} className={btnText}>
                     {t("app.undo")}
                   </button>
                   <button type="button" onClick={() => onShowRecord(added.record.id, added.target)} className={btnText}>
@@ -430,6 +438,7 @@ export function AddRecord({ app, config, byId, onClose, onShowRecord, onAddShelf
                 {scratch ? t("add.searchLabelScratch") : t("add.searchLabel")}
               </label>
               <input
+                ref={searchField}
                 id="discogs-search"
                 type="search"
                 autoFocus
