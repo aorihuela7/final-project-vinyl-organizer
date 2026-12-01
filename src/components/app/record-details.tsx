@@ -142,16 +142,19 @@ export function RecordCard({
     <article ref={root} className={`${card} grid gap-3.5 overflow-hidden pb-[18px]`} aria-labelledby={recordCardLabelledBy(headingId)} data-record-card>
       <header className="surface-walnut flex items-start justify-between gap-3 px-[18px] py-3">
         <div className="min-w-0">
-          {/* Takes focus after a pick made with the keyboard (focusRecordCard): marked with a mustard underline, not a frame around the band. */}
+          {/* Takes focus after a pick made with the keyboard (focusRecordCard): marked with a mustard underline, not a frame around the band.
+              Next to the map it says the place, then the record and where it stands as its description (the page's live
+              line stays quiet then); a sheet is already named by both. */}
           <h2
             id={headingId}
             tabIndex={-1}
             data-card-heading
+            aria-describedby={onClose ? undefined : `${recordTitleId(headingId)} ${headingId}-position`}
             className="font-display text-lg leading-tight focus-visible:underline focus-visible:decoration-mustard focus-visible:decoration-2 focus-visible:underline-offset-4 focus-visible:shadow-none focus-visible:outline-none"
           >
             {place ?? t("record.offMap")}
           </h2>
-          <p className="text-sm opacity-85">
+          <p id={`${headingId}-position`} className="text-sm opacity-85">
             {location
               ? t("record.position", { index: location.indexInSlot + 1, total: location.totalInSlot, pct: percent(location.fraction) })
               : offMapReason}

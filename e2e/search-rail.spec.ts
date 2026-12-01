@@ -158,11 +158,17 @@ test("a pick made with the keyboard takes focus to the record card; Escape goes 
   await expect(heading).toHaveText("Bench, row 1, column 2");
   await expect(recordCard(page).getByRole("heading", { name: "Disco 07" })).toBeVisible();
   if (testInfo.project.name === "desktop") {
-    // One line is read out, not the whole card.
-    await expect(page.getByRole("status").filter({ hasText: "Disco 07: Bench, row 1, column 2, record 5 of 7" })).toHaveCount(1);
+    // Said once, not the whole card: the heading that takes focus says the place, then the record and where it stands.
+    // The live line stays quiet, since it would say the same again.
+    await expect(heading).toHaveAccessibleDescription(/^Disco 07 Record 5 of 7, about \d+% in from the left$/);
+    await expect(page.getByRole("status").filter({ hasText: "Disco 07: Bench, row 1, column 2, record 5 of 7" })).toHaveCount(0);
     await expect(page.locator("aside[aria-live]")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(search).toBeFocused();
+    // Picked with the mouse, focus stays in the search: the live line says it.
+    await search.fill("disco 07");
+    await page.getByRole("listbox").getByRole("option").first().click();
+    await expect(page.getByRole("status").filter({ hasText: "Disco 07: Bench, row 1, column 2, record 5 of 7" })).toHaveCount(1);
   } else {
     // On a phone the card is a sheet: closing it leaves focus on the record's compartment, outlined and in view,
     // rather than on the search, where it would open the keyboard over the shelf.

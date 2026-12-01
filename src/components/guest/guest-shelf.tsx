@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Slot } from "@/lib/layout";
 import { buildViews, mediaInShelfOrder, offMapReasons, toSortSettings } from "@/lib/shelf/model";
 import { randomRecordId, tryArtists } from "@/lib/try-records";
-import { recordSummary } from "@/lib/shelf/describe";
+import { pickedLine, recordSummary } from "@/lib/shelf/describe";
 import { localizeShelfNames } from "@/lib/shelf/localize";
 import { loadSharedShelf, type SharedShelf } from "@/lib/store/shared";
 import { APP_NAME } from "@/lib/config";
@@ -36,7 +36,13 @@ export function GuestShelf({ token }: { token: string }) {
   const { t, locale } = tr;
   const [state, setState] = useState<State>({ status: "loading" });
   const [found, setFound] = useState<string | null>(null);
-  const [openRecord, setOpenRecord] = useState<string | null>(null);
+  const [openRecord, setOpenRecordState] = useState<string | null>(null);
+  // The record just opened took focus to its card's heading (picked with the keyboard), which says it: the live line doesn't.
+  const [cardFocused, setCardFocused] = useState(false);
+  const setOpenRecord = (id: string | null, focusesCard = false) => {
+    setOpenRecordState(id);
+    setCardFocused(focusesCard);
+  };
   const [openSlot, setOpenSlot] = useState<Slot | null>(null);
   const wide = useMediaQuery("(min-width: 900px)");
 
@@ -144,7 +150,7 @@ export function GuestShelf({ token }: { token: string }) {
   const record = shownOpen ? byId.get(shownOpen) : undefined;
   /** A record picked from the search or "Try:": its card and the outline on the map. */
   const pick = (id: string, keyboard: boolean) => {
-    setOpenRecord(id);
+    setOpenRecord(id, keyboard);
     showFound(id);
     if (keyboard) focusRecordCard();
   };
@@ -196,10 +202,14 @@ export function GuestShelf({ token }: { token: string }) {
         {/* Phones show no empty card: what to try goes under the search until a record is chosen. */}
         {!wide && !shownFound && !shownOpen && tryRow && <div className="mt-3">{tryRow}</div>}
       </div>
-      {/* Said aloud when a record is picked next to the map: one line, not the whole card. */}
+      {/* Said aloud when a record is picked next to the map: one line, not the whole card, and not when the pick took
+          focus to the card, whose heading says it. */}
       <p role="status" className="sr-only">
-        {wide && !touring && record
-          ? recordSummary(record, location, location ? config.furniture.find((f) => f.key === location.slot.shelfKey) : undefined, location ? null : offMapReasons(views)(record), tr)
+        {record
+          ? pickedLine(
+              () => recordSummary(record, location, location ? config.furniture.find((f) => f.key === location.slot.shelfKey) : undefined, location ? null : offMapReasons(views)(record), tr),
+              { nextToMap: wide, touring, cardFocused },
+            )
           : ""}
       </p>
       <div className={wide ? "grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-start gap-[22px]" : ""}>
@@ -259,7 +269,7 @@ export function GuestShelf({ token }: { token: string }) {
           onClose={() => setOpenSlot(null)}
           onPickRecord={(id, keyboard) => {
             setOpenSlot(null);
-            setOpenRecord(id);
+            setOpenRecord(id, keyboard);
             showFound(id);
             if (keyboard) focusRecordCard();
           }}

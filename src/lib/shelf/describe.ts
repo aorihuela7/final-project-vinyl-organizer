@@ -117,6 +117,16 @@ export function offMapText(reason: OffMapReason, tr: Pick<Translator, "t" | "loc
 }
 
 /**
+ * The live line next to the map, said aloud when a record opens there: its summary (recordSummary), only while the
+ * card stands next to the map (not in a phone's sheet, nor while the tour shows its example), and not when the pick
+ * took focus to the card (made with the keyboard): its heading says the place, and its title and position as its
+ * description, so the line would say them twice.
+ */
+export function pickedLine(summary: () => string, { nextToMap, touring, cardFocused }: { nextToMap: boolean; touring: boolean; cardFocused: boolean }): string {
+  return nextToMap && !touring && !cardFocused ? summary() : "";
+}
+
+/**
  * The one line said aloud when a record is picked, instead of the whole card:
  * "The Best Of Bread: Living room, row 1, column 2, record 37 of 67", or why
  * it's off the map.

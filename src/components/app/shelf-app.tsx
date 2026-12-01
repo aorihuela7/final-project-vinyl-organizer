@@ -17,7 +17,7 @@ import type { ShelfMedia, Slot } from "@/lib/layout";
 import { groupOf, mediaInShelfOrder, offMapCounts, offMapReasons, preparedAlready, prepareShelves, savedShelvesKey, suggestedConfig, type StoredRecord } from "@/lib/shelf/model";
 import { draftDiffers, localizeDraft } from "@/lib/shelf/localize";
 import { randomRecordId, tryArtists } from "@/lib/try-records";
-import { recordSummary, sectionNames, slotTitle } from "@/lib/shelf/describe";
+import { pickedLine, recordSummary, sectionNames, slotTitle } from "@/lib/shelf/describe";
 import { CompartmentSheet } from "./compartment-sheet";
 import { ImportProgress } from "./import-progress";
 import { MapView } from "./map-view";
@@ -61,8 +61,11 @@ export function ShelfApp() {
   const [openRecord, setOpenRecordState] = useState<string | null>(null);
   // The record the user last looked at: its spine is marked when they open its compartment.
   const [lastRecord, setLastRecord] = useState<string | null>(null);
-  const setOpenRecord = (id: string | null) => {
+  // The record just opened took focus to its card's heading (picked with the keyboard), which says it: the live line doesn't.
+  const [cardFocused, setCardFocused] = useState(false);
+  const setOpenRecord = (id: string | null, focusesCard = false) => {
     setOpenRecordState(id);
+    setCardFocused(focusesCard);
     if (id) setLastRecord(id);
   };
   // The found record: its compartment gets the mustard outline and the record turns mustard.
@@ -353,17 +356,21 @@ export function ShelfApp() {
     return t("app.anotherCompartment");
   };
   const sheetLocation = shownOpen ? findLocation(views, shownOpen) : null;
-  // Said aloud when a record is picked next to the map: one line, not the whole card (its tracklist included).
-  const pickedSummary =
-    wide && !touring && recordInSheet
-      ? recordSummary(
-          recordInSheet,
-          sheetLocation,
-          sheetLocation ? config?.furniture.find((f) => f.key === sheetLocation.slot.shelfKey) : undefined,
-          sheetLocation ? null : offMapReasons(views)(recordInSheet),
-          tr,
-        )
-      : "";
+  // Said aloud when a record is picked next to the map: one line, not the whole card (its tracklist included), and
+  // not when the pick took focus to the card, whose heading says it.
+  const pickedSummary = recordInSheet
+    ? pickedLine(
+        () =>
+          recordSummary(
+            recordInSheet,
+            sheetLocation,
+            sheetLocation ? config?.furniture.find((f) => f.key === sheetLocation.slot.shelfKey) : undefined,
+            sheetLocation ? null : offMapReasons(views)(recordInSheet),
+            tr,
+          ),
+        { nextToMap: wide, touring, cardFocused },
+      )
+    : "";
   const sortSettings = toSortSettings(config?.settings ?? { sortLevels: ["artist"], ignoreArticles: false, slackPct: 10 });
   // Started from scratch: no Discogs collection to mention.
   const fromScratch = data.collection?.source === "discogs" && isZeroStart(data.collection.discogs_username);
@@ -409,7 +416,7 @@ export function ShelfApp() {
    * on the card after a pick made with the keyboard (a neighbor's button goes with the card it was in).
    */
   const pick = (id: string, keyboard: boolean) => {
-    setOpenRecord(id);
+    setOpenRecord(id, keyboard);
     showFound(id);
     // Picked with Enter: the card's heading gets focus, instead of leaving the card dozens of Tabs away.
     if (keyboard) focusRecordCard();
@@ -746,7 +753,7 @@ export function ShelfApp() {
           onClose={() => setOpenSlot(null)}
           onPickRecord={(id, keyboard) => {
             setOpenSlot(null);
-            setOpenRecord(id);
+            setOpenRecord(id, keyboard);
             // Same as a search: the outline, the rail marker, and the mustard follow the record.
             showFound(id);
             if (keyboard) focusRecordCard();

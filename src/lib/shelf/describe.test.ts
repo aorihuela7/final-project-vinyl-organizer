@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { traverse, type Slot } from "@/lib/layout";
 import { translator } from "@/i18n/core";
 import { changeMedia, newFurniture, resizeFurniture, toShelfSpecs, type FurnitureConfig } from "./model";
-import { builderCellLabel, compartmentLabel, offMapText, recordSummary, sectionNames, slotPlace, slotTitle } from "./describe";
+import { builderCellLabel, compartmentLabel, offMapText, pickedLine, recordSummary, sectionNames, slotPlace, slotTitle } from "./describe";
 import type { TemplateId } from "./templates";
 
 const { t } = translator("en");
@@ -160,5 +160,22 @@ describe("the names of compartments as buttons", () => {
     expect(builderCellLabel({ place: "fila 2, columna 1", blocked: false, capacity: null, order: 5 }, translator("es").t)).toBe(
       "fila 2, columna 1: disponible, número 5 en el orden",
     );
+  });
+});
+
+describe("pickedLine", () => {
+  const summary = () => "The Best Of Bread: Living room, row 1, column 2, record 37 of 67";
+
+  it("says the record picked next to the map with the mouse, the rail, or a button that keeps focus", () => {
+    expect(pickedLine(summary, { nextToMap: true, touring: false, cardFocused: false })).toBe(summary());
+  });
+
+  it("stays quiet when the pick took focus to the card, whose heading says it already", () => {
+    expect(pickedLine(summary, { nextToMap: true, touring: false, cardFocused: true })).toBe("");
+  });
+
+  it("stays quiet in a phone's sheet and while the tour shows its example", () => {
+    expect(pickedLine(summary, { nextToMap: false, touring: false, cardFocused: false })).toBe("");
+    expect(pickedLine(summary, { nextToMap: true, touring: true, cardFocused: false })).toBe("");
   });
 });
