@@ -1,6 +1,6 @@
 {
   "meta": {
-    "pitch": "Model your real record shelf, compartment by compartment, and always know where every record is and where the next one goes.",
+    "pitch": "Model your real shelf, compartment by compartment. The app works out where every record is, so you never place them one by one.",
     "myShelf": "My shelf"
   },
   "common": {
@@ -31,7 +31,8 @@
     "label": "Your Discogs username",
     "placeholder": "For example, vinylcollector",
     "help": "Your collection must be public on Discogs. You'll create a free account to save it.",
-    "checkUsername": "Check the username."
+    "helpSignedIn": "Your collection must be public on Discogs.",
+    "unavailable": "Importing needs a free account, and signing up isn't available right now. Try again later."
   },
   "validation": {
     "usernameEmpty": "Type your Discogs username.",
@@ -40,22 +41,19 @@
   },
   "onboarding": {
     "title": "Let's map your shelf",
-    "demoText": "About 1,000 real records on prebuilt shelves.",
-    "demoButton": "Load the demo",
-    "importTitle": "Import your collection from Discogs",
-    "importLabel": "Your Discogs username (the collection must be public)",
-    "importAccount": "You'll create a free account first, so your shelf is saved."
+    "demoText": "About 1,000 real records on prebuilt shelves."
   },
   "importing": {
     "demoTitle": "Loading the demo collection",
     "importing": "Importing your collection…",
     "starting": "Starting the import…",
     "loadingDemo": "Loading the demo collection…",
-    "progress": "{done} of {total} records",
-    "progressPages": "{done} of {total} records, page {page} of {pages}",
     "talking": "Talking to Discogs…",
     "closeTab": "You can close this tab: the import continues from here when you come back.",
-    "scratch": "Preparing your empty collection…"
+    "scratch": "Preparing your empty collection…",
+    "page": "Page {page} of {pages}",
+    "retrying": "Connection lost. Retrying…",
+    "lost": "The connection dropped. Nothing is lost: this goes on when you're back online, or the next time you open {app}."
   },
   "app": {
     "loadingShelf": "Loading your shelf…",
@@ -64,14 +62,18 @@
     "nothingYet": "Nothing to show yet.",
     "startOver": "Start over",
     "demoBanner": "This demo lives only in this browser. Sign up to save it and to import your own collection.",
+    "demoReadyHere": "{ready} It lives only in this browser.",
     "signUpToSave": "Sign up to save",
     "updating": "Updating from Discogs…",
-    "updatingCount": "Updating from Discogs: {done} of {total}",
     "buildTitle": "Build your shelf",
-    "buildText": "{count} records imported. Pick your furniture and your sort order, and the app computes where every record goes.",
+    "buildText": {
+      "one": "{count} record imported. Pick your furniture and your sort order, and the app computes where every record goes.",
+      "other": "{count} records imported. Pick your furniture and your sort order, and the app computes where every record goes."
+    },
     "views": "Views",
     "tabMap": "Map",
     "tabSetup": "Shelves & order",
+    "unsavedMark": "(unsaved changes)",
     "summary": {
       "one": "{count} record, sorted by {levels}, with {slack}% free space",
       "other": "{count} records, sorted by {levels}, with {slack}% free space"
@@ -86,25 +88,34 @@
       "one": "{count} CD has no CD shelf yet.",
       "other": "{count} CDs have no CD shelf yet."
     },
+    "lpsWithoutShelf": {
+      "one": "{count} LP has no LP shelf yet.",
+      "other": "{count} LPs have no LP shelf yet."
+    },
     "seeMoves": "See the moves",
     "hideMoves": "Hide the moves",
-    "moveLine": "{record}: {from} to {to}",
-    "moveNew": "new",
-    "offTheShelf": "off the shelf",
+    "moveLine": "{record}: from {from} to {to}",
+    "moveIn": "{record}: goes in {to}",
+    "moveOff": "{record}: from {from}, off the shelves (no room)",
     "anotherCompartment": "another compartment",
     "recordFallback": "Record",
     "levelThen": ", then ",
     "crashText": "Your shelf is safe. Try again, and if it keeps happening, reload the page.",
     "singlesOff": {
-      "one": "Singles (7″) now go on their own shelves. {count} single is off the map until you add a Singles shelf.",
-      "other": "Singles (7″) now go on their own shelves. {count} singles are off the map until you add a Singles shelf."
+      "one": "{count} single (7″) is off the map: singles go on a shelf of their own.",
+      "other": "{count} singles (7″) are off the map: singles go on a shelf of their own."
     },
-    "addSinglesShelf": "Add a Singles shelf",
     "toolsTitle": "More for your collection",
-    "toolsText": "These save on their own; they don't need “Generate map”.",
+    "toolsText": "The share link and changes to your collection save right away; they don't need “Generate map”.",
     "buildTextEmpty": "Your collection is empty for now. Pick your furniture and your sort order, then add your records one by one: the app tells you where each one goes.",
     "emptyShelf": "Your shelf is empty. Add your first record and the app tells you where it goes.",
-    "undo": "Undo"
+    "spreadHint": "Adding records you already have? When you're done, “Generate map” in Shelves & order spreads them over your shelves with the free space you chose.",
+    "spreadHintGo": "Go to Shelves & order",
+    "undo": "Undo",
+    "updatingPage": "Updating from Discogs: page {page} of {pages}",
+    "updatingRetrying": "Updating from Discogs: connection lost, retrying…",
+    "authUnavailable": "Signing in isn't available right now, so this demo stays in this browser. Try again later to sign up or sign in.",
+    "demoUnavailable": "The demo isn't available right now"
   },
   "levels": {
     "genre": "genre",
@@ -119,10 +130,10 @@
     "noAccount": "No account needed for the demo. Sign up only when you want to save.",
     "importTitle": "Import your collection from Discogs",
     "heroLabel": "An example shelf",
-    "heroCaption": "Every compartment shows its letters and how full it is. Search for a record and the app shows the compartment, how far in it is, and the records on each side.",
+    "heroCaption": "Every compartment shows its letters and how full it is. Search for a record and the app shows the compartment, how far from the left it is, and the records on each side.",
     "heroShelf": "Cube shelf, LPs (12″ and 10″)",
     "turntable": "Turntable",
-    "aboutDiscogs": "{discogs} is the largest online database of music releases, where many collectors catalog their records. If yours is there and public, import it with your Discogs username."
+    "aboutDiscogs": "{discogs} is the largest online database of music releases, where many collectors catalog their records. If your collection is there and public, import it with your Discogs username."
   },
   "notFound": {
     "title": "This page doesn't exist",
@@ -132,11 +143,11 @@
   "notices": {
     "replaced": "The Discogs collection of “{username}” replaced the previous one. Build your shelf for it.",
     "localSaveFailed": "This browser couldn't save the demo. It will reset when you leave.",
-    "demoReady": "Demo ready: {lps} LPs and {cds} CDs on prebuilt shelves, sorted by artist, then title.",
+    "demoReady": "Demo ready: {lps} LPs and {cds} CDs.",
     "demoFailed": "Couldn't load the demo collection. Try again in a minute.",
     "demoSaved": "Your demo shelf is saved to your account.",
     "relaidOut": "Most records were new, so the whole shelf was laid out again with your settings.",
-    "placeFailed": "Couldn't place the new records ({message}). Generate the map again to include them.",
+    "placeFailed": "Couldn't place the new records. Generate the map again to include them.",
     "newPlaced": {
       "one": "{count} new record is on your shelf now, with {moves}.",
       "other": "{count} new records are on your shelf now, with {moves}."
@@ -150,6 +161,7 @@
       "other": "{count} new records don't fit where they belong. Add a shelf or generate the map again."
     },
     "replaceFailed": "Couldn't import “{username}”: {message} Your current collection didn't change.",
+    "replaceFailedNamed": "{message} Your current collection didn't change.",
     "syncFailed": "Couldn't update from Discogs: {message}",
     "importFailed": "The import failed. Check the username and that the collection is public.",
     "loadFailed": "Couldn't load your shelf.",
@@ -161,18 +173,26 @@
       "one": "Map updated: {count} record changed compartment.",
       "other": "Map updated: {count} records changed compartment."
     },
+    "mapUpdatedNone": "Map updated: no record changed compartment.",
+    "mapUndone": "Undone: the map is back to how it was.",
+    "mapUndoneWithNew": "Undone: the map is back to how it was. {placed}",
+    "mapUndoFailed": "Couldn't undo the change to the map. Try again.",
     "mapGenerated": {
       "one": "Map generated: {count} record placed.",
       "other": "Map generated: {count} records placed."
     },
-    "mapSaveFailed": "Couldn't save the map.",
     "addedOneMove": "Record added. Just put it in: 1 move.",
     "addedMoves": {
       "one": "Record added: {count} move.",
       "other": "Record added: {count} moves."
     },
+    "addedOffShelf": "Record added, but it isn't on the shelf: there's no room. Make a shelf bigger in Shelves & order to place it.",
+    "addedPushedOff": {
+      "one": "Record added. “{title}” no longer fits on your shelves.",
+      "other": "Record added. {count} records no longer fit on your shelves."
+    },
     "addFailed": "Couldn't add the record.",
-    "demoReadySingles": "Demo ready: {lps} LPs, {singles} singles, and {cds} CDs on prebuilt shelves, sorted by artist, then title.",
+    "demoReadySingles": "Demo ready: {lps} LPs, {singles} singles, and {cds} CDs.",
     "replacedZero": "Your collection now starts from scratch. Build your shelf, then add your records one by one.",
     "zeroFailed": "Couldn't start an empty collection right now. Try again in a minute.",
     "replaceZeroFailed": "Couldn't start from scratch right now. Your current collection didn't change.",
@@ -182,7 +202,13 @@
     "mapGeneratedEmpty": "Map generated. Your shelf is ready for your first record.",
     "undone": "Undone: “{title}” is off your shelf, and everything is back where it was.",
     "removed": "“{title}” is off your shelf. Nothing else moved, and nothing changed on Discogs.",
-    "removeFailed": "Couldn't remove the record. Try again."
+    "removedScratch": "“{title}” is off your shelf. Nothing else moved.",
+    "removeFailed": "Couldn't remove the record. Try again.",
+    "syncPaused": "The connection dropped, so the update from Discogs paused. It goes on by itself once the connection is back.",
+    "addedGone": {
+      "one": "A record you added is no longer on Discogs, so it left your shelf.",
+      "other": "{count} records you added are no longer on Discogs, so they left your shelf."
+    }
   },
   "demo": {
     "living": "Living room",
@@ -228,12 +254,20 @@
   },
   "map": {
     "holdsOf": "{count} of {capacity}",
-    "places": "{count} places",
+    "places": {
+      "one": "{count} place",
+      "other": "{count} places"
+    },
     "blocked": "Blocked",
     "empty": "Empty",
     "badge": "{count} of {capacity}",
-    "openCompartment": "{range}, {count} of {capacity} records. Open the compartment",
-    "openEmpty": "{place}, empty. Open the compartment",
+    "openCompartment": "{place}: {plate} ({range}), {holds}. Open the compartment",
+    "openCompartmentRange": "{place}: {range}, {holds}. Open the compartment",
+    "openEmpty": "{place}, empty, {holds}. Open the compartment",
+    "compartmentHolds": {
+      "one": "{held} of {count} record",
+      "other": "{held} of {count} records"
+    },
     "overCapacity": "over capacity",
     "genresCount": {
       "one": "{count} genre",
@@ -241,9 +275,8 @@
     },
     "noYear": "No year",
     "shelfTitle": "{name}, {media}",
-    "groupTitle": "{media}",
-    "legend": "Each compartment shows its letters; the full range is in the compartment view.",
-    "shelfTitleSection": "{name}, {media}, {section} section"
+    "shelfTitleSection": "{name}, {media}, {section} section",
+    "shelfSection": "{name}, {section} section"
   },
   "place": {
     "rowCol": "row {row}, column {col}",
@@ -251,16 +284,28 @@
     "box": "box {n}",
     "column": "column {n}",
     "fromTop": "shelf {n} from the top",
+    "topRow": "top row of CDs",
+    "bottomRow": "bottom row of CDs",
+    "inCube": "{place}, {which}",
     "title": "{shelf}, {place}"
   },
   "search": {
     "placeholder": "Search for an artist or a title in your collection",
     "results": "Search results",
     "noMatch": "No records match “{query}”.",
+    "count": {
+      "one": "{count} result",
+      "other": "{count} results"
+    },
+    "more": {
+      "one": "Showing {shown} of {count}. Type more of the name or title to narrow it down.",
+      "other": "Showing {shown} of {count}. Type more of the name or title to narrow it down."
+    },
     "where": "{place}, about {pct}% in from the left",
-    "noSinglesShelf": "Off the map until you add a Singles shelf",
+    "noSinglesShelf": "Off the map until you add a singles shelf",
     "noCdShelf": "Off the map until you add a CD shelf",
     "noLpShelf": "Off the map until you add an LP shelf",
+    "outsideSections": "Off the map: no shelf for records outside {sections}",
     "notOnShelf": "Not on the shelf: it doesn't fit",
     "or": "or",
     "addNew": "+ Add a new record"
@@ -271,16 +316,24 @@
     "step2": "See where it goes",
     "step3": "Add record",
     "searchLabel": "Search Discogs for the record you just bought.",
-    "searchPlaceholder": "Artist and title, for example Kind of Blue Miles Davis",
+    "searchLabelScratch": "Search for a record you own or just bought, by artist and title.",
+    "searchPlaceholder": "For example, Miles Davis Kind of Blue",
     "searching": "Searching Discogs…",
     "searchFailed": "Search failed.",
     "releaseFailed": "Couldn't load that release.",
     "noResults": "No releases match. Try the artist and the title.",
+    "expired": "What you found on Discogs was more than six hours old, so it was cleared. Search again.",
     "change": "Pick another",
-    "goesBetween": "It goes in {place}, between {left} and {right}",
-    "goesAfter": "It goes in {place}, right after {left}",
-    "goesBefore": "It goes in {place}, right before {right}",
+    "tag": {
+      "lp": "LP",
+      "single": "Single",
+      "cd": "CD"
+    },
     "goesIn": "It goes in {place}",
+    "between": "Between {left} and {right}.",
+    "after": "Right after {left}.",
+    "before": "Right before {right}.",
+    "neighbor": "“{title}” by {artist}",
     "noShelf": "You don't have a shelf for {group} yet.",
     "full": "Your shelves are full: there's no room for it anywhere.",
     "fits": "It fits. Just put it in: 1 move.",
@@ -288,11 +341,14 @@
       "one": "That compartment is full: {count} move.",
       "other": "That compartment is full: {count} moves."
     },
-    "putItIn": "put it in",
-    "overflow": "The last record no longer fits on your shelves.",
+    "overflowNamed": {
+      "one": "Adding it pushes “{title}” off your shelves.",
+      "other": "Adding it pushes {count} records off your shelves."
+    },
     "fallback": "({error} Showing the search result's data.)",
     "add": "Add record",
     "adding": "Adding…",
+    "addAnyway": "Add it anyway",
     "discogsUnchanged": "Adding saves it here only; your Discogs collection doesn't change.",
     "addShelf": {
       "lp": "Add an LP shelf",
@@ -301,7 +357,22 @@
     },
     "already": "You already have this record, in {place}. Add it again only if it's a second copy.",
     "alreadyOff": "You already have this record. Add it again only if it's a second copy.",
-    "grow": "Make the shelf bigger"
+    "alreadyEdition": "You already have “{title}” by {artist} (maybe another edition), in {place}. Add it only if it's another copy.",
+    "alreadyEditionOff": "You already have “{title}” by {artist} (maybe another edition). Add it only if it's another copy.",
+    "showIt": "Show it",
+    "addedIn": "Added “{title}” in {place}.",
+    "addedOff": "Added “{title}”, but it isn't on the shelf: there's no room.",
+    "addedFits": "Just put it in: 1 move.",
+    "addedMoves": {
+      "one": "{count} move to make.",
+      "other": "{count} moves to make."
+    },
+    "addedPushedOff": {
+      "one": "“{title}” no longer fits on your shelves.",
+      "other": "{count} records no longer fit on your shelves."
+    },
+    "grow": "Make the shelf bigger",
+    "refreshFailed": "Couldn't get this record's current data from Discogs, so it wasn't added. Try again in a minute."
   },
   "levelNames": {
     "genre": "Genre",
@@ -313,9 +384,15 @@
   "builder": {
     "yourShelves": "Your shelves",
     "flowOrder": "Records flow through them in this order.",
+    "room": "Room on the shelves",
     "addOne": "Add at least one shelf to generate the map.",
+    "namesNeeded": "Every shelf needs a name.",
     "generate": "Generate map",
     "generateShort": "Generate",
+    "unsaved": "Unsaved changes: generate the map to save them.",
+    "discardTitle": "Discard your changes to the shelves?",
+    "discard": "Discard",
+    "keepEditing": "Keep editing",
     "recompute": "Recompute",
     "recomputeTitle": "Recompute the whole map?",
     "generateTitle": "Generate the map?",
@@ -323,51 +400,136 @@
       "one": "{count} record will change compartment.",
       "other": "{count} records will change compartment."
     },
+    "willChangeNone": "No record will change compartment.",
+    "moveThem": "You'll have to move these records on your real shelf.",
     "willPlace": {
       "one": "{count} record will be placed.",
       "other": "{count} records will be placed."
     },
+    "willPlaceNone": "No records yet: your shelf will be saved, ready for your first record.",
     "leftover": {
       "one": "{count} record doesn't fit. It will be listed as not on the shelf.",
       "other": "{count} records don't fit. They'll be listed as not on the shelf."
     },
+    "noShelf": {
+      "lp": {
+        "one": "{count} LP has no LP shelf, so it stays off the map.",
+        "other": "{count} LPs have no LP shelf, so they stay off the map."
+      },
+      "single": {
+        "one": "{count} single (7″) has no singles shelf, so it stays off the map.",
+        "other": "{count} singles (7″) have no singles shelf, so they stay off the map."
+      },
+      "cd": {
+        "one": "{count} CD has no CD shelf, so it stays off the map.",
+        "other": "{count} CDs have no CD shelf, so they stay off the map."
+      }
+    },
+    "outsideSections": {
+      "lp": {
+        "one": "{count} LP outside {sections} has no shelf: set the section of one LP shelf to “Everything else”.",
+        "other": "{count} LPs outside {sections} have no shelf: set the section of one LP shelf to “Everything else”."
+      },
+      "single": {
+        "one": "{count} single outside {sections} has no shelf: set the section of one singles shelf to “Everything else”.",
+        "other": "{count} singles outside {sections} have no shelf: set the section of one singles shelf to “Everything else”."
+      },
+      "cd": {
+        "one": "{count} CD outside {sections} has no shelf: set the section of one CD shelf to “Everything else”.",
+        "other": "{count} CDs outside {sections} have no shelf: set the section of one CD shelf to “Everything else”."
+      }
+    },
     "slackReduced": "It only fits by using part of the free space you asked for.",
-    "cardLine": "{media}, {template}, {rows} × {cols}",
+    "saveFailed": "Couldn't save your shelves. Your changes are still here: try again.",
+    "cardLine": {
+      "one": "{media}, {count} compartment",
+      "other": "{media}, {count} compartments"
+    },
+    "cardLineCubes": {
+      "one": "{media}, {count} cube",
+      "other": "{media}, {count} cubes"
+    },
+    "cardSection": "{line}, {section} section",
     "holds": "Holds {count}",
     "edit": "Edit",
     "moveUp": "Move {name} up",
     "moveDown": "Move {name} down",
     "remove": "Remove {name}",
+    "removedShelf": "You removed “{name}”.",
     "newShelf": "New shelf",
     "name": "Name",
+    "nameMissing": "Give this shelf a name.",
     "template": "Template",
     "holdsLabel": "Holds",
     "rows": "Rows",
-    "cdRows": "CDs stand in two rows per cube (a CD insert in the middle), so each row of CDs is a compartment with its own plate.",
+    "cubeRows": "Rows of cubes",
+    "cdRows": "CDs stand in two rows per cube (with a board in the middle), so each row of CDs is a compartment with its own plate.",
     "cols": "Columns",
     "perCompartment": "Records per compartment",
-    "freeSpace": "Free space to leave (all shelves)",
-    "readIt": "Read it",
+    "freeSpace": "Free space to leave",
+    "freeSpaceHint": "Room kept free for the records you add later.",
+    "readIt": "Fill order",
     "byRows": "By rows (left to right)",
     "byColumns": "By columns (top to bottom)",
-    "thisHolds": "This shelf holds {count} {media}",
+    "thisHolds": {
+      "lp": {
+        "one": "This shelf holds {count} LP",
+        "other": "This shelf holds {count} LPs"
+      },
+      "single": {
+        "one": "This shelf holds {count} single",
+        "other": "This shelf holds {count} singles"
+      },
+      "cd": {
+        "one": "This shelf holds {count} CD",
+        "other": "This shelf holds {count} CDs"
+      }
+    },
+    "thisHoldsPlaces": {
+      "one": "This shelf has {count} place",
+      "other": "This shelf has {count} places"
+    },
     "arithmetic": {
-      "one": "{open} compartment × {capacity} records",
-      "other": "{open} compartments × {capacity} records"
+      "one": "{open} compartment × {capacity}",
+      "other": "{open} compartments × {capacity}"
     },
     "arithmeticMixed": {
-      "one": "{open} compartment, {overrides} with its own capacity",
-      "other": "{open} compartments, {overrides} with their own capacity"
+      "one": "{open} compartment, {overrides}",
+      "other": "{open} compartments, {overrides}"
+    },
+    "ownCapacity": {
+      "one": "{count} with its own capacity",
+      "other": "{count} with their own capacity"
     },
     "withBlocked": {
       "one": "{text}, {count} blocked",
       "other": "{text}, {count} blocked"
     },
     "importing": "Importing: {done} of {total} so far",
-    "fill": "{media}: your {count} records would fill {pct}% of {places} places",
-    "fillWithThis": "{media}: your {count} records would fill {pct}% of {places} places, with this shelf",
-    "fillNoShelf": "{media}: your {count} records have no shelf yet",
-    "wontFit": "{count} won't fit with {slack}% free space. Add compartments or raise the capacity.",
+    "fill": {
+      "one": "{media}: your {count} record would fill {pct}% of {places}",
+      "other": "{media}: your {count} records would fill {pct}% of {places}"
+    },
+    "fillTaken": {
+      "one": "{media}: your {count} record takes {taken}, {pct}% of {total}",
+      "other": "{media}: your {count} records take {taken}, {pct}% of {total}"
+    },
+    "fillEmpty": {
+      "one": "{media}: {count} place, free for now",
+      "other": "{media}: {count} places, all free for now"
+    },
+    "fillNoShelf": {
+      "one": "{media}: your {count} record has no shelf yet",
+      "other": "{media}: your {count} records have no shelf yet"
+    },
+    "wontFit": {
+      "one": "{count} record won't fit with {slack}% free space. Add compartments or raise the capacity.",
+      "other": "{count} records won't fit with {slack}% free space. Add compartments or raise the capacity."
+    },
+    "wontFitPlaces": {
+      "one": "You need {count} more place to keep {slack}% free space. Add compartments or raise the capacity.",
+      "other": "You need {count} more places to keep {slack}% free space. Add compartments or raise the capacity."
+    },
     "tapMode": "What tapping a compartment does",
     "tapBlock": "Tap to block",
     "tapCapacity": "Tap to set capacity",
@@ -379,12 +541,15 @@
     "blocked": "blocked",
     "available": "available",
     "capacityN": "capacity {count}",
+    "flowNumber": "number {n} in the order",
     "addShelf": "Add a shelf",
     "sortOrder": "Sort order",
     "firstBy": "First by",
     "thenBy": "Then by",
     "none": "None",
     "ties": "Ties are always broken by artist, then year, then title.",
+    "tiesYear": "Year is the year of your pressing on Discogs, so a 2019 reissue sorts as 2019.",
+    "tiesTitle": "To keep every pressing of an album together, add {thenBy}: {title}.",
     "ignoreArticles": "Ignore leading articles (“The Beatles” under B instead of T, “Los Lobos” under L)",
     "suggestedSingles": "Singles",
     "suggestedCds": "CD shelf",
@@ -393,16 +558,25 @@
     "sectionNone": "Everything else",
     "sectionGenre": "Genre: {name}",
     "sectionHint": "Records of a section go only on shelves with that section, sorted inside it.",
+    "sectionNoRest": "No shelf of this format is left for everything else.",
     "customName": "Custom shelf {size}",
     "cubeShelf": "Cube shelf",
-    "newShelfReady": "Your new shelf is ready below. Adjust it if you need to, then generate the map: your record opens again so you can add it.",
+    "newShelfReady": "Your new shelf is open here. Adjust it if you need to, then generate the map: “{title}” opens again so you can add it.",
+    "newShelfReadyNoRecord": "Your new shelf is open here. Adjust it if you need to, then generate the map.",
     "capacityHint": "Records per compartment is an estimate. If a compartment on your real shelf holds more or fewer, change it here (or tap the compartment to give it its own capacity), so the map matches your shelf.",
-    "grownShelfReady": "We made your shelf bigger so the new record fits (see it below). Adjust it if you need to, then generate the map: your record opens again so you can add it."
+    "grownShelfReady": "Your bigger shelf is open here. Adjust it if you need to, then generate the map: “{title}” opens again so you can add it.",
+    "grownShelfReadyNoRecord": "Your bigger shelf is open here. Adjust it if you need to, then generate the map."
   },
   "record": {
     "offMap": "Not on the map",
-    "otherFormat": "A {format} release: this format doesn't go on a shelf",
     "doesntFit": "It doesn't fit on your shelves. Add a shelf or raise the capacity.",
+    "outsideSections": {
+      "lp": "No shelf holds LPs outside {sections}. Set the section of one LP shelf to “Everything else”.",
+      "single": "No shelf holds singles outside {sections}. Set the section of one singles shelf to “Everything else”.",
+      "cd": "No shelf holds CDs outside {sections}. Set the section of one CD shelf to “Everything else”."
+    },
+    "announce": "{title}: {place}, record {index} of {total}",
+    "announceOff": "{title}: {reason}",
     "position": "Record {index} of {total}, about {pct}% in from the left",
     "yearUnknown": "year unknown",
     "formatUnknown": "Format unknown",
@@ -417,40 +591,43 @@
     "neighbors": "The records on each side",
     "tracklist": "Tracklist",
     "tracklistFailed": "Couldn't load the tracklist.",
+    "tracklistWaiting": "Too many tracklists in a minute; this one loads in a few seconds.",
     "noTracklist": "Discogs has no tracklist for this release.",
     "side": "Side {side}",
     "disc": "Disc {n}",
     "emptyTitle": "Find a record",
-    "emptyText": "Search for an artist or a title to see where a record is, the records on each side, and its tracklist. Click a compartment to see what's inside.",
+    "emptyText": "Search for an artist or a title to see where a record is, the records on each side, and its tracklist. Tap or click a compartment to see what's inside.",
+    "try": "Try:",
+    "random": "Show me a random record",
     "remove": "Remove from my collection",
     "removeConfirm": "Remove “{title}” from your collection? Its place on the shelf is left free. Nothing changes on Discogs.",
+    "removeConfirmScratch": "Remove “{title}” from your collection? Its place on the shelf is left free.",
     "removeYes": "Remove it"
   },
   "rail": {
-    "label": "Your {media} from {first} to {last}",
+    "label": "The {media} from {first} to {last}",
     "decade": "{decade}s",
-    "segment": {
-      "one": "{label}: {count} record",
-      "other": "{label}: {count} records"
-    },
     "segmentGo": {
       "one": "{label}: {count} record. Go to where it starts",
       "other": "{label}: {count} records. Go to where they start"
     },
-    "marker": "Record on the rail: drag it, or use the arrow keys, to pick another"
+    "rangeGo": {
+      "one": "{first} to {last}: {count} record. Go to where it starts",
+      "other": "{first} to {last}: {count} records. Go to where they start"
+    },
+    "marker": "Record on the rail: drag it and let go, or use the arrow keys and press Enter, to pick another"
   },
   "compartment": {
-    "count": {
-      "one": "{count} of {capacity} records",
-      "other": "{count} of {capacity} records"
-    },
     "over": "This compartment has more records than its capacity. Raise its capacity in Shelves & order, or generate the map again.",
     "drawingHint": "Point at a record to see it; click it for the details and the cover.",
     "list": "Records in this compartment, left to right",
     "empty": "This compartment is empty.",
     "added": "added by you",
     "position": "{index} of {total}",
-    "places": "{count} of {capacity} places"
+    "places": {
+      "one": "{held} of {count} place",
+      "other": "{held} of {count} places"
+    }
   },
   "collection": {
     "title": "Collection",
@@ -471,11 +648,7 @@
     "importOther": "Import a different Discogs collection",
     "placeholder": "Discogs username",
     "waitSync": "Wait for the update from Discogs to finish.",
-    "confirmTitle": "Replace your collection with the one of “{username}”?",
-    "confirmText": {
-      "one": "Your {count} record and your shelves are replaced, including records you added by hand. You'll set up your shelves again for the new collection. Nothing changes on Discogs.",
-      "other": "Your {count} records and your shelves are replaced, including records you added by hand. You'll set up your shelves again for the new collection. Nothing changes on Discogs."
-    },
+    "confirmTitle": "Replace your collection with the Discogs collection of “{username}”?",
     "accountFirst": "You'll create a free account first.",
     "replace": "Replace my collection",
     "zero": {
@@ -485,7 +658,20 @@
     "startZero": "Start from scratch instead",
     "confirmZeroTitle": "Start from scratch, with an empty collection?",
     "confirmDemoTitle": "Replace your collection with the demo collection?",
-    "keep": "Keep my collection"
+    "keep": "Keep my collection",
+    "confirmLoseShelves": "Your shelves are replaced.",
+    "confirmLoseAdded": {
+      "one": "Your {count} record added by hand and your shelves are deleted, and this can't be undone.",
+      "other": "Your {count} records added by hand and your shelves are deleted, and this can't be undone."
+    },
+    "confirmLoseAll": {
+      "one": "Your {count} record and your shelves are replaced, including records you added by hand.",
+      "other": "Your {count} records and your shelves are replaced, including records you added by hand."
+    },
+    "confirmNextDiscogs": "You'll set up your shelves again for the new collection.",
+    "confirmNextDemo": "The demo comes with its own shelves.",
+    "confirmNextZero": "You'll start with an empty shelf.",
+    "confirmDiscogs": "Nothing changes on Discogs."
   },
   "cover": {
     "none": "{artist}, {title} (no cover)"
@@ -501,7 +687,6 @@
     "skip": "Skip tour",
     "finish": "Done",
     "progress": "{n} of {total}",
-    "label": "Tour",
     "steps": {
       "search": {
         "title": "Search",
@@ -509,11 +694,11 @@
       },
       "rail": {
         "title": "The brass rail",
-        "text": "Your whole collection from start to end. The mustard marker shows where a record falls."
+        "text": "The whole collection from start to end. Tap or click {part} to jump there. Drag the marker and let go to open the record at that spot, or use the arrow keys and press Enter. Until you pick a record, the marker is brass and waits at the left end."
       },
       "compartment": {
         "title": "A compartment",
-        "text": "Each compartment shows its range. Click one to see the records inside."
+        "text": "Each compartment shows its range. Tap or click one to see the records inside."
       },
       "record": {
         "title": "The record detail",
@@ -521,46 +706,22 @@
       },
       "add": {
         "title": "Add a new record",
-        "text": "Bought something new? Find it on Discogs and see where it goes."
+        "text": "Bought something new? Find it and see where it goes."
       },
       "setup": {
         "title": "Shelves & order",
-        "text": "Set up your furniture. LPs and singles go on separate shelves, and you'll see how many records fit as you build."
+        "text": "Set up your furniture, LPs and singles and CDs go on separate shelves, and you'll see how many records fit as you build."
       },
       "done": {
         "title": "Done",
         "text": "That's it. You can see this tour again from Help, at the top of the page."
       }
+    },
+    "railPart": {
+      "letter": "a letter",
+      "genre": "a genre",
+      "decade": "a decade"
     }
-  },
-  "simulator": {
-    "title": "Purchase simulator",
-    "text": {
-      "one": "Replays {count} purchase on your collection and shelves, with v1's insertion (it only pushes records forward) and with v2's minimum moves (it shifts toward the nearest free place, forward or back).",
-      "other": "Replays {count} purchases on your collection and shelves, with v1's insertion (it only pushes records forward) and with v2's minimum moves (it shifts toward the nearest free place, forward or back)."
-    },
-    "run": {
-      "one": "Replay {count} purchase",
-      "other": "Replay {count} purchases"
-    },
-    "running": "Running…",
-    "naive": "v1, naive",
-    "minimum": "v2, minimum moves",
-    "moved": {
-      "one": "{count} record moved",
-      "other": "{count} records moved"
-    },
-    "fewer": {
-      "one": "{scenario}, {purchases} purchases move {count} record fewer with v2.",
-      "other": "{scenario}, {purchases} purchases move {count} records fewer with v2."
-    },
-    "same": "{scenario}, {purchases} purchases move the same records with both methods: the free space absorbs them.",
-    "details": "Straight in: {naiveDirect} with v1, {minimumDirect} with v2. Most moves for a single purchase: {naiveWorst} with v1, {minimumWorst} with v2.",
-    "howFull": "How full your shelves end up",
-    "asIs": "As they are now",
-    "fullPct": "{pct}% full after the purchases",
-    "scenarioNow": "With your shelves as they are",
-    "scenarioFull": "With shelves {pct}% full after the purchases"
   },
   "mediaHeader": {
     "lp": "LPs (12″ and 10″)",
@@ -568,11 +729,13 @@
     "cd": "CDs"
   },
   "temp": {
-    "takenOut": "Taken out to {location}. Its spot on the shelf stays reserved.",
+    "takenOut": "Taken out: {location}. Its spot on the shelf stays reserved.",
     "putBack": "Back on the shelf. Its spot is highlighted on the map.",
+    "backHere": "Back on the shelf: {place}.",
     "failed": "Couldn't save that. Try again.",
-    "outBanner": "Out of the shelf: in {location}.",
-    "outHint": "Its spot stays reserved. When it comes back, put it in the compartment above, between the records on each side.",
+    "outBanner": "Out of the shelf: {location}.",
+    "outHint": "Its spot stays reserved. When it comes back, put it in {place}, between the records on each side.",
+    "outHintGuest": "It goes back in {place}.",
     "putBackButton": "Put it back",
     "takeOut": "Take it out…",
     "chooseTitle": "Where is it going?",
@@ -586,11 +749,12 @@
     "otherPlaceholder": "Name the place",
     "confirm": "Take it out",
     "panelTitle": {
-      "one": "{count} record out of the shelf",
-      "other": "{count} records out of the shelf"
+      "one": "{count} record taken out",
+      "other": "{count} records taken out"
     },
+    "allBack": "Every record is back on the shelf",
     "show": "Show",
-    "searchOut": "In {location}. Its spot: {place}",
+    "searchOut": "{location}. Its spot: {place}",
     "elsewhere": "Somewhere else"
   },
   "guest": {
@@ -599,8 +763,11 @@
     "readOnly": "This is a read-only view shared by the shelf's owner. Nothing can be changed from here.",
     "loading": "Loading the shelf…",
     "missing": "This link doesn't work anymore. Ask the owner for a new one.",
-    "stale": "This shelf hasn't been updated in the last six hours, so it can't be shown right now. It shows again once its owner opens Record Organizer.",
-    "error": "Couldn't load the shelf. Try again in a minute."
+    "stale": "This shelf hasn't been updated in the last six hours, so it can't be shown right now. It shows again once its owner opens {app}.",
+    "error": "Couldn't load the shelf. Try again in a minute.",
+    "searchPlaceholder": "Search for an artist or a title on this shelf",
+    "helpTitle": "About shared shelves",
+    "helpText": "Someone shared their record shelf with you, so you can see where each record is and where it goes back, without an account. The link works while its owner keeps it on and their collection is up to date."
   },
   "share": {
     "title": "Share your shelf",
@@ -611,16 +778,28 @@
     "copied": "Copied",
     "revoke": "Turn off the link",
     "revoked": "The link is off.",
-    "signUp": "Sign up to share your shelf with a link.",
+    "signUp": "Guests can only see a shelf saved to an account.",
+    "signUpButton": "Sign up to share",
     "failed": "Couldn't change the link. Try again.",
     "label": "Guest link",
-    "until": "Guests can see your shelf until {time}: its Discogs data must be less than six hours old. Updating it gives six more hours.",
+    "untilToday": {
+      "one": "Guests can see your shelf until {time}.",
+      "other": "Guests can see your shelf until {time}."
+    },
+    "untilDay": {
+      "one": "Guests can see your shelf until {day} at {time}.",
+      "other": "Guests can see your shelf until {day} at {time}."
+    },
+    "untilWhy": "Its Discogs data must be less than six hours old, and updating it gives six more hours.",
     "expired": "Guests can't see your shelf right now: its Discogs data is more than six hours old. Update it to show it again.",
     "update": "Update now",
     "updating": "Updating…"
   },
   "zero": {
-    "button": "Start from scratch"
+    "button": "Start from scratch",
+    "note": "Start from scratch: an empty shelf where you add your records one by one. You'll create a free account first, so it's saved.",
+    "noteSignedIn": "Start from scratch: an empty shelf where you add your records one by one.",
+    "unavailable": "Starting from scratch needs a free account, and signing up isn't available right now. Try again later."
   },
   "samples": {
     "label": "No Discogs account? Try a public collection",
@@ -630,6 +809,71 @@
       "wooda": "rock, mostly on CD",
       "veale001": "rock, jazz, and blues on vinyl",
       "wcdwinnell": "electronic and rock on vinyl and CD"
+    }
+  },
+  "errors": {
+    "offline": "No connection. Check your internet and try again.",
+    "offlineSave": "No connection, so nothing was saved. Try again.",
+    "signedOut": "Your session ended. Sign in again to continue.",
+    "tooMany": "Too many requests in a row. Wait a moment and try again.",
+    "discogsBusy": "Discogs is busy right now. Try again in a minute.",
+    "userNotFound": "We couldn't find the Discogs user “{username}”. Check the spelling.",
+    "private": "The collection of “{username}” isn't public. Make it public in your Discogs privacy settings and try again.",
+    "invalidImport": "This import couldn't continue. Start it again.",
+    "releaseNotFound": "That release isn't on Discogs anymore.",
+    "tooManySearches": "Too many searches in a row. Wait a few seconds and try again.",
+    "tooManySearchesRetrying": "Too many searches in a row. Trying again in a few seconds…",
+    "demoBusy": "A lot of people are trying the demo right now. Trying again in a few seconds…",
+    "tooBig": "This collection is too big for {app}: an account can hold up to 25,000 records.",
+    "collectionChanged": "Your collection changed in another tab or on another device. Reload the page to see it.",
+    "importReplaced": "Another import started in another tab or on another device, so this one stopped."
+  },
+  "clerk": {
+    "signUpTitle": "Create your account",
+    "signUpSubtitle": "Save your shelf and open it on any device.",
+    "haveAccount": "Already have an account?",
+    "signInLink": "Sign in",
+    "signInTitle": "Sign in to {app}",
+    "signInSubtitle": "Welcome back! Please sign in to continue",
+    "noAccount": "Don’t have an account?",
+    "signUpLink": "Sign up",
+    "passwordTitle": "Enter your password",
+    "passwordSubtitle": "Enter the password associated with your account",
+    "otherMethod": "Use another method",
+    "continueWith": "Continue with {provider}",
+    "lastUsed": "Last used",
+    "or": "or",
+    "emailLabel": "Email address",
+    "emailPlaceholder": "Enter your email address",
+    "passwordLabel": "Password",
+    "passwordPlaceholder": "Enter your password",
+    "newPasswordPlaceholder": "Create a password",
+    "passwordRules": {
+      "prefix": "Your password must contain",
+      "minLength": "{length} or more characters",
+      "maxLength": "less than {length} characters",
+      "number": "a number",
+      "lowercase": "a lowercase letter",
+      "uppercase": "an uppercase letter",
+      "special": "a special character",
+      "good": "Your password meets all the necessary requirements.",
+      "tooShort": "Your password is too short."
+    },
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "forgotPassword": "Forgot password?",
+    "continue": "Continue",
+    "manageAccount": "Manage account",
+    "signOut": "Sign out",
+    "openMenu": "Open user menu",
+    "closeMenu": "Close user menu",
+    "errors": {
+      "notFound": "Couldn't find your account.",
+      "wrongPassword": "Password is incorrect. Try again, or use another method.",
+      "emailTaken": "That email address is taken. Please try another.",
+      "emailInvalid": "Email address must be a valid email address.",
+      "breachedPassword": "This password has been found as part of a breach and can not be used, please try another password instead.",
+      "breachedPasswordSignIn": "This password has been found as part of a breach and can not be used, please reset your password."
     }
   }
 }

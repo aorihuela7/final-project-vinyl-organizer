@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeMedia, newFurniture, renameForSize, resizeAndRename, sizeLabel, withoutBrandNames, type ShelfConfig } from "./model";
+import { changeMedia, newFurniture, renameForSize, resizeAndRename, sizeLabel, templateLabel, withoutBrandNames, type ShelfConfig } from "./model";
 import { MAX_COLS, MAX_CUBE_ROWS, maxRows } from "./templates";
 
 describe("shelf names follow their size", () => {
@@ -27,6 +27,18 @@ describe("shelf names follow their size", () => {
     expect(renameForSize("Living room", "4×4", "5×5")).toBe("Living room");
     // Another number that only looks like the size isn't touched.
     expect(renameForSize("Shelf 14×45", "4×4", "5×5")).toBe("Shelf 14×45");
+  });
+
+  it("shows the template as its kind alone once the shelf has another size, so it never contradicts the name", () => {
+    const tower = newFurniture("tower_1x5", 0, "lp", "Tower 1×5");
+    expect(templateLabel("Tower 1×5", tower)).toBe("Tower 1×5");
+    expect(templateLabel("Tower 1×5", resizeAndRename(tower, 5, 3))).toBe("Tower");
+    expect(templateLabel("Torre 1×5", resizeAndRename(tower, 5, 3))).toBe("Torre");
+    // CD shelves count cubes: a tower of five cubes for CDs (ten rows of CDs) still has its template's size.
+    expect(templateLabel("Tower 1×5", newFurniture("tower_1x5", 0, "cd"))).toBe("Tower 1×5");
+    expect(templateLabel("Cube shelf 4×4", resizeAndRename(newFurniture("kallax_4x4", 0, "lp"), 5, 4))).toBe("Cube shelf");
+    // Names without a size don't change.
+    expect(templateLabel("Crates in a row", resizeAndRename(newFurniture("crates", 0, "lp"), 1, 6))).toBe("Crates in a row");
   });
 
   it("renames shelves still called Kallax, and nothing else", () => {

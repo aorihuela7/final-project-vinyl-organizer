@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_LEAN, corners, leanLayout, type LeanInput, type LeanRecord, type RecordSize } from "./lean";
+import { MAX_LEAN, corners, leanLayout, locatorOf, type LeanInput, type LeanRecord, type RecordSize } from "./lean";
 
 const CAPACITY = 80;
 const SEEDS = Array.from({ length: 20 }, (_, i) => i * 7919 + 13);
@@ -198,4 +198,30 @@ describe("leanLayout", () => {
       });
     }
   }
+});
+
+describe("the found record's locator", () => {
+  it("points at the middle of an upright record's top, and ticks the floor under its base", () => {
+    const layout = leanLayout(inputs(40, 1, MIXES[0]!), { capacity: 80, width: 100, height: 100, seed: 1 });
+    const r = layout.records[3]!;
+    expect(r.angle).toBe(0);
+    const at = locatorOf(r, layout, 100, 100);
+    expect(at.topX).toBeCloseTo((r.x + r.width / 2) / 100, 9);
+    expect(at.topY).toBeCloseTo((layout.floor - r.height) / 100, 9);
+    expect(at.baseX).toBeCloseTo(at.topX, 9);
+    expect(at.baseWidth).toBeCloseTo(r.width / 100, 9);
+  });
+
+  it("follows a leaning record: its top is left of its base, and lower than when upright", () => {
+    const layout = leanLayout(inputs(20, 2, MIXES[0]!), { capacity: 80, width: 160, height: 100, seed: 2 });
+    const r = layout.records[layout.records.length - 1]!;
+    expect(r.angle).toBeGreaterThan(0);
+    const at = locatorOf(r, layout, 160, 100);
+    expect(at.topX).toBeLessThan(at.baseX);
+    expect(at.topY).toBeGreaterThan((layout.floor - r.height) / 100);
+    for (const v of [at.topX, at.topY, at.baseX]) {
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(1);
+    }
+  });
 });

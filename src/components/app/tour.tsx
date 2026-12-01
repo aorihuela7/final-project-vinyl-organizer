@@ -3,23 +3,70 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadPreferences, savePreferences, type TourStatus } from "@/lib/store/preferences";
+import { mediaInShelfOrder, type MediaView, type ShelfConfig } from "@/lib/shelf/model";
+import { popoverPlace, tourSample, tourStepIds, type TourSample, type TourStepId } from "@/lib/tour";
+import { railKind } from "@/lib/visual/rail";
+import { scrollBehavior } from "@/lib/motion";
 import { useI18n } from "@/i18n/client";
-import { Banner, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm } from "../ui";
+import { Banner, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, hitArea } from "../ui";
 import { Sheet } from "./sheet";
 
 const LOCAL_KEY = "ro:tour";
-export const START_TOUR_EVENT = "ro:start-tour";
 
-export type TourStepId = "search" | "rail" | "compartment" | "record" | "add" | "setup" | "done";
 export type TourStep = {
   id: TourStepId;
-  /** CSS selector of the element to point at; none for the closing step. */
-  target?: string;
-  /** Runs when the step opens (e.g. open a sample record). */
-  enter?: () => void;
-  /** Runs when the tour leaves the step. */
-  leave?: () => void;
+  /** The element to point at: a CSS selector, or a function that finds it. None for the closing step. */
+  target?: string | (() => Element | null);
+  /** The text, when it isn't tour.steps.{id}.text as it is (the rail's names its letters, genres, or decades). */
+  text?: string;
+  /** The element appears a moment after the step opens (the record card): wait before pointing at it. */
+  wait?: boolean;
 };
+
+/**
+ * The tour's steps on the owner's map or a guest's shelf, pointing at the real
+ * elements: the search, the example record (a column next to the map on
+ * larger screens, a sheet on phones), its rail, its compartment, and, for the
+ * owner, "Add a new record" and Shelves & order.
+ */
+export function useTourSteps(who: "owner" | "guest", views: readonly MediaView[], config: ShelfConfig | null, wide: boolean): { steps: TourStep[]; sample: TourSample | null } {
+  const { t } = useI18n();
+  const sample = config ? tourSample(views, mediaInShelfOrder(config.furniture)) : null;
+  const railText = t("tour.steps.rail.text", { part: t(`tour.railPart.${railKind(config?.settings.sortLevels[0] ?? "artist")}`) });
+  const target = (id: TourStepId): TourStep["target"] => {
+    switch (id) {
+      case "search":
+        return '[data-tour="search"]';
+      case "record":
+        return wide ? '[data-tour="record"]' : "[data-sheet]";
+      case "rail":
+        return sample ? `[data-map] [data-media="${sample.media}"] nav[data-tour="rail"]` : '[data-map] nav[data-tour="rail"]';
+      case "compartment":
+        // The example record's compartment, with its outline; the first one on an empty map.
+        return () => (sample ? document.querySelector(`[data-map] [data-slot="${CSS.escape(sample.slotId)}"]`) : null) ?? document.querySelector("[data-map] [data-slot]");
+      case "add":
+        return '[data-tour="add"]';
+      case "setup":
+        return '[data-tour="setup"]';
+      case "done":
+        return undefined;
+    }
+  };
+  const steps = tourStepIds(who, !!sample).map((id) => ({ id, target: target(id), wait: id === "record", text: id === "rail" ? railText : undefined }));
+  return { steps, sample };
+}
+
+/**
+ * Where focus goes when the tour ends and what started it is gone (the offer
+ * closed), or when the offer, which opens by itself, is turned down: the
+ * search field, where the tour begins. On touch screens Help instead, so the
+ * keyboard doesn't pop up over the shelf; Help too before there's a map.
+ */
+function fallbackFocus(): HTMLElement | null {
+  const fine = window.matchMedia("(pointer: fine)").matches;
+  const search = fine ? document.querySelector<HTMLElement>('[data-tour="search"] input') : null;
+  return search ?? document.querySelector<HTMLElement>('[data-tour="help"]');
+}
 
 function readLocal(): TourStatus | null {
   try {
@@ -131,7 +178,7 @@ export function useTourState({
 export function TourOffer({ onAccept, onDecline }: { onAccept: () => void; onDecline: () => void }) {
   const { t } = useI18n();
   return (
-    <Sheet title={t("tour.offerTitle")} onClose={onDecline} labelledBy="tour-offer-title">
+    <Sheet title={t("tour.offerTitle")} onClose={onDecline} labelledBy="tour-offer-title" focusFallback={fallbackFocus}>
       <div className="flex flex-col gap-4">
         <p className="text-ink">{t("tour.offerText")}</p>
         <div className="flex flex-wrap gap-2">
@@ -157,10 +204,12 @@ const PAD = 8;
 
 /**
  * The tour itself: a spotlight around the real element and a popover next to
- * it, with Back, Next, Skip, and progress. Focus moves into the popover, Esc
- * closes, the arrow keys move between steps, and focus returns at the end.
+ * it, with Back, Next, Skip, and progress. Focus moves into the popover and
+ * stays on Next while each new step is read out, Esc closes, the arrow keys
+ * move between steps, and focus returns at the end. `onStep` tells the page
+ * which step is open, so it can show what the step talks about.
  */
-export function TourOverlay({ steps, onEnd }: { steps: TourStep[]; onEnd: (finished: boolean) => void }) {
+export function TourOverlay({ steps, onEnd, onStep }: { steps: TourStep[]; onEnd: (finished: boolean) => void; onStep?: (id: TourStepId) => void }) {
   const { t } = useI18n();
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
@@ -171,34 +220,39 @@ export function TourOverlay({ steps, onEnd }: { steps: TourStep[]; onEnd: (finis
   const last = index === steps.length - 1;
   // The steps come from the parent and are rebuilt on every render; effects read the latest ones by index.
   const stepsRef = useRef(steps);
+  const onStepRef = useRef(onStep);
   useLayoutEffect(() => {
     stepsRef.current = steps;
+    onStepRef.current = onStep;
   });
 
   useEffect(() => {
     returnTo.current = document.activeElement as HTMLElement | null;
-    return () => returnTo.current?.focus?.();
+    return () => {
+      // Back to what started the tour (Help); when it's gone (the offer closed), somewhere useful rather than the page.
+      const opener = returnTo.current;
+      (opener && opener !== document.body && opener.isConnected ? opener : fallbackFocus())?.focus();
+    };
   }, []);
 
-  // Enter and leave each step, then find and frame its element.
+  // Open each step, then find and frame its element.
   useLayoutEffect(() => {
     const step = stepsRef.current[index]!;
-    step.enter?.();
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    onStepRef.current?.(step.id);
     let frame = 0;
+    const find = () => (typeof step.target === "function" ? step.target() : step.target ? document.querySelector(step.target) : null);
     const measure = () => {
-      const el = step.target ? document.querySelector<HTMLElement>(step.target) : null;
+      const el = find();
       if (!el) return setRect(null);
       const r = el.getBoundingClientRect();
       setRect({ top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 });
     };
-    // The element may appear a moment later (the record card opens on enter).
+    // The element may appear a moment later (the record card opens with its step).
     const timer = setTimeout(() => {
-      const el = step.target ? document.querySelector<HTMLElement>(step.target) : null;
-      el?.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+      find()?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
       measure();
       nextButton.current?.focus();
-    }, step.enter ? 350 : 30);
+    }, step.wait ? 350 : 30);
     const onMove = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(measure);
@@ -210,7 +264,6 @@ export function TourOverlay({ steps, onEnd }: { steps: TourStep[]; onEnd: (finis
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onMove, true);
       window.removeEventListener("resize", onMove);
-      step.leave?.();
     };
   }, [index]);
 
@@ -261,18 +314,12 @@ export function TourOverlay({ steps, onEnd }: { steps: TourStep[]; onEnd: (finis
     return () => window.removeEventListener("keydown", onKey, true);
   }, [go, onEnd]);
 
-  // Place the popover below the element when there's room, otherwise above; centered when there's no element.
+  // Below the element when there's room, otherwise above, beside a tall one (the record card); centered when there's no element.
   const vw = typeof window === "undefined" ? 1024 : window.innerWidth;
   const vh = typeof window === "undefined" ? 768 : window.innerHeight;
-  const width = Math.min(340, vw - 32);
-  let style: React.CSSProperties;
-  if (rect) {
-    const below = vh - (rect.top + rect.height) > 230 || rect.top < 230;
-    const left = Math.min(Math.max(16, rect.left + rect.width / 2 - width / 2), vw - width - 16);
-    style = below ? { top: Math.min(rect.top + rect.height + 12, vh - 220), left, width } : { bottom: vh - rect.top + 12, left, width };
-  } else {
-    style = { top: "50%", left: "50%", width, transform: "translate(-50%, -50%)" };
-  }
+  const place = popoverPlace(rect, { width: vw, height: vh });
+  const style: React.CSSProperties =
+    place === "center" ? { top: "50%", left: "50%", width: Math.min(340, vw - 32), transform: "translate(-50%, -50%)" } : place;
 
   return (
     <div className="fixed inset-0 z-[60]">
@@ -281,7 +328,8 @@ export function TourOverlay({ steps, onEnd }: { steps: TourStep[]; onEnd: (finis
       {rect ? (
         <div
           aria-hidden
-          className="pointer-events-none absolute rounded-[6px] shadow-[0_0_0_9999px_rgb(34_48_42/0.55)] transition-all duration-300"
+          data-tour-spotlight
+          className="pointer-events-none absolute rounded-[6px] shadow-[0_0_0_9999px_rgb(34_48_42/0.55)] transition-all duration-300 motion-reduce:transition-none"
           style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
         />
       ) : (
@@ -296,18 +344,21 @@ export function TourOverlay({ steps, onEnd }: { steps: TourStep[]; onEnd: (finis
         className="absolute overflow-hidden rounded-card bg-paper shadow-sheet"
         style={style}
       >
-        <div className="surface-walnut flex items-baseline justify-between gap-3 px-4 py-2">
-          <h2 id="tour-title" className="font-display text-lg">
-            {t(`tour.steps.${step.id}.title`)}
-          </h2>
-          <span className="text-xs opacity-85 tabular-nums">{t("tour.progress", { n: index + 1, total: steps.length })}</span>
+        {/* Focus stays on Next from step to step, so each new title, progress, and text is announced from here. */}
+        <div aria-live="polite" aria-atomic="true">
+          <div className="surface-walnut flex items-baseline justify-between gap-3 px-4 py-2">
+            <h2 id="tour-title" className="font-display text-lg">
+              {t(`tour.steps.${step.id}.title`)}
+            </h2>
+            <span className="text-xs opacity-85 tabular-nums">{t("tour.progress", { n: index + 1, total: steps.length })}</span>
+          </div>
+          <p id="tour-text" className="px-4 pt-3 text-sm text-ink">
+            {step.text ?? t(`tour.steps.${step.id}.text`)}
+          </p>
         </div>
-        <p id="tour-text" className="px-4 pt-3 text-sm text-ink">
-          {t(`tour.steps.${step.id}.text`)}
-        </p>
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-4">
           {!last ? (
-            <button type="button" onClick={() => onEnd(false)} className="text-sm font-semibold text-ink underline underline-offset-2">
+            <button type="button" onClick={() => onEnd(false)} className={`text-sm font-semibold text-ink underline underline-offset-2 ${hitArea}`}>
               {t("tour.skip")}
             </button>
           ) : (

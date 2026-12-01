@@ -11,8 +11,11 @@ import {
   initialLayout,
   parseSection,
   positionKey,
+  sectionKeyOf,
+  sectionsOf,
   traverse,
   type LayoutRecord,
+  type Move,
   type Placement,
   type ShelfIndex,
   type ShelfMedia,
@@ -107,6 +110,16 @@ export function toShelfSpecs(furniture: readonly FurnitureConfig[]): ShelfSpec[]
   }));
 }
 
+/**
+ * The number each open compartment shows in the builder's drawing: its place
+ * in the order records flow ("row:col" → 1, 2, 3…), walked the way the layout
+ * walks the shelf (traverse), so blocked compartments get none and one missing
+ * from the list counts as open.
+ */
+export function flowOrder(f: FurnitureConfig): Map<string, number> {
+  return new Map(traverse(toShelfSpecs([f]), f.media).map((s, i) => [`${s.row}:${s.col}`, i + 1]));
+}
+
 /** The record's format group: lp, single, cd, or other. */
 export function groupOf(r: StoredRecord) {
   return groupOfRecord(r);
@@ -137,6 +150,24 @@ export function discsOf(r: Pick<StoredRecord, "format_qty" | "media">): number {
   if (r.media === "other") return 1;
   const qty = r.format_qty ?? 1;
   return Math.min(12, Math.max(1, Math.round(qty)));
+}
+
+/** A record as a compartment's drawing gets it. */
+export type DrawnRecord = { id: string; size: RecordSize; out: boolean; places: number };
+
+/**
+ * How a record is drawn in a compartment of a shelf of this format group, the
+ * same on the map, in the compartment view, on the record card, and in "Add a
+ * new record": its size, the places it takes (with thickness by format, a box
+ * set of 3 takes 3), and hollow while it's taken out to a temporary location.
+ */
+export function drawnRecord(id: string, stored: StoredRecord | undefined, media: ShelfMedia, thicknessByFormat: boolean | undefined): DrawnRecord {
+  return { id, size: drawingSize(stored, media), out: !!stored?.temp_location_id, places: thicknessByFormat && stored ? discsOf(stored) : 1 };
+}
+
+/** How full a compartment's drawing is: the places its records take (a double album takes 2 with thickness by format). */
+export function placesTaken(records: ReadonlyArray<{ places?: number }>): number {
+  return records.reduce((n, r) => n + (r.places ?? 1), 0);
 }
 
 export function toLayoutRecord(r: StoredRecord): LayoutRecord {
@@ -185,6 +216,16 @@ export function templateSizeLabel(id: TemplateId): string {
 }
 
 /**
+ * A template's name as the builder's Template select shows it for a shelf:
+ * with its size ("Tower 1×5") while the shelf still has that size, and the
+ * kind alone ("Tower") once it's resized, so it never contradicts the size in
+ * the shelf's own name ("Tower 3×5"). Names without a size stay as they are.
+ */
+export function templateLabel(name: string, f: Pick<FurnitureConfig, "rows" | "cols" | "template" | "media">): string {
+  return sizeLabel(f) === templateSizeLabel(f.template) ? name : name.replace(/ \d+×\d+$/, "");
+}
+
+/**
  * Keeps a shelf's name in step with its size: a name with the old size in it
  * ("Tower 1×5", or "Tower 1x5" typed by hand) gets the new one ("Tower 3×5").
  * A name without a size stays as it is.
@@ -197,8 +238,8 @@ export function renameForSize(name: string, oldSize: string, newSize: string): s
 }
 
 /** Resizes a shelf and keeps its name in step with the new size. */
-export function resizeAndRename(f: FurnitureConfig, rows: number, cols: number): FurnitureConfig {
-  const next = resizeFurniture(f, rows, cols);
+export function resizeAndRename(f: FurnitureConfig, rows: number, cols: number, remembered?: ReadonlyMap<string, CompartmentConfig>): FurnitureConfig {
+  const next = resizeFurniture(f, rows, cols, remembered);
   return { ...next, name: renameForSize(f.name, sizeLabel(f), sizeLabel(next)) };
 }
 
@@ -216,6 +257,13 @@ export function uniqueShelfName(name: string, others: readonly string[]): string
   }
 }
 
+/** The records (places, with thickness by format) a format group's shelves hold: every open compartment's capacity. */
+function roomFor(furniture: readonly FurnitureConfig[], media: ShelfMedia): number {
+  return furniture
+    .filter((f) => f.media === media)
+    .reduce((sum, f) => sum + f.compartments.filter((c) => c.status === "available").reduce((n, c) => n + (c.capacity ?? f.defaultCapacity), 0), 0);
+}
+
 /**
  * Room for `n` records of a format group whose shelves are full: the group's
  * last shelf gets wider (columns added, up to 20) until the group holds n plus
@@ -231,8 +279,7 @@ export function growForRecords(
   const group = furniture.filter((f) => f.media === media).sort((a, b) => a.sortIndex - b.sortIndex);
   const last = group[group.length - 1];
   if (!last) return null;
-  const capacityOf = (f: FurnitureConfig) => f.compartments.filter((c) => c.status === "available").reduce((sum, c) => sum + (c.capacity ?? f.defaultCapacity), 0);
-  const missing = Math.ceil(n * SUGGESTED_ROOM) - group.reduce((sum, f) => sum + capacityOf(f), 0);
+  const missing = Math.ceil(n * SUGGESTED_ROOM) - roomFor(group, media);
   const perColumn = Math.max(1, last.rows * last.defaultCapacity);
   const cols = last.cols + Math.max(1, Math.ceil(missing / perColumn));
   const others = (key: string) => furniture.filter((f) => f.key !== key).map((f) => f.name);
@@ -252,6 +299,110 @@ export function growForRecords(
     result.push(f);
   }
   return { furniture: result, key: added[0]!.key };
+}
+
+/**
+ * Room for a format group, from "Add a new record" or the map: "grow" widens
+ * the group's last shelf to hold `n` records plus about 20% (growForRecords);
+ * "add", or a group with no shelf yet, adds suggested shelves after the
+ * others. Names stay unique. Returns the shelves, the key of the one to show,
+ * and what happened ("add" also when growing needed a new shelf).
+ */
+export function prepareShelves(
+  furniture: readonly FurnitureConfig[],
+  kind: "add" | "grow",
+  media: ShelfMedia,
+  n: number,
+  names: SuggestedNames = SUGGESTED_NAMES,
+): { furniture: FurnitureConfig[]; key: string; kind: "add" | "grow" } {
+  const base = structuredClone(furniture) as FurnitureConfig[];
+  if (kind === "grow") {
+    const grown = growForRecords(base, media, n, names);
+    if (grown) return { ...grown, kind: base.some((f) => f.key === grown.key) ? "grow" : "add" };
+  }
+  const added = suggestedShelves(media, n, base.reduce((m, f) => Math.max(m, f.sortIndex), -1) + 1, names);
+  for (const f of added) f.name = uniqueShelfName(f.name, [...base, ...added.filter((x) => x !== f)].map((x) => x.name));
+  return { furniture: [...base, ...added], key: added[0]!.key, kind: "add" };
+}
+
+/**
+ * A shelf the unsaved edits already prepared for a format, so that pressing
+ * "Add a … shelf" or "Make the shelf bigger" again (from the map, or from "Add
+ * a new record") opens it again instead of adding a second shelf or growing
+ * it once more. "add": a shelf of that format the edits added (one that isn't
+ * saved). "grow": the edits already give the format more room than what's
+ * saved, enough for `n` records plus about 20%; the shelf prepareShelves
+ * showed opens (the first one added, when growing needed one, or the
+ * format's last shelf). Null: nothing prepared yet, so prepareShelves does it.
+ */
+export function preparedAlready(
+  draft: readonly FurnitureConfig[],
+  saved: readonly FurnitureConfig[],
+  kind: "add" | "grow",
+  media: ShelfMedia,
+  n: number,
+): { key: string; kind: "add" | "grow" } | null {
+  const savedKeys = new Set(saved.map((f) => f.key));
+  const group = draft.filter((f) => f.media === media).sort((a, b) => a.sortIndex - b.sortIndex);
+  if (kind === "add") {
+    const added = group.find((f) => !savedKeys.has(f.key));
+    return added ? { key: added.key, kind: "add" } : null;
+  }
+  const last = group[group.length - 1];
+  const room = roomFor(draft, media);
+  if (!last || room <= roomFor(saved, media) || room < Math.ceil(n * SUGGESTED_ROOM)) return null;
+  const added = group.find((f) => !savedKeys.has(f.key));
+  return added ? { key: added.key, kind: "add" } : { key: last.key, kind: "grow" };
+}
+
+/** What a config means on the shelf, without database ids or local keys, to tell whether a draft differs from what's saved. */
+function shelfSignature(config: ShelfConfig): string {
+  const furniture = [...config.furniture]
+    .sort((a, b) => a.sortIndex - b.sortIndex)
+    .map((f) => [
+      f.name,
+      f.template,
+      f.media,
+      f.rows,
+      f.cols,
+      f.traversal,
+      f.defaultCapacity,
+      f.section ?? null,
+      [...f.compartments].sort((a, b) => a.row - b.row || a.col - b.col).map((c) => [c.row, c.col, c.status, c.capacity ?? null]),
+    ]);
+  const s = config.settings;
+  return JSON.stringify([furniture, s.sortLevels, s.ignoreArticles, s.slackPct, !!s.thicknessByFormat]);
+}
+
+/** True when two configs put the same shelves, in the same order, with the same settings. */
+export function sameShelfConfig(a: ShelfConfig, b: ShelfConfig): boolean {
+  return shelfSignature(a) === shelfSignature(b);
+}
+
+/**
+ * Saved shelves as unsaved edits are tied to them: each shelf's key and
+ * everything that shapes it, and the settings, but not the names. Edits are
+ * dropped once this changes (a recompute or its Undo saved, here or in
+ * another tab), even when the keys stay (the browser demo keeps its shelves'
+ * keys); a language switch, which only renames automatic names, keeps them.
+ */
+export function savedShelvesKey(config: ShelfConfig | null): string | null {
+  if (!config) return null;
+  const s = config.settings;
+  const furniture = [...config.furniture]
+    .sort((a, b) => a.sortIndex - b.sortIndex)
+    .map((f) => [
+      f.key,
+      f.template,
+      f.media,
+      f.rows,
+      f.cols,
+      f.traversal,
+      f.defaultCapacity,
+      f.section ?? null,
+      [...f.compartments].sort((a, b) => a.row - b.row || a.col - b.col).map((c) => [c.row, c.col, c.status, c.capacity ?? null]),
+    ]);
+  return JSON.stringify([furniture, s.sortLevels, s.ignoreArticles, s.slackPct, !!s.thicknessByFormat]);
 }
 
 /** "Kallax" is a brand: shelves still named after it (saved before) get the common name. */
@@ -315,14 +466,20 @@ export function changeMedia(f: FurnitureConfig, media: ShelfMedia): FurnitureCon
   return { ...f, media, defaultCapacity: capacity, rows, compartments };
 }
 
-/** Changes the grid size, keeping the settings of compartments that still exist. */
-export function resizeFurniture(f: FurnitureConfig, rows: number, cols: number): FurnitureConfig {
+/**
+ * Changes the grid size, keeping the settings of compartments that still
+ * exist. A position that comes back takes its settings from `remembered`
+ * (keyed "row:col"), if given: the builder keeps what a smaller size dropped,
+ * so shrinking a shelf and growing it again brings back its blocked cubes and
+ * capacities.
+ */
+export function resizeFurniture(f: FurnitureConfig, rows: number, cols: number, remembered?: ReadonlyMap<string, CompartmentConfig>): FurnitureConfig {
   const old = new Map(f.compartments.map((c) => [`${c.row}:${c.col}`, c]));
   const compartments: CompartmentConfig[] = [];
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
-      const prev = old.get(`${row}:${col}`);
-      compartments.push(prev ? { ...prev } : { row, col, status: "available", capacity: null });
+      const prev = old.get(`${row}:${col}`) ?? remembered?.get(`${row}:${col}`);
+      compartments.push(prev ? { ...prev, row, col } : { row, col, status: "available", capacity: null });
     }
   }
   return { ...f, rows, cols, compartments };
@@ -407,20 +564,28 @@ function cubeShelf(shape: [number, number], sortIndex: number, media: ShelfMedia
  * never so little that a record doesn't fit. LPs get the smallest rectangle
  * of cubes that holds them (several shelves past 5×5), singles a record box
  * with as many compartments as they need (or cubes, past three boxes' worth),
- * and CDs cubes of two rows each. An empty collection (started from scratch)
- * gets one cube for LPs.
+ * and CDs cubes of two rows each, the biggest group first. An empty collection
+ * (started from scratch) gets one cube for LPs.
  */
 export function suggestedConfig(records: readonly StoredRecord[], names: SuggestedNames = SUGGESTED_NAMES): ShelfConfig {
-  const count = (g: string) => records.filter((r) => groupOf(r) === g).length;
-  const lps = count("lp");
-  const singles = count("single");
-  const cds = count("cd");
+  // The biggest format group first, so its shelves come first on the map (LPs, singles, CDs on ties).
+  const groups = SHELF_MEDIA.map((media) => ({ media, n: records.filter((r) => groupOf(r) === media).length }))
+    .filter((g) => g.n > 0)
+    .sort((a, b) => b.n - a.n);
+  if (groups.length === 0) groups.push({ media: "lp", n: 0 });
   const furniture: FurnitureConfig[] = [];
-  const add = (media: ShelfMedia, n: number) => furniture.push(...suggestedShelves(media, n, furniture.length, names));
-  if (lps > 0 || singles + cds === 0) add("lp", lps);
-  if (singles > 0) add("single", singles);
-  if (cds > 0) add("cd", cds);
+  for (const { media, n } of groups) furniture.push(...suggestedShelves(media, n, furniture.length, names));
   return { furniture, settings: DEFAULT_SETTINGS };
+}
+
+/**
+ * The format groups in the user's order of shelves: a group goes where its
+ * first shelf is (the map shows them so), and groups without a shelf go last.
+ * Records still flow through each group's own shelves only.
+ */
+export function mediaInShelfOrder(furniture: ReadonlyArray<Pick<FurnitureConfig, "media" | "sortIndex">>): ShelfMedia[] {
+  const first = (media: ShelfMedia) => Math.min(...furniture.filter((f) => f.media === media).map((f) => f.sortIndex));
+  return [...SHELF_MEDIA].sort((a, b) => (first(a) === first(b) ? 0 : first(a) < first(b) ? -1 : 1));
 }
 
 /**
@@ -464,6 +629,62 @@ export function placementByPosition(placement: Placement, furniture: readonly Fu
   return out;
 }
 
+/**
+ * Where a compartment physically is: its shelf (by key), row, and column.
+ * Unlike the position key (sortIndex:row:col), it doesn't change when shelves
+ * are reordered or one before it is removed, so it tells which records really
+ * go to another compartment. A shelf keeps its key in the draft being edited.
+ */
+export function compartmentIdentity(shelfKey: string, row: number, col: number): string {
+  return `${shelfKey}:${row}:${col}`;
+}
+
+/** The stored placement (record → compartment id) as record → physical compartment. */
+export function placementByIdentity(placement: Placement, furniture: readonly FurnitureConfig[]): Map<string, string> {
+  const identities = new Map<string, string>();
+  const specs = toShelfSpecs(furniture);
+  for (const media of SHELF_MEDIA) for (const s of traverse(specs, media)) identities.set(s.id, compartmentIdentity(s.shelfKey, s.row, s.col));
+  const out = new Map<string, string>();
+  for (const [recordId, slotId] of placement) {
+    const identity = identities.get(slotId);
+    if (identity) out.set(recordId, identity);
+  }
+  return out;
+}
+
+/** A computed layout (record → position key in `furniture`, as computeInitial returns it) as record → physical compartment. */
+export function positionsByIdentity(byPosition: ReadonlyMap<string, string>, furniture: readonly FurnitureConfig[]): Map<string, string> {
+  const keyOf = new Map(furniture.map((f) => [f.sortIndex, f.key]));
+  const out = new Map<string, string>();
+  for (const [recordId, position] of byPosition) {
+    const [sortIndex, row, col] = position.split(":").map(Number);
+    const key = keyOf.get(sortIndex!);
+    if (key !== undefined) out.set(recordId, compartmentIdentity(key, row!, col!));
+  }
+  return out;
+}
+
+/**
+ * The records a new layout puts in another compartment, or takes off the
+ * shelf, compared by physical compartment rather than by position in the flow:
+ * reordering shelves of different formats, or removing one, doesn't count the
+ * records that stay where they are. `from` and `to` are compartment
+ * identities; a record that had no compartment and still has none isn't a move.
+ */
+export function relayoutMoves(
+  before: Placement,
+  beforeFurniture: readonly FurnitureConfig[],
+  after: ReadonlyMap<string, string>,
+  afterFurniture: readonly FurnitureConfig[],
+): Move[] {
+  const from = placementByIdentity(before, beforeFurniture);
+  const to = positionsByIdentity(after, afterFurniture);
+  const moves: Move[] = [];
+  for (const [recordId, identity] of to) if (from.get(recordId) !== identity) moves.push({ recordId, from: from.get(recordId) ?? null, to: identity });
+  for (const [recordId, identity] of from) if (!to.has(recordId)) moves.push({ recordId, from: identity, to: null });
+  return moves;
+}
+
 export type Computed = {
   layout: ReturnType<typeof initialLayout>;
   /** recordId → position key. */
@@ -498,6 +719,66 @@ export function buildViews(records: readonly StoredRecord[], config: ShelfConfig
     const unplaced = slots.length > 0 ? group.filter((r) => !index.positionOf.has(r.id)) : [];
     return { media, index, unplaced };
   });
+}
+
+/**
+ * Why the records of each format group that aren't on the map are off it: no
+ * shelf for their format (`noShelf`), no shelf for the records outside the
+ * sections when every shelf of the format has one (`outsideSections`, with
+ * those `sections`), or no room (`noRoom`, where more capacity would help).
+ */
+export type OffMap = { media: ShelfMedia; noShelf: number; outsideSections: number; sections: string[]; noRoom: number };
+
+export function offMapCounts(records: readonly StoredRecord[], views: readonly MediaView[]): OffMap[] {
+  const reasonOf = offMapReasons(views);
+  return views.map((view) => {
+    const counts: OffMap = { media: view.media, noShelf: 0, outsideSections: 0, sections: [], noRoom: 0 };
+    // Without a shelf, every record of the format is off the map; otherwise only the unplaced ones.
+    const off = view.index.slots.length === 0 ? records.filter((r) => groupOf(r) === view.media) : view.unplaced;
+    for (const r of off) {
+      const reason = reasonOf(r);
+      if (!reason) continue;
+      counts[reason.kind]++;
+      if (reason.kind === "outsideSections") counts.sections = reason.sections;
+    }
+    return counts;
+  });
+}
+
+/**
+ * Why one record isn't on the map, with the same reasons as offMapCounts (and
+ * the map's banners): its format has no shelf, every shelf of its format has
+ * a section and it matches none (`sections`), or there's no room.
+ */
+export type OffMapReason =
+  | { kind: "noShelf"; media: ShelfMedia }
+  | { kind: "outsideSections"; media: ShelfMedia; sections: string[] }
+  | { kind: "noRoom"; media: ShelfMedia };
+
+/**
+ * Tells why records are off the map: null for a record on the map (and for
+ * the formats that never go on a shelf, which the app doesn't show). Each
+ * group's sections are read once, so it can run over a whole collection.
+ */
+export function offMapReasons(views: readonly MediaView[]): (record: StoredRecord) => OffMapReason | null {
+  const groups = new Map(
+    views.map((view) => {
+      const { slots } = view.index;
+      const sections = sectionsOf(slots);
+      // Records outside every section only have a shelf if some shelf of the format has no section.
+      const restHasShelf = sections.length === 0 || slots.some((s) => !s.section);
+      return [view.media, { index: view.index, sections, restHasShelf }] as const;
+    }),
+  );
+  return (record) => {
+    const media = groupOf(record);
+    if (media === "other") return null;
+    const group = groups.get(media);
+    if (!group || group.index.slots.length === 0) return { kind: "noShelf", media };
+    if (group.index.positionOf.has(record.id)) return null;
+    if (!group.restHasShelf && sectionKeyOf(record, group.sections) === null) return { kind: "outsideSections", media, sections: group.sections };
+    return { kind: "noRoom", media };
+  };
 }
 
 export { positionKey };

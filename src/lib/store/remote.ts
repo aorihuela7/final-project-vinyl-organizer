@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RecordInput } from "@/lib/discogs/map";
+import { syncStamp } from "@/lib/freshness";
 import type { Move, Placement, ShelfMedia } from "@/lib/layout";
 import { withoutOtherFormats, withoutRemovedOptions, type CompartmentConfig, type FurnitureConfig, type ShelfConfig, type StoredRecord, type TempLocation } from "@/lib/shelf/model";
 import { DEFAULT_SETTINGS } from "@/lib/shelf/model";
@@ -140,6 +141,21 @@ export async function loadRemote(supabase: SupabaseClient): Promise<RemoteState>
   };
 }
 
+/**
+ * The account's collection and the import running for it, if any: a light
+ * read before a background sync, which updates what the account has now
+ * rather than what a tab kept in memory.
+ */
+export async function loadSyncState(supabase: SupabaseClient): Promise<{ collection: CollectionRow | null; activeJob: JobRow | null }> {
+  const [collectionRes, jobRes] = await Promise.all([
+    supabase.from("collections").select("id, source, discogs_username, last_synced_at").maybeSingle(),
+    supabase.from("import_jobs").select("*").in("status", ["queued", "running"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  if (collectionRes.error) throw new Error(collectionRes.error.message);
+  if (jobRes.error) throw new Error(jobRes.error.message);
+  return { collection: (collectionRes.data as CollectionRow | null) ?? null, activeJob: (jobRes.data as JobRow | null) ?? null };
+}
+
 export type LayoutEvent = { kind: "initial" | "insert" | "calibrate" | "relayout" | "format_split"; moves: Move[]; movedCount: number };
 
 function parsePosition(position: string) {
@@ -147,14 +163,18 @@ function parsePosition(position: string) {
   return { sort_index: sortIndex, row, col };
 }
 
-/** Replaces shelves, settings, and placements in one transaction. Placements are keyed by position. */
+/**
+ * Replaces shelves, settings, and placements in one transaction. Placements
+ * are keyed by position. `signal` cancels the request (a save that takes too long).
+ */
 export async function saveSetupRemote(
   supabase: SupabaseClient,
   config: ShelfConfig,
   byPosition: Map<string, string>,
   event: LayoutEvent,
+  signal?: AbortSignal,
 ) {
-  const { error } = await supabase.rpc("save_setup", {
+  let request = supabase.rpc("save_setup", {
     p_furniture: config.furniture.map((f) => ({
       name: f.name,
       template: f.template,
@@ -176,6 +196,8 @@ export async function saveSetupRemote(
     p_placements: [...byPosition].map(([recordId, position]) => ({ record_id: recordId, ...parsePosition(position) })),
     p_event: { kind: event.kind, moves: event.moves, moved_count: event.movedCount },
   });
+  if (signal) request = request.abortSignal(signal);
+  const { error } = await request;
   if (error) throw new Error(error.message);
 }
 
@@ -193,7 +215,11 @@ export async function applyPlacementsRemote(supabase: SupabaseClient, placement:
   if (error) throw new Error(error.message);
 }
 
-export async function addRecordRemote(supabase: SupabaseClient, userId: string, record: RecordInput): Promise<StoredRecord> {
+/**
+ * Saves a record added by hand. `syncedAt`: when its data came from Discogs
+ * (the release route says); without it, the database's clock now.
+ */
+export async function addRecordRemote(supabase: SupabaseClient, userId: string, record: RecordInput, syncedAt?: string): Promise<StoredRecord> {
   // Only the columns of a record from Discogs (callers may pass objects with extra, derived fields).
   const row = {
     discogs_release_id: record.discogs_release_id,
@@ -216,11 +242,24 @@ export async function addRecordRemote(supabase: SupabaseClient, userId: string, 
   };
   const { data, error } = await supabase
     .from("records")
-    .insert({ ...row, discogs_instance_id: null, user_id: userId, origin: "added", synced_at: new Date().toISOString() })
+    .insert({ ...row, discogs_instance_id: null, user_id: userId, origin: "added", ...(syncedAt ? { synced_at: syncedAt } : {}) })
     .select(RECORD_COLUMNS)
     .single();
   if (error) throw new Error(error.message);
   return data as unknown as StoredRecord;
+}
+
+/**
+ * The collection is as fresh as the oldest Discogs data it keeps: a record
+ * stored from a copy older than the collection's sync time brings that time
+ * back to `at`, so the next sync comes in time. Never moves it forward, and
+ * never further back than a day before `now`: the nightly purge of inactive
+ * accounts reads the same time (syncStamp).
+ */
+export async function lowerSyncedAtRemote(supabase: SupabaseClient, collectionId: string, at: string, now = Date.now()): Promise<void> {
+  const stamp = syncStamp(Date.parse(at), now);
+  const { error } = await supabase.from("collections").update({ last_synced_at: stamp }).eq("id", collectionId).gt("last_synced_at", stamp);
+  if (error) throw new Error(error.message);
 }
 
 /** A temporary location by name, created if it doesn't exist yet. */

@@ -10,9 +10,13 @@ export const discogsUsernameSchema = z
   .regex(/^[A-Za-z0-9._-]+$/, "Discogs usernames only use letters, numbers, dots, dashes, and underscores.")
   .refine((v) => !/^\.+$/.test(v), "Discogs usernames only use letters, numbers, dots, dashes, and underscores.");
 
+/**
+ * What to import. `sync`: a background update of the collection the account
+ * already has (the server refuses it once that's another collection).
+ */
 export const startImportSchema = z.discriminatedUnion("source", [
-  z.object({ source: z.literal("discogs"), username: discogsUsernameSchema }),
-  z.object({ source: z.literal("demo") }),
+  z.object({ source: z.literal("discogs"), username: discogsUsernameSchema, sync: z.boolean().optional() }),
+  z.object({ source: z.literal("demo"), sync: z.boolean().optional() }),
 ]);
 
 export const importStepSchema = z.object({ jobId: z.uuid() });

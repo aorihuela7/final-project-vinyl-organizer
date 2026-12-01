@@ -1,26 +1,32 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useAuth } from "@clerk/nextjs";
+import { SignUpButton, useAuth } from "@clerk/nextjs";
 import { useSupabase } from "@/lib/supabase/browser";
 import { activeShareTokenRemote, createShareLinkRemote, revokeShareLinksRemote } from "@/lib/store/remote";
+import { clearPendingImport } from "@/lib/local/pending";
+import { guestsUntil } from "@/lib/share-until";
 import { FRESHNESS_MS } from "@/lib/config";
 import { useI18n } from "@/i18n/client";
-import { LOCALE_TAGS } from "@/i18n/core";
-import { btnPrimarySm, btnSecondarySm, card, input } from "../ui";
+import { LOCALE_TAGS, renderMsg } from "@/i18n/core";
+import { btnDangerSm, btnPrimarySm, btnSecondarySm, card, input } from "../ui";
 
 /**
  * Guest mode for the owner: create, copy, renew, or turn off the read-only
  * link. Guests only see the shelf while its Discogs data is less than six
  * hours old, so the card says until when, and "Update now" gives six more hours.
+ * Without an account (the browser demo) it offers to sign up instead.
  */
 export function ShareCard({
   signedIn,
+  canSignUp = true,
   syncedAt = null,
   onUpdate,
   updating = false,
 }: {
   signedIn: boolean;
+  /** Clerk is there to sign up with (when it can't load, the page already says why). */
+  canSignUp?: boolean;
   /** When the collection last synced with Discogs. */
   syncedAt?: string | null;
   onUpdate?: () => void;
@@ -60,12 +66,22 @@ export function ShareCard({
   const url = token && typeof window !== "undefined" ? `${window.location.origin}/s/${token}` : "";
   return (
     <section className={`${card} flex flex-col gap-3 p-[18px]`} aria-labelledby="share-heading">
-      <h2 id="share-heading" className="font-display text-2xl text-ink">
+      <h2 id="share-heading" className="font-display text-lg text-ink">
         {t("share.title")}
       </h2>
       <p className="text-sm text-muted">{t("share.text")}</p>
       {!signedIn ? (
-        <p className="text-sm text-ink">{t("share.signUp")}</p>
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm text-ink">{t("share.signUp")}</p>
+          {canSignUp && (
+            <SignUpButton mode="modal" forceRedirectUrl="/app">
+              {/* Signing up saves this demo: a collection asked for earlier (a closed sign-up) doesn't replace it. */}
+              <button type="button" onClick={clearPendingImport} className={btnSecondarySm}>
+                {t("share.signUpButton")}
+              </button>
+            </SignUpButton>
+          )}
+        </div>
       ) : (
         <>
           {token && (
@@ -108,7 +124,7 @@ export function ShareCard({
                     setMessage(t("share.revoked"));
                   })
                 }
-                className={`${btnSecondarySm} border-danger text-danger`}
+                className={btnDangerSm}
               >
                 {t("share.revoke")}
               </button>
@@ -130,16 +146,16 @@ export function ShareCard({
 function Visibility({ syncedAt, locale, onUpdate, updating }: { syncedAt: string | null; locale: string; onUpdate?: () => void; updating: boolean }) {
   const { t } = useI18n();
   const until = syncedAt ? new Date(new Date(syncedAt).getTime() + FRESHNESS_MS) : null;
-  // Read the clock once per render of this card (it's fine for it to be a little behind).
-  const [now] = useState(() => Date.now());
+  // The clock, read again every minute: an open card turns into "can't see it right now" on time.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
   const visible = !!until && until.getTime() > now;
-  const sameDay = !!until && new Date(now).toDateString() === until.toDateString();
-  const time = until
-    ? new Intl.DateTimeFormat(locale, sameDay ? { hour: "numeric", minute: "2-digit" } : { weekday: "long", hour: "numeric", minute: "2-digit" }).format(until)
-    : "";
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-      <p className="min-w-0 flex-1">{visible ? t("share.until", { time }) : t("share.expired")}</p>
+      <p className="min-w-0 flex-1">{until && visible ? `${renderMsg(t, guestsUntil(until, new Date(now), locale))} ${t("share.untilWhy")}` : t("share.expired")}</p>
       {onUpdate && (
         <button type="button" disabled={updating} onClick={onUpdate} className={btnSecondarySm}>
           {updating ? t("share.updating") : t("share.update")}

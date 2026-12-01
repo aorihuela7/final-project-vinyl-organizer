@@ -18,6 +18,9 @@ export const LOCALE_COOKIE = "locale";
 /** Each language by its own name, as the selector shows it. */
 export const LOCALE_NAMES: Record<Locale, string> = { en: "English", es: "Español", pt: "Português" };
 
+/** Each language's short code, for the selector on a small phone (its options keep the full names). */
+export const LOCALE_CODES: Record<Locale, string> = { en: "EN", es: "ES", pt: "PT" };
+
 /** BCP 47 tags for Intl and <html lang>. */
 export const LOCALE_TAGS: Record<Locale, string> = { en: "en", es: "es", pt: "pt-BR" };
 
@@ -52,9 +55,20 @@ function lookup(dict: unknown, key: string): unknown {
   return node;
 }
 
+// Making an Intl formatter costs far more than using one, and every number on the map goes through these:
+// one per language (and options), made the first time it's needed.
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const pluralRules = new Map<Locale, Intl.PluralRules>();
+
 export function formatNumber(locale: Locale, n: number, options?: Intl.NumberFormatOptions): string {
-  // Spanish and Portuguese group thousands from four digits too ("1.392"), as the plan asks.
-  return new Intl.NumberFormat(LOCALE_TAGS[locale], { useGrouping: "always", ...options } as Intl.NumberFormatOptions).format(n);
+  const key = options ? `${locale} ${JSON.stringify(options)}` : locale;
+  let format = numberFormats.get(key);
+  if (!format) {
+    // Spanish and Portuguese group thousands from four digits too ("1.392"), as the plan asks.
+    format = new Intl.NumberFormat(LOCALE_TAGS[locale], { useGrouping: "always", ...options } as Intl.NumberFormatOptions);
+    numberFormats.set(key, format);
+  }
+  return format.format(n);
 }
 
 function interpolate(template: string, locale: Locale, vars: Vars | undefined): string {
@@ -69,7 +83,9 @@ function interpolate(template: string, locale: Locale, vars: Vars | undefined): 
 function pickPlural(forms: PluralForms, locale: Locale, count: number): string {
   // Zero reads as plural in all three languages ("0 discos"), even where CLDR calls it "one" (pt-BR).
   if (count === 0) return forms.zero ?? forms.other;
-  const category = new Intl.PluralRules(LOCALE_TAGS[locale]).select(count) as keyof PluralForms;
+  let rules = pluralRules.get(locale);
+  if (!rules) pluralRules.set(locale, (rules = new Intl.PluralRules(LOCALE_TAGS[locale])));
+  const category = rules.select(count) as keyof PluralForms;
   return forms[category] ?? forms.other;
 }
 
@@ -122,21 +138,17 @@ export const dictionaries = DICTIONARIES as Record<Locale, Dictionary>;
 
 /**
  * A message to show later, in whatever language is current then: a key with
- * its variables (which may themselves be messages), or raw text (errors that
- * come from a server).
+ * its variables (which may themselves be messages). There's no raw-text kind
+ * on purpose: errors from a server, the database, or the browser are never
+ * shown as they come (see src/lib/errors.ts).
  */
-export type Msg = { key: MessageKey; vars?: Record<string, string | number | Msg> } | { text: string };
+export type Msg = { key: MessageKey; vars?: Record<string, string | number | Msg> };
 
 export function msg(key: MessageKey, vars?: Record<string, string | number | Msg>): Msg {
   return { key, vars };
 }
 
-export function rawMsg(text: string): Msg {
-  return { text };
-}
-
 export function renderMsg(t: Translator["t"], m: Msg): string {
-  if ("text" in m) return m.text;
   if (!m.vars) return t(m.key);
   const vars: Vars = {};
   for (const [k, v] of Object.entries(m.vars)) vars[k] = typeof v === "object" ? renderMsg(t, v) : v;

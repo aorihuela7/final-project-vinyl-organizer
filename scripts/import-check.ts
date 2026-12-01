@@ -18,8 +18,8 @@ async function call(path: string, token: string, body: unknown) {
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const json = (await res.json()) as { job?: Job; retryAfterMs?: number; error?: string };
-  if (!res.ok) throw new Error(`${path} → ${res.status}: ${json.error}`);
+  const json = (await res.json()) as { job?: Job; retryAfterMs?: number; code?: string };
+  if (!res.ok) throw new Error(`${path} → ${res.status}: ${json.code}`);
   return json;
 }
 

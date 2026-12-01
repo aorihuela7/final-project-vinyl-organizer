@@ -2,9 +2,6 @@
 
 export const APP_NAME = "Record Organizer";
 
-export const APP_PITCH =
-  "Model your real record shelf, compartment by compartment, and always know where every record is and where the next one goes.";
-
 /** Copied verbatim from the Discogs API Terms of Use (provided by Ale). Do not paraphrase. */
 export const DISCOGS_NOTICE =
   "This application uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs. 'Discogs' is a trademark of Zink Media, LLC.";

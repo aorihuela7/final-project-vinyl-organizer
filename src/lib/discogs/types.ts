@@ -38,6 +38,10 @@ export type DiscogsSearchResult = {
   genre?: string[];
   style?: string[];
   label?: string[];
+  /** Where this pressing was released ("US", "Europe"): only to tell editions apart. */
+  country?: string;
+  /** The catalog number ("CL 1355"): only to tell editions apart. */
+  catno?: string;
   cover_image?: string;
   thumb?: string;
 };

@@ -1,4 +1,4 @@
-/** Shared by the server (finishSync) and the browser (to show a replacement as a full import). */
+/** Shared by the server (finishPages) and the browser (to show a replacement as a full import). */
 
 type CollectionLike = { source: string; discogs_username: string | null };
 type JobLike = { source: string; discogs_username: string };

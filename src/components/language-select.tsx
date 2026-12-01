@@ -2,19 +2,21 @@
 
 import { useEffect, useRef } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { LOCALES, LOCALE_COOKIE, LOCALE_NAMES, isLocale } from "@/i18n/core";
+import { LOCALES, LOCALE_CODES, LOCALE_COOKIE, LOCALE_NAMES, isLocale } from "@/i18n/core";
 import { onLocaleChange, useI18n } from "@/i18n/client";
 import { useSupabase } from "@/lib/supabase/browser";
 import { loadPreferences, savePreferences } from "@/lib/store/preferences";
+import { selectBase } from "./ui";
 
-const CHEVRON =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2322302A'/%3E%3C/svg%3E\")";
-
-/** The language, by its own name, in a paper pill with a chevron. */
+/**
+ * The language, by its own name, in a paper pill with a chevron. Below 400 px
+ * the closed pill shows the short code (ES) so the header fits a small phone;
+ * the options and the select's accessible name keep the full names.
+ */
 export function LanguageSelect() {
   const { locale, setLocale, t } = useI18n();
   return (
-    <span className="inline-flex">
+    <span className="relative inline-flex">
       <label htmlFor="language-select" className="sr-only">
         {t("common.language")}
       </label>
@@ -22,15 +24,17 @@ export function LanguageSelect() {
         id="language-select"
         value={locale}
         onChange={(e) => isLocale(e.target.value) && setLocale(e.target.value)}
-        className="cursor-pointer appearance-none rounded-[18px] border border-input-line bg-paper bg-no-repeat py-1.5 pr-[30px] pl-3.5 text-sm text-ink"
-        style={{ backgroundImage: CHEVRON, backgroundPosition: "right 12px center" }}
+        className={`${selectBase} py-1.5 text-sm max-[400px]:w-[4.25rem] max-[400px]:text-transparent`}
       >
         {LOCALES.map((l) => (
-          <option key={l} value={l} lang={l}>
+          <option key={l} value={l} lang={l} className="text-ink">
             {LOCALE_NAMES[l]}
           </option>
         ))}
       </select>
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-3.5 hidden items-center text-sm text-ink max-[400px]:flex">
+        {LOCALE_CODES[locale]}
+      </span>
     </span>
   );
 }

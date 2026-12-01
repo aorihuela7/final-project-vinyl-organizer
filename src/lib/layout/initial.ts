@@ -99,6 +99,12 @@ export type GroupLayout = {
   /** Record ids in sort order (placed first, then leftovers). */
   sortedIds: string[];
   leftover: string[];
+  /**
+   * The leftovers that have no compartment of their kind at all: their format
+   * group has no available compartment, or every shelf of it has a section and
+   * they match none. More capacity wouldn't help them; a shelf would.
+   */
+  unshelved: string[];
   slackReduced: boolean;
   counts: Map<string, number>;
 };
@@ -171,10 +177,12 @@ export function layoutGroup(records: readonly LayoutRecord[], slots: Slot[], set
     for (let k = 0; k < count; k++) placement.set(sorted[next++]!.id, slot.id);
     countMap.set(slot.id, count);
   });
+  const leftover = sorted.slice(next).map((r) => r.id);
   return {
     slots,
     sortedIds: sorted.map((r) => r.id),
-    leftover: sorted.slice(next).map((r) => r.id),
+    leftover,
+    unshelved: slots.length === 0 ? leftover : [],
     slackReduced,
     counts: countMap,
   };
@@ -211,6 +219,8 @@ export function initialLayout(
       slots,
       sortedIds: parts.flatMap((p) => p.sortedIds),
       leftover: parts.flatMap((p) => p.leftover),
+      // Only the shelves without a section can be missing: each section comes from a shelf.
+      unshelved: parts.flatMap((p) => p.unshelved),
       slackReduced: parts.some((p) => p.slackReduced),
       counts: new Map(parts.flatMap((p) => [...p.counts])),
     };

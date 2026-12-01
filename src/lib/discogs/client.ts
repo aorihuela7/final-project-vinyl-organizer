@@ -57,6 +57,13 @@ export function interactiveWaitMs(now = Date.now()): number {
 export type DiscogsCall = "import" | "interactive";
 
 export class DiscogsError extends Error {
+  /**
+   * The status and wait again, as "DISCOGS:429:16000": the only part of an error thrown inside a "use cache"
+   * function that reaches its caller (React Flight hands it back as a plain Error, without its class or fields,
+   * but keeps a digest it already has). Read it with discogsFailure. Next's own digests never start like this.
+   */
+  readonly digest: string;
+
   constructor(
     message: string,
     readonly status: number,
@@ -64,7 +71,23 @@ export class DiscogsError extends Error {
   ) {
     super(message);
     this.name = "DiscogsError";
+    this.digest = `DISCOGS:${status}:${Math.max(0, Math.round(retryAfterMs ?? 0))}`;
   }
+}
+
+const DIGEST = /^DISCOGS:(\d{3}):(\d+)$/;
+
+/**
+ * What Discogs answered, from a DiscogsError or from one that crossed a "use
+ * cache" function (its digest); null for any other error.
+ */
+export function discogsFailure(err: unknown): { status: number; retryAfterMs?: number } | null {
+  if (err instanceof DiscogsError) return { status: err.status, ...(err.retryAfterMs !== undefined ? { retryAfterMs: err.retryAfterMs } : {}) };
+  const digest = typeof err === "object" && err !== null && "digest" in err ? (err as { digest: unknown }).digest : undefined;
+  const parts = typeof digest === "string" ? DIGEST.exec(digest) : null;
+  if (!parts) return null;
+  const wait = Number(parts[2]);
+  return { status: Number(parts[1]), ...(wait > 0 ? { retryAfterMs: wait } : {}) };
 }
 
 export type DiscogsResponse<T> = { data: T; remaining: number | null };

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "pitch": "Arma tu repisa real de discos, compartimiento por compartimiento, y sabe siempre dónde está cada disco y dónde va el próximo.",
+    "pitch": "Arma tu repisa real, compartimiento por compartimiento. La app calcula dónde está cada disco, así que nunca los ubicas uno por uno.",
     "myShelf": "Mi repisa"
   },
   "common": {
@@ -21,7 +21,7 @@
   },
   "header": {
     "myShelf": "Mi repisa",
-    "signIn": "Iniciar sesión",
+    "signIn": "Entrar",
     "signUp": "Crear cuenta",
     "account": "Cuenta",
     "help": "Ayuda",
@@ -29,9 +29,10 @@
   },
   "importForm": {
     "label": "Tu usuario de Discogs",
-    "placeholder": "Por ejemplo, coleccionistadevinilos",
+    "placeholder": "Por ejemplo, coleccionista",
     "help": "Tu colección tiene que ser pública en Discogs. Vas a crear una cuenta gratis para guardarla.",
-    "checkUsername": "Revisa el usuario."
+    "helpSignedIn": "Tu colección tiene que ser pública en Discogs.",
+    "unavailable": "Para importar necesitas una cuenta gratis, y en este momento no se pueden crear cuentas. Vuelve a intentarlo más tarde."
   },
   "validation": {
     "usernameEmpty": "Escribe tu usuario de Discogs.",
@@ -40,22 +41,19 @@
   },
   "onboarding": {
     "title": "Armemos el mapa de tu repisa",
-    "demoText": "Unos 1.000 discos reales en repisas ya armadas.",
-    "demoButton": "Cargar la demostración",
-    "importTitle": "Importa tu colección de Discogs",
-    "importLabel": "Tu usuario de Discogs (la colección tiene que ser pública)",
-    "importAccount": "Primero vas a crear una cuenta gratis, así tu repisa queda guardada."
+    "demoText": "Unos 1.000 discos reales en repisas ya armadas."
   },
   "importing": {
     "demoTitle": "Cargando la colección de demostración",
     "importing": "Importando tu colección…",
     "starting": "Empezando la importación…",
     "loadingDemo": "Cargando la colección de demostración…",
-    "progress": "{done} de {total} discos",
-    "progressPages": "{done} de {total} discos, página {page} de {pages}",
     "talking": "Conectando con Discogs…",
     "closeTab": "Puedes cerrar esta pestaña: la importación sigue desde aquí cuando vuelvas.",
-    "scratch": "Preparando tu colección vacía…"
+    "scratch": "Preparando tu colección vacía…",
+    "page": "Página {page} de {pages}",
+    "retrying": "Se perdió la conexión. Reintentando…",
+    "lost": "Se cortó la conexión. No se perdió nada: esto sigue cuando vuelvas a estar en línea, o la próxima vez que abras {app}."
   },
   "app": {
     "loadingShelf": "Cargando tu repisa…",
@@ -64,14 +62,18 @@
     "nothingYet": "Todavía no hay nada que mostrar.",
     "startOver": "Empezar de nuevo",
     "demoBanner": "Esta demostración vive solo en este navegador. Crea una cuenta para guardarla e importar tu propia colección.",
+    "demoReadyHere": "{ready} Vive solo en este navegador.",
     "signUpToSave": "Crear cuenta para guardar",
     "updating": "Actualizando desde Discogs…",
-    "updatingCount": "Actualizando desde Discogs: {done} de {total}",
     "buildTitle": "Arma tu repisa",
-    "buildText": "{count} discos importados. Elige tus muebles y tu orden, y la app calcula dónde va cada disco.",
+    "buildText": {
+      "one": "{count} disco importado. Elige tus muebles y tu orden, y la app calcula dónde va cada disco.",
+      "other": "{count} discos importados. Elige tus muebles y tu orden, y la app calcula dónde va cada disco."
+    },
     "views": "Vistas",
     "tabMap": "Mapa",
     "tabSetup": "Repisas y orden",
+    "unsavedMark": "(cambios sin guardar)",
     "summary": {
       "one": "{count} disco, ordenado por {levels}, con {slack}% de espacio libre",
       "other": "{count} discos, ordenados por {levels}, con {slack}% de espacio libre"
@@ -86,25 +88,34 @@
       "one": "{count} CD todavía no tiene repisa de CD.",
       "other": "{count} CD todavía no tienen repisa de CD."
     },
-    "seeMoves": "Ver los movimientos",
-    "hideMoves": "Ocultar los movimientos",
+    "lpsWithoutShelf": {
+      "one": "{count} LP todavía no tiene repisa de LP.",
+      "other": "{count} LP todavía no tienen repisa de LP."
+    },
+    "seeMoves": "Ver movimientos",
+    "hideMoves": "Ocultar movimientos",
     "moveLine": "{record}: de {from} a {to}",
-    "moveNew": "nuevo",
-    "offTheShelf": "fuera de la repisa",
+    "moveIn": "{record}: va en {to}",
+    "moveOff": "{record}: sale de {from} y queda fuera de las repisas (no hay lugar)",
     "anotherCompartment": "otro compartimiento",
     "recordFallback": "Disco",
     "levelThen": ", luego ",
     "crashText": "Tu repisa está a salvo. Intenta de nuevo, y si sigue pasando, recarga la página.",
     "singlesOff": {
-      "one": "Los singles (7″) ahora van en sus propias repisas. {count} single queda fuera del mapa hasta que agregues una repisa de singles.",
-      "other": "Los singles (7″) ahora van en sus propias repisas. {count} singles quedan fuera del mapa hasta que agregues una repisa de singles."
+      "one": "{count} single (7″) queda fuera del mapa: los singles van en una repisa propia.",
+      "other": "{count} singles (7″) quedan fuera del mapa: los singles van en una repisa propia."
     },
-    "addSinglesShelf": "Agregar una repisa de singles",
     "toolsTitle": "Más para tu colección",
-    "toolsText": "Esto se guarda solo; no necesita “Generar el mapa”.",
+    "toolsText": "El enlace para compartir y los cambios en tu colección se guardan al instante; no necesitan “Generar el mapa”.",
     "buildTextEmpty": "Por ahora tu colección está vacía. Elige tus muebles y tu orden, y después agrega tus discos uno por uno: la app te dice dónde va cada uno.",
     "emptyShelf": "Tu repisa está vacía. Agrega tu primer disco y la app te dice dónde va.",
-    "undo": "Deshacer"
+    "spreadHint": "¿Estás agregando discos que ya tienes? Cuando termines, “Generar el mapa” en Repisas y orden los reparte en tus repisas con el espacio libre que elegiste.",
+    "spreadHintGo": "Ir a Repisas y orden",
+    "undo": "Deshacer",
+    "updatingPage": "Actualizando desde Discogs: página {page} de {pages}",
+    "updatingRetrying": "Actualizando desde Discogs: se perdió la conexión, reintentando…",
+    "authUnavailable": "Iniciar sesión no está disponible en este momento, así que esta demostración se queda en este navegador. Vuelve a intentarlo más tarde para crear una cuenta o iniciar sesión.",
+    "demoUnavailable": "La demostración no está disponible en este momento"
   },
   "levels": {
     "genre": "género",
@@ -119,10 +130,10 @@
     "noAccount": "No necesitas cuenta para la demostración. Crea una solo cuando quieras guardar.",
     "importTitle": "Importa tu colección de Discogs",
     "heroLabel": "Una repisa de ejemplo",
-    "heroCaption": "Cada compartimiento muestra sus letras y qué tan lleno está. Busca un disco y la app te muestra el compartimiento, qué tan adentro está y los discos de cada lado.",
+    "heroCaption": "Cada compartimiento muestra sus letras y qué tan lleno está. Busca un disco y la app te muestra el compartimiento, a qué distancia de la izquierda está y los discos de cada lado.",
     "heroShelf": "Estante de cubos, LP (12″ y 10″)",
     "turntable": "Tocadiscos",
-    "aboutDiscogs": "{discogs} es la base de datos de música más grande de internet, donde muchos coleccionistas registran sus discos. Si la tuya está ahí y es pública, impórtala con tu usuario de Discogs."
+    "aboutDiscogs": "{discogs} es la base de datos de música más grande de internet, donde muchos coleccionistas registran sus discos. Si tu colección está ahí y es pública, impórtala con tu usuario de Discogs."
   },
   "notFound": {
     "title": "Esta página no existe",
@@ -132,11 +143,11 @@
   "notices": {
     "replaced": "La colección de Discogs de “{username}” reemplazó a la anterior. Arma tu repisa para ella.",
     "localSaveFailed": "Este navegador no pudo guardar la demostración. Se va a reiniciar cuando salgas.",
-    "demoReady": "Demostración lista: {lps} LP y {cds} CD en repisas ya armadas, ordenados por artista, luego título.",
+    "demoReady": "Demostración lista: {lps} LP y {cds} CD.",
     "demoFailed": "No se pudo cargar la colección de demostración. Intenta de nuevo en un minuto.",
     "demoSaved": "Tu repisa de demostración quedó guardada en tu cuenta.",
     "relaidOut": "La mayoría de los discos eran nuevos, así que se volvió a ordenar toda la repisa con tu configuración.",
-    "placeFailed": "No se pudieron ubicar los discos nuevos ({message}). Genera el mapa de nuevo para incluirlos.",
+    "placeFailed": "No se pudieron ubicar los discos nuevos. Genera el mapa de nuevo para incluirlos.",
     "newPlaced": {
       "one": "{count} disco nuevo ya está en tu repisa, con {moves}.",
       "other": "{count} discos nuevos ya están en tu repisa, con {moves}."
@@ -150,6 +161,7 @@
       "other": "{count} discos nuevos no caben donde les toca. Agrega una repisa o genera el mapa de nuevo."
     },
     "replaceFailed": "No se pudo importar “{username}”: {message} Tu colección actual no cambió.",
+    "replaceFailedNamed": "{message} Tu colección actual no cambió.",
     "syncFailed": "No se pudo actualizar desde Discogs: {message}",
     "importFailed": "La importación falló. Revisa el usuario y que la colección sea pública.",
     "loadFailed": "No se pudo cargar tu repisa.",
@@ -161,28 +173,42 @@
       "one": "Mapa actualizado: {count} disco cambió de compartimiento.",
       "other": "Mapa actualizado: {count} discos cambiaron de compartimiento."
     },
+    "mapUpdatedNone": "Mapa actualizado: ningún disco cambió de compartimiento.",
+    "mapUndone": "Deshecho: el mapa quedó como estaba.",
+    "mapUndoneWithNew": "Deshecho: el mapa quedó como estaba. {placed}",
+    "mapUndoFailed": "No se pudo deshacer el cambio en el mapa. Vuelve a intentarlo.",
     "mapGenerated": {
       "one": "Mapa generado: {count} disco ubicado.",
       "other": "Mapa generado: {count} discos ubicados."
     },
-    "mapSaveFailed": "No se pudo guardar el mapa.",
     "addedOneMove": "Disco agregado. Solo ponlo en su lugar: 1 movimiento.",
     "addedMoves": {
       "one": "Disco agregado: {count} movimiento.",
       "other": "Disco agregado: {count} movimientos."
     },
+    "addedOffShelf": "Disco agregado, pero no está en la repisa: no hay lugar. Agranda una repisa en Repisas y orden para ubicarlo.",
+    "addedPushedOff": {
+      "one": "Disco agregado. “{title}” ya no cabe en tus repisas.",
+      "other": "Disco agregado. {count} discos ya no caben en tus repisas."
+    },
     "addFailed": "No se pudo agregar el disco.",
-    "demoReadySingles": "Demostración lista: {lps} LP, {singles} singles y {cds} CD en repisas ya armadas, ordenados por artista, luego título.",
+    "demoReadySingles": "Demostración lista: {lps} LP, {singles} singles y {cds} CD.",
     "replacedZero": "Tu colección ahora empieza de cero. Arma tu repisa y después agrega tus discos uno por uno.",
     "zeroFailed": "No se pudo empezar una colección vacía en este momento. Vuelve a intentarlo en un minuto.",
     "replaceZeroFailed": "No se pudo empezar de cero en este momento. Tu colección actual no cambió.",
     "discogsDown": "Discogs no respondió. Vuelve a intentarlo más tarde.",
-    "replacedDemo": "La colección demo reemplazó a la anterior.",
-    "replaceDemoFailed": "No se pudo cargar la colección demo en este momento. Tu colección actual no cambió.",
+    "replacedDemo": "La colección de demostración reemplazó a la anterior.",
+    "replaceDemoFailed": "No se pudo cargar la colección de demostración en este momento. Tu colección actual no cambió.",
     "mapGeneratedEmpty": "Mapa generado. Tu repisa está lista para tu primer disco.",
     "undone": "Deshecho: “{title}” salió de tu repisa y todo volvió a su lugar.",
     "removed": "“{title}” salió de tu repisa. Ningún otro disco se movió y nada cambió en Discogs.",
-    "removeFailed": "No se pudo quitar el disco. Vuelve a intentarlo."
+    "removedScratch": "“{title}” salió de tu repisa. Ningún otro disco se movió.",
+    "removeFailed": "No se pudo quitar el disco. Vuelve a intentarlo.",
+    "syncPaused": "Se cortó la conexión, así que la actualización desde Discogs se pausó. Sigue sola cuando vuelva la conexión.",
+    "addedGone": {
+      "one": "Un disco que agregaste ya no está en Discogs, así que salió de tu repisa.",
+      "other": "{count} discos que agregaste ya no están en Discogs, así que salieron de tu repisa."
+    }
   },
   "demo": {
     "living": "Sala",
@@ -228,12 +254,20 @@
   },
   "map": {
     "holdsOf": "{count} de {capacity}",
-    "places": "{count} lugares",
+    "places": {
+      "one": "{count} lugar",
+      "other": "{count} lugares"
+    },
     "blocked": "Bloqueado",
     "empty": "Vacío",
     "badge": "{count} de {capacity}",
-    "openCompartment": "{range}, {count} de {capacity} discos. Abrir el compartimiento",
-    "openEmpty": "{place}, vacío. Abrir el compartimiento",
+    "openCompartment": "{place}: {plate} ({range}), {holds}. Abrir el compartimiento",
+    "openCompartmentRange": "{place}: {range}, {holds}. Abrir el compartimiento",
+    "openEmpty": "{place}, vacío, {holds}. Abrir el compartimiento",
+    "compartmentHolds": {
+      "one": "{held} de {count} disco",
+      "other": "{held} de {count} discos"
+    },
     "overCapacity": "por encima de su capacidad",
     "genresCount": {
       "one": "{count} género",
@@ -241,26 +275,37 @@
     },
     "noYear": "Sin año",
     "shelfTitle": "{name}, {media}",
-    "groupTitle": "{media}",
-    "legend": "Cada compartimiento muestra sus letras; el rango completo está en la vista del compartimiento.",
-    "shelfTitleSection": "{name}, {media}, sección {section}"
+    "shelfTitleSection": "{name}, {media}, sección {section}",
+    "shelfSection": "{name}, sección {section}"
   },
   "place": {
     "rowCol": "fila {row}, columna {col}",
     "crate": "cajón {n}",
     "box": "caja {n}",
     "column": "columna {n}",
-    "fromTop": "estante {n} desde arriba",
+    "fromTop": "nivel {n} desde arriba",
+    "topRow": "fila de CD de arriba",
+    "bottomRow": "fila de CD de abajo",
+    "inCube": "{place}, {which}",
     "title": "{shelf}, {place}"
   },
   "search": {
     "placeholder": "Busca un artista o un título en tu colección",
     "results": "Resultados de la búsqueda",
     "noMatch": "Ningún disco coincide con “{query}”.",
+    "count": {
+      "one": "{count} resultado",
+      "other": "{count} resultados"
+    },
+    "more": {
+      "one": "Mostrando {shown} de {count}. Escribe más del nombre o del título para afinar la búsqueda.",
+      "other": "Mostrando {shown} de {count}. Escribe más del nombre o del título para afinar la búsqueda."
+    },
     "where": "{place}, a un {pct}% desde la izquierda",
     "noSinglesShelf": "Fuera del mapa hasta que agregues una repisa de singles",
     "noCdShelf": "Fuera del mapa hasta que agregues una repisa de CD",
     "noLpShelf": "Fuera del mapa hasta que agregues una repisa de LP",
+    "outsideSections": "Fuera del mapa: no hay repisa para los discos fuera de {sections}",
     "notOnShelf": "No está en la repisa: no cabe",
     "or": "o",
     "addNew": "+ Agregar un disco nuevo"
@@ -271,16 +316,24 @@
     "step2": "Mira dónde va",
     "step3": "Agregar disco",
     "searchLabel": "Busca en Discogs el disco que acabas de comprar.",
-    "searchPlaceholder": "Artista y título, por ejemplo Kind of Blue Miles Davis",
+    "searchLabelScratch": "Busca un disco que tienes o que acabas de comprar, por artista y título.",
+    "searchPlaceholder": "Por ejemplo, Miles Davis Kind of Blue",
     "searching": "Buscando en Discogs…",
     "searchFailed": "La búsqueda falló.",
     "releaseFailed": "No se pudo cargar esa edición.",
     "noResults": "Ninguna edición coincide. Prueba con el artista y el título.",
+    "expired": "Lo que encontraste en Discogs tenía más de seis horas, así que se borró. Vuelve a buscar.",
     "change": "Elegir otro",
-    "goesBetween": "Va en {place}, entre {left} y {right}",
-    "goesAfter": "Va en {place}, justo después de {left}",
-    "goesBefore": "Va en {place}, justo antes de {right}",
+    "tag": {
+      "lp": "LP",
+      "single": "Single",
+      "cd": "CD"
+    },
     "goesIn": "Va en {place}",
+    "between": "Entre {left} y {right}.",
+    "after": "Justo después de {left}.",
+    "before": "Justo antes de {right}.",
+    "neighbor": "“{title}” de {artist}",
     "noShelf": "Todavía no tienes una repisa para {group}.",
     "full": "Tus repisas están llenas: no hay lugar para él en ningún lado.",
     "fits": "Cabe. Solo ponlo en su lugar: 1 movimiento.",
@@ -288,11 +341,14 @@
       "one": "Ese compartimiento está lleno: {count} movimiento.",
       "other": "Ese compartimiento está lleno: {count} movimientos."
     },
-    "putItIn": "ponerlo",
-    "overflow": "El último disco ya no cabe en tus repisas.",
+    "overflowNamed": {
+      "one": "Si lo agregas, “{title}” queda fuera de tus repisas.",
+      "other": "Si lo agregas, {count} discos quedan fuera de tus repisas."
+    },
     "fallback": "({error} Se muestran los datos del resultado de búsqueda.)",
     "add": "Agregar disco",
     "adding": "Agregando…",
+    "addAnyway": "Agregarlo de todos modos",
     "discogsUnchanged": "Agregarlo lo guarda solo aquí; tu colección de Discogs no cambia.",
     "addShelf": {
       "lp": "Agregar una repisa de LP",
@@ -301,7 +357,22 @@
     },
     "already": "Ya tienes este disco, en {place}. Agrégalo de nuevo solo si es una segunda copia.",
     "alreadyOff": "Ya tienes este disco. Agrégalo de nuevo solo si es una segunda copia.",
-    "grow": "Agrandar la repisa"
+    "alreadyEdition": "Ya tienes “{title}” de {artist} (quizás otra edición), en {place}. Agrégalo solo si es otra copia.",
+    "alreadyEditionOff": "Ya tienes “{title}” de {artist} (quizás otra edición). Agrégalo solo si es otra copia.",
+    "showIt": "Mostrarlo",
+    "addedIn": "Agregaste “{title}” en {place}.",
+    "addedOff": "Agregaste “{title}”, pero no está en la repisa: no hay lugar.",
+    "addedFits": "Solo ponlo en su lugar: 1 movimiento.",
+    "addedMoves": {
+      "one": "{count} movimiento por hacer.",
+      "other": "{count} movimientos por hacer."
+    },
+    "addedPushedOff": {
+      "one": "“{title}” ya no cabe en tus repisas.",
+      "other": "{count} discos ya no caben en tus repisas."
+    },
+    "grow": "Agrandar la repisa",
+    "refreshFailed": "No se pudieron traer de Discogs los datos actuales de este disco, así que no se agregó. Vuelve a intentarlo en un minuto."
   },
   "levelNames": {
     "genre": "Género",
@@ -313,9 +384,15 @@
   "builder": {
     "yourShelves": "Tus repisas",
     "flowOrder": "Los discos las recorren en este orden.",
+    "room": "Espacio en las repisas",
     "addOne": "Agrega al menos una repisa para generar el mapa.",
+    "namesNeeded": "Cada repisa necesita un nombre.",
     "generate": "Generar el mapa",
     "generateShort": "Generar",
+    "unsaved": "Cambios sin guardar: genera el mapa para guardarlos.",
+    "discardTitle": "¿Descartar tus cambios en las repisas?",
+    "discard": "Descartar",
+    "keepEditing": "Seguir editando",
     "recompute": "Recalcular",
     "recomputeTitle": "¿Recalcular todo el mapa?",
     "generateTitle": "¿Generar el mapa?",
@@ -323,54 +400,139 @@
       "one": "{count} disco va a cambiar de compartimiento.",
       "other": "{count} discos van a cambiar de compartimiento."
     },
+    "willChangeNone": "Ningún disco va a cambiar de compartimiento.",
+    "moveThem": "Vas a tener que mover estos discos en tu repisa real.",
     "willPlace": {
       "one": "Se va a ubicar {count} disco.",
       "other": "Se van a ubicar {count} discos."
     },
+    "willPlaceNone": "Todavía no hay discos: tu repisa se va a guardar, lista para tu primer disco.",
     "leftover": {
       "one": "{count} disco no cabe. Va a aparecer como fuera de la repisa.",
       "other": "{count} discos no caben. Van a aparecer como fuera de la repisa."
     },
+    "noShelf": {
+      "lp": {
+        "one": "{count} LP no tiene repisa de LP, así que queda fuera del mapa.",
+        "other": "{count} LP no tienen repisa de LP, así que quedan fuera del mapa."
+      },
+      "single": {
+        "one": "{count} single (7″) no tiene repisa de singles, así que queda fuera del mapa.",
+        "other": "{count} singles (7″) no tienen repisa de singles, así que quedan fuera del mapa."
+      },
+      "cd": {
+        "one": "{count} CD no tiene repisa de CD, así que queda fuera del mapa.",
+        "other": "{count} CD no tienen repisa de CD, así que quedan fuera del mapa."
+      }
+    },
+    "outsideSections": {
+      "lp": {
+        "one": "{count} LP fuera de {sections} no tiene repisa: pon la sección de una repisa de LP en “Todo lo demás”.",
+        "other": "{count} LP fuera de {sections} no tienen repisa: pon la sección de una repisa de LP en “Todo lo demás”."
+      },
+      "single": {
+        "one": "{count} single fuera de {sections} no tiene repisa: pon la sección de una repisa de singles en “Todo lo demás”.",
+        "other": "{count} singles fuera de {sections} no tienen repisa: pon la sección de una repisa de singles en “Todo lo demás”."
+      },
+      "cd": {
+        "one": "{count} CD fuera de {sections} no tiene repisa: pon la sección de una repisa de CD en “Todo lo demás”.",
+        "other": "{count} CD fuera de {sections} no tienen repisa: pon la sección de una repisa de CD en “Todo lo demás”."
+      }
+    },
     "slackReduced": "Solo cabe usando parte del espacio libre que pediste.",
-    "cardLine": "{media}, {template}, {rows} × {cols}",
+    "saveFailed": "No se pudieron guardar tus repisas. Tus cambios siguen aquí: vuelve a intentarlo.",
+    "cardLine": {
+      "one": "{media}, {count} compartimiento",
+      "other": "{media}, {count} compartimientos"
+    },
+    "cardLineCubes": {
+      "one": "{media}, {count} cubo",
+      "other": "{media}, {count} cubos"
+    },
+    "cardSection": "{line}, sección {section}",
     "holds": "Caben {count}",
     "edit": "Editar",
     "moveUp": "Subir {name}",
     "moveDown": "Bajar {name}",
     "remove": "Quitar {name}",
+    "removedShelf": "Quitaste “{name}”.",
     "newShelf": "Repisa nueva",
     "name": "Nombre",
+    "nameMissing": "Ponle un nombre a esta repisa.",
     "template": "Modelo",
-    "holdsLabel": "Guarda",
+    "holdsLabel": "Tipo de disco",
     "rows": "Filas",
+    "cubeRows": "Filas de cubos",
     "cdRows": "Los CD van en dos filas por cubo (con un separador al medio), así que cada fila de CD es un compartimiento con su propia placa.",
     "cols": "Columnas",
     "perCompartment": "Discos por compartimiento",
-    "freeSpace": "Espacio libre (todas las repisas)",
-    "readIt": "Se lee",
+    "freeSpace": "Espacio libre",
+    "freeSpaceHint": "Lugar que queda libre para los discos que agregues después.",
+    "readIt": "Orden de llenado",
     "byRows": "Por filas (de izquierda a derecha)",
     "byColumns": "Por columnas (de arriba a abajo)",
-    "thisHolds": "En esta repisa caben {count} {media}",
+    "thisHolds": {
+      "lp": {
+        "one": "En esta repisa cabe {count} LP",
+        "other": "En esta repisa caben {count} LP"
+      },
+      "single": {
+        "one": "En esta repisa cabe {count} single",
+        "other": "En esta repisa caben {count} singles"
+      },
+      "cd": {
+        "one": "En esta repisa cabe {count} CD",
+        "other": "En esta repisa caben {count} CD"
+      }
+    },
+    "thisHoldsPlaces": {
+      "one": "Esta repisa tiene {count} lugar",
+      "other": "Esta repisa tiene {count} lugares"
+    },
     "arithmetic": {
-      "one": "{open} compartimiento × {capacity} discos",
-      "other": "{open} compartimientos × {capacity} discos"
+      "one": "{open} compartimiento × {capacity}",
+      "other": "{open} compartimientos × {capacity}"
     },
     "arithmeticMixed": {
-      "one": "{open} compartimiento, {overrides} con su propia capacidad",
-      "other": "{open} compartimientos, {overrides} con su propia capacidad"
+      "one": "{open} compartimiento, {overrides}",
+      "other": "{open} compartimientos, {overrides}"
+    },
+    "ownCapacity": {
+      "one": "{count} con su propia capacidad",
+      "other": "{count} con su propia capacidad"
     },
     "withBlocked": {
       "one": "{text}, {count} bloqueado",
       "other": "{text}, {count} bloqueados"
     },
     "importing": "Importando: {done} de {total} hasta ahora",
-    "fill": "{media}: tus {count} discos llenarían el {pct}% de {places} lugares",
-    "fillWithThis": "{media}: tus {count} discos llenarían el {pct}% de {places} lugares, con esta repisa",
-    "fillNoShelf": "{media}: tus {count} discos todavía no tienen repisa",
-    "wontFit": "{count} no van a caber con {slack}% de espacio libre. Agrega compartimientos o sube la capacidad.",
+    "fill": {
+      "one": "{media}: tu {count} disco llenaría el {pct}% de {places}",
+      "other": "{media}: tus {count} discos llenarían el {pct}% de {places}"
+    },
+    "fillTaken": {
+      "one": "{media}: tu {count} disco ocupa {taken}, el {pct}% de {total}",
+      "other": "{media}: tus {count} discos ocupan {taken}, el {pct}% de {total}"
+    },
+    "fillEmpty": {
+      "one": "{media}: {count} lugar, libre por ahora",
+      "other": "{media}: {count} lugares, todos libres por ahora"
+    },
+    "fillNoShelf": {
+      "one": "{media}: tu {count} disco todavía no tiene repisa",
+      "other": "{media}: tus {count} discos todavía no tienen repisa"
+    },
+    "wontFit": {
+      "one": "{count} disco no va a caber con {slack}% de espacio libre. Agrega compartimientos o sube la capacidad.",
+      "other": "{count} discos no van a caber con {slack}% de espacio libre. Agrega compartimientos o sube la capacidad."
+    },
+    "wontFitPlaces": {
+      "one": "Te falta {count} lugar para dejar {slack}% de espacio libre. Agrega compartimientos o sube la capacidad.",
+      "other": "Te faltan {count} lugares para dejar {slack}% de espacio libre. Agrega compartimientos o sube la capacidad."
+    },
     "tapMode": "Qué hace tocar un compartimiento",
-    "tapBlock": "Tocar para bloquear",
-    "tapCapacity": "Tocar para poner capacidad",
+    "tapBlock": "Bloquear",
+    "tapCapacity": "Cambiar capacidad",
     "tapToBlockHint": "Toca un compartimiento para bloquearlo (un tocadiscos, parlantes).",
     "tapCapacityHint": "Toca un compartimiento para darle su propia capacidad.",
     "capacityOf": "Capacidad de {place}",
@@ -379,30 +541,42 @@
     "blocked": "bloqueado",
     "available": "disponible",
     "capacityN": "capacidad {count}",
+    "flowNumber": "número {n} en el orden",
     "addShelf": "Agregar una repisa",
     "sortOrder": "Orden",
     "firstBy": "Primero por",
     "thenBy": "Luego por",
     "none": "Ninguno",
     "ties": "Los empates siempre se resuelven por artista, luego año, luego título.",
+    "tiesYear": "El año es el de tu edición en Discogs, así que una reedición de 2019 se ordena como 2019.",
+    "tiesTitle": "Para mantener juntas todas las ediciones de un álbum, agrega {thenBy}: {title}.",
     "ignoreArticles": "No contar los artículos iniciales (“The Beatles” en la B en vez de la T, “Los Lobos” en la L)",
     "suggestedSingles": "Singles",
     "suggestedCds": "Repisa de CD",
-    "thickness": "Contar los discos dobles y las cajas por su cantidad de discos (un LP doble ocupa dos lugares)",
+    "thickness": "Contar los discos dobles y los box sets por su cantidad de discos (un LP doble ocupa dos lugares)",
     "section": "Sección",
     "sectionNone": "Todo lo demás",
     "sectionGenre": "Género: {name}",
     "sectionHint": "Los discos de una sección van solo en las repisas con esa sección, ordenados dentro de ella.",
+    "sectionNoRest": "No queda ninguna repisa de este formato para todo lo demás.",
     "customName": "Mueble a medida {size}",
     "cubeShelf": "Estante de cubos",
-    "newShelfReady": "Tu repisa nueva está lista abajo. Ajústala si hace falta y genera el mapa: tu disco se vuelve a abrir para que lo agregues.",
+    "newShelfReady": "Tu repisa nueva está abierta aquí. Ajústala si hace falta y genera el mapa: “{title}” se vuelve a abrir para que lo agregues.",
+    "newShelfReadyNoRecord": "Tu repisa nueva está abierta aquí. Ajústala si hace falta y genera el mapa.",
     "capacityHint": "Los discos por compartimiento son una estimación. Si en un compartimiento de tu repisa real caben más o menos, cámbialo aquí (o toca el compartimiento para darle su propia capacidad), así el mapa coincide con tu repisa.",
-    "grownShelfReady": "Agrandamos tu repisa para que quepa el disco nuevo (mírala abajo). Ajústala si hace falta y genera el mapa: tu disco se vuelve a abrir para que lo agregues."
+    "grownShelfReady": "Tu repisa más grande está abierta aquí. Ajústala si hace falta y genera el mapa: “{title}” se vuelve a abrir para que lo agregues.",
+    "grownShelfReadyNoRecord": "Tu repisa más grande está abierta aquí. Ajústala si hace falta y genera el mapa."
   },
   "record": {
     "offMap": "Fuera del mapa",
-    "otherFormat": "Una edición en {format}: este formato no va en una repisa",
     "doesntFit": "No cabe en tus repisas. Agrega una repisa o sube la capacidad.",
+    "outsideSections": {
+      "lp": "Ninguna repisa guarda LP fuera de {sections}. Pon la sección de una repisa de LP en “Todo lo demás”.",
+      "single": "Ninguna repisa guarda singles fuera de {sections}. Pon la sección de una repisa de singles en “Todo lo demás”.",
+      "cd": "Ninguna repisa guarda CD fuera de {sections}. Pon la sección de una repisa de CD en “Todo lo demás”."
+    },
+    "announce": "{title}: {place}, disco {index} de {total}",
+    "announceOff": "{title}: {reason}",
     "position": "Disco {index} de {total}, a un {pct}% desde la izquierda",
     "yearUnknown": "año desconocido",
     "formatUnknown": "Formato desconocido",
@@ -417,40 +591,43 @@
     "neighbors": "Los discos de cada lado",
     "tracklist": "Lista de canciones",
     "tracklistFailed": "No se pudo cargar la lista de canciones.",
+    "tracklistWaiting": "Demasiadas listas de canciones en un minuto; esta se carga en unos segundos.",
     "noTracklist": "Discogs no tiene lista de canciones para esta edición.",
     "side": "Lado {side}",
     "disc": "Disco {n}",
     "emptyTitle": "Encuentra un disco",
-    "emptyText": "Busca un artista o un título para ver dónde está un disco, los discos de cada lado y su lista de canciones. Haz clic en un compartimiento para ver qué hay adentro.",
+    "emptyText": "Busca un artista o un título para ver dónde está un disco, los discos de cada lado y su lista de canciones. Toca o haz clic en un compartimiento para ver qué hay adentro.",
+    "try": "Prueba:",
+    "random": "Muéstrame un disco al azar",
     "remove": "Quitar de mi colección",
     "removeConfirm": "¿Quitar “{title}” de tu colección? Su lugar en la repisa queda libre. Nada cambia en Discogs.",
+    "removeConfirmScratch": "¿Quitar “{title}” de tu colección? Su lugar en la repisa queda libre.",
     "removeYes": "Quitarlo"
   },
   "rail": {
-    "label": "Tus {media} de {first} a {last}",
+    "label": "Los {media} de {first} a {last}",
     "decade": "Años {decade}",
-    "segment": {
-      "one": "{label}: {count} disco",
-      "other": "{label}: {count} discos"
-    },
     "segmentGo": {
       "one": "{label}: {count} disco. Ir a donde empieza",
       "other": "{label}: {count} discos. Ir a donde empiezan"
     },
-    "marker": "Disco en el riel: arrástralo, o usa las flechas, para elegir otro"
+    "rangeGo": {
+      "one": "De {first} a {last}: {count} disco. Ir a donde empieza",
+      "other": "De {first} a {last}: {count} discos. Ir a donde empiezan"
+    },
+    "marker": "Disco en el riel: arrástralo y suéltalo, o usa las flechas y presiona Enter, para elegir otro"
   },
   "compartment": {
-    "count": {
-      "one": "{count} de {capacity} discos",
-      "other": "{count} de {capacity} discos"
-    },
     "over": "Este compartimiento tiene más discos que su capacidad. Sube su capacidad en Repisas y orden, o vuelve a generar el mapa.",
     "drawingHint": "Pasa el puntero por un disco para verlo; haz clic para ver los detalles y la portada.",
     "list": "Discos de este compartimiento, de izquierda a derecha",
     "empty": "Este compartimiento está vacío.",
     "added": "agregado por ti",
     "position": "{index} de {total}",
-    "places": "{count} de {capacity} lugares"
+    "places": {
+      "one": "{held} de {count} lugar",
+      "other": "{held} de {count} lugares"
+    }
   },
   "collection": {
     "title": "Colección",
@@ -467,15 +644,11 @@
       "other": "La colección de Discogs de “{username}”: {count} discos."
     },
     "already": "Esa ya es tu colección. Se actualiza sola desde Discogs.",
-    "importOwn": "Importa tu propia colección de Discogs en su lugar",
+    "importOwn": "Mejor importa tu propia colección de Discogs",
     "importOther": "Importa otra colección de Discogs",
     "placeholder": "Usuario de Discogs",
     "waitSync": "Espera a que termine la actualización desde Discogs.",
-    "confirmTitle": "¿Reemplazar tu colección por la de “{username}”?",
-    "confirmText": {
-      "one": "Se reemplazan tu {count} disco y tus repisas, incluidos los discos que agregaste a mano. Vas a armar tus repisas de nuevo para la colección nueva. Nada cambia en Discogs.",
-      "other": "Se reemplazan tus {count} discos y tus repisas, incluidos los discos que agregaste a mano. Vas a armar tus repisas de nuevo para la colección nueva. Nada cambia en Discogs."
-    },
+    "confirmTitle": "¿Reemplazar tu colección por la colección de Discogs de “{username}”?",
     "accountFirst": "Primero vas a crear una cuenta gratis.",
     "replace": "Reemplazar mi colección",
     "zero": {
@@ -484,8 +657,21 @@
     },
     "startZero": "Mejor empezar de cero",
     "confirmZeroTitle": "¿Empezar de cero, con una colección vacía?",
-    "confirmDemoTitle": "¿Reemplazar tu colección por la colección demo?",
-    "keep": "Conservar mi colección"
+    "confirmDemoTitle": "¿Reemplazar tu colección por la colección de demostración?",
+    "keep": "Conservar mi colección",
+    "confirmLoseShelves": "Se reemplazan tus repisas.",
+    "confirmLoseAdded": {
+      "one": "Se borran tu {count} disco agregado a mano y tus repisas, y esto no se puede deshacer.",
+      "other": "Se borran tus {count} discos agregados a mano y tus repisas, y esto no se puede deshacer."
+    },
+    "confirmLoseAll": {
+      "one": "Se reemplazan tu {count} disco y tus repisas, incluidos los discos que agregaste a mano.",
+      "other": "Se reemplazan tus {count} discos y tus repisas, incluidos los discos que agregaste a mano."
+    },
+    "confirmNextDiscogs": "Vas a armar tus repisas de nuevo para la colección nueva.",
+    "confirmNextDemo": "La demostración trae sus propias repisas.",
+    "confirmNextZero": "Vas a empezar con una repisa vacía.",
+    "confirmDiscogs": "Nada cambia en Discogs."
   },
   "cover": {
     "none": "{artist}, {title} (sin portada)"
@@ -501,7 +687,6 @@
     "skip": "Saltar el recorrido",
     "finish": "Listo",
     "progress": "{n} de {total}",
-    "label": "Recorrido",
     "steps": {
       "search": {
         "title": "Buscar",
@@ -509,11 +694,11 @@
       },
       "rail": {
         "title": "El riel de latón",
-        "text": "Toda tu colección de principio a fin. El marcador mostaza muestra dónde cae un disco."
+        "text": "Toda la colección de principio a fin. Toca o haz clic en {part} para ir ahí. Arrastra el marcador y suéltalo para abrir el disco que está en ese lugar, o usa las flechas y presiona Enter. Mientras no elijas un disco, el marcador es de latón y espera al principio del riel."
       },
       "compartment": {
         "title": "Un compartimiento",
-        "text": "Cada compartimiento muestra su rango. Haz clic en uno para ver los discos que tiene."
+        "text": "Cada compartimiento muestra su rango. Toca o haz clic en uno para ver los discos que tiene."
       },
       "record": {
         "title": "La ficha del disco",
@@ -521,46 +706,22 @@
       },
       "add": {
         "title": "Agregar un disco nuevo",
-        "text": "¿Compraste algo nuevo? Búscalo en Discogs y mira dónde va."
+        "text": "¿Compraste algo nuevo? Búscalo y mira dónde va."
       },
       "setup": {
         "title": "Repisas y orden",
-        "text": "Arma tus muebles. Los LP y los singles van en repisas separadas, y vas viendo cuántos discos caben mientras armas."
+        "text": "Arma tus muebles: los LP, los singles y los CD van en repisas separadas, y vas viendo cuántos discos caben mientras armas."
       },
       "done": {
         "title": "Listo",
         "text": "Eso es todo. Puedes ver este recorrido de nuevo desde Ayuda, arriba en la página."
       }
+    },
+    "railPart": {
+      "letter": "una letra",
+      "genre": "un género",
+      "decade": "una década"
     }
-  },
-  "simulator": {
-    "title": "Simulador de compras",
-    "text": {
-      "one": "Repite {count} compra en tu colección y tus repisas, con la inserción de v1 (solo empuja discos hacia adelante) y con la de mínimos movimientos de v2 (corre discos hacia el lugar libre más cercano, adelante o atrás).",
-      "other": "Repite {count} compras en tu colección y tus repisas, con la inserción de v1 (solo empuja discos hacia adelante) y con la de mínimos movimientos de v2 (corre discos hacia el lugar libre más cercano, adelante o atrás)."
-    },
-    "run": {
-      "one": "Repetir {count} compra",
-      "other": "Repetir {count} compras"
-    },
-    "running": "Calculando…",
-    "naive": "v1, ingenua",
-    "minimum": "v2, mínimos movimientos",
-    "moved": {
-      "one": "{count} disco movido",
-      "other": "{count} discos movidos"
-    },
-    "fewer": {
-      "one": "{scenario}, {purchases} compras mueven {count} disco menos con v2.",
-      "other": "{scenario}, {purchases} compras mueven {count} discos menos con v2."
-    },
-    "same": "{scenario}, {purchases} compras mueven los mismos discos con los dos métodos: el espacio libre las absorbe.",
-    "details": "Entraron directo: {naiveDirect} con v1, {minimumDirect} con v2. Más movimientos en una sola compra: {naiveWorst} con v1, {minimumWorst} con v2.",
-    "howFull": "Qué tan llenas quedan tus repisas",
-    "asIs": "Como están ahora",
-    "fullPct": "Llenas al {pct}% después de las compras",
-    "scenarioNow": "Con tus repisas como están",
-    "scenarioFull": "Con repisas llenas al {pct}% después de las compras"
   },
   "mediaHeader": {
     "lp": "LP (12″ y 10″)",
@@ -568,17 +729,19 @@
     "cd": "CD"
   },
   "temp": {
-    "takenOut": "Lo sacaste a {location}. Su lugar en la repisa queda reservado.",
+    "takenOut": "Lo sacaste: {location}. Su lugar en la repisa queda reservado.",
     "putBack": "De vuelta en la repisa. Su lugar está resaltado en el mapa.",
+    "backHere": "De vuelta en la repisa: {place}.",
     "failed": "No se pudo guardar. Intenta de nuevo.",
-    "outBanner": "Fuera de la repisa: en {location}.",
-    "outHint": "Su lugar queda reservado. Cuando vuelva, ponlo en el compartimiento de arriba, entre los discos de cada lado.",
+    "outBanner": "Fuera de la repisa: {location}.",
+    "outHint": "Su lugar queda reservado. Cuando vuelva, ponlo en {place}, entre los discos de cada lado.",
+    "outHintGuest": "Se devuelve a {place}.",
     "putBackButton": "Devolverlo",
     "takeOut": "Sacarlo…",
     "chooseTitle": "¿A dónde va?",
     "suggestions": {
       "turntable": "Junto al tocadiscos",
-      "gigBag": "Bolso de las fechas",
+      "gigBag": "Bolso de DJ",
       "discards": "Caja de descartes",
       "display": "En exhibición",
       "pile": "Pila sin ordenar"
@@ -586,11 +749,12 @@
     "otherPlaceholder": "Ponle nombre al lugar",
     "confirm": "Sacarlo",
     "panelTitle": {
-      "one": "{count} disco fuera de la repisa",
-      "other": "{count} discos fuera de la repisa"
+      "one": "{count} disco sacado",
+      "other": "{count} discos sacados"
     },
+    "allBack": "Todos los discos volvieron a la repisa",
     "show": "Ver",
-    "searchOut": "En {location}. Su lugar: {place}",
+    "searchOut": "{location}. Su lugar: {place}",
     "elsewhere": "Otro lugar"
   },
   "guest": {
@@ -599,8 +763,11 @@
     "readOnly": "Esta es una vista de solo lectura que compartió el dueño de la repisa. Desde aquí no se puede cambiar nada.",
     "loading": "Cargando la repisa…",
     "missing": "Este enlace ya no funciona. Pídele uno nuevo al dueño.",
-    "stale": "Esta repisa no se actualizó en las últimas seis horas, así que no se puede mostrar ahora. Vuelve a verse cuando su dueño abra Record Organizer.",
-    "error": "No se pudo cargar la repisa. Intenta de nuevo en un minuto."
+    "stale": "Esta repisa no se actualizó en las últimas seis horas, así que no se puede mostrar ahora. Vuelve a verse cuando su dueño abra {app}.",
+    "error": "No se pudo cargar la repisa. Intenta de nuevo en un minuto.",
+    "searchPlaceholder": "Busca un artista o un título en esta repisa",
+    "helpTitle": "Sobre las repisas compartidas",
+    "helpText": "Alguien compartió su repisa de discos contigo, para que veas dónde está cada disco y dónde se devuelve, sin cuenta. El enlace funciona mientras su dueño no lo desactive y su colección esté al día."
   },
   "share": {
     "title": "Comparte tu repisa",
@@ -611,16 +778,28 @@
     "copied": "Copiado",
     "revoke": "Desactivar el enlace",
     "revoked": "El enlace está desactivado.",
-    "signUp": "Crea una cuenta para compartir tu repisa con un enlace.",
+    "signUp": "Los invitados solo pueden ver una repisa guardada en una cuenta.",
+    "signUpButton": "Crear cuenta para compartir",
     "failed": "No se pudo cambiar el enlace. Intenta de nuevo.",
     "label": "Enlace para invitados",
-    "until": "Los invitados pueden ver tu repisa hasta las {time}: sus datos de Discogs deben tener menos de seis horas. Actualizarla da seis horas más.",
-    "expired": "Los invitados no pueden ver tu repisa ahora: sus datos de Discogs tienen más de seis horas. Actualízala para que se vuelva a ver.",
+    "untilToday": {
+      "one": "Los invitados pueden ver tu repisa hasta la {time}.",
+      "other": "Los invitados pueden ver tu repisa hasta las {time}."
+    },
+    "untilDay": {
+      "one": "Los invitados pueden ver tu repisa hasta el {day} a la {time}.",
+      "other": "Los invitados pueden ver tu repisa hasta el {day} a las {time}."
+    },
+    "untilWhy": "Los datos de Discogs deben tener menos de seis horas, y actualizarla da seis horas más.",
+    "expired": "Los invitados no pueden ver tu repisa ahora: los datos de Discogs tienen más de seis horas. Actualízala para que se vuelva a ver.",
     "update": "Actualizar ahora",
     "updating": "Actualizando…"
   },
   "zero": {
-    "button": "Empezar de cero"
+    "button": "Empezar de cero",
+    "note": "Empezar de cero: una repisa vacía donde agregas tus discos uno por uno. Primero vas a crear una cuenta gratis, así queda guardada.",
+    "noteSignedIn": "Empezar de cero: una repisa vacía donde agregas tus discos uno por uno.",
+    "unavailable": "Para empezar de cero necesitas una cuenta gratis, y en este momento no se pueden crear cuentas. Vuelve a intentarlo más tarde."
   },
   "samples": {
     "label": "¿No tienes cuenta en Discogs? Prueba con una colección pública",
@@ -630,6 +809,71 @@
       "wooda": "rock, casi todo en CD",
       "veale001": "rock, jazz y blues en vinilo",
       "wcdwinnell": "electrónica y rock en vinilo y CD"
+    }
+  },
+  "errors": {
+    "offline": "No hay conexión a internet. Revisa tu red y vuelve a intentarlo.",
+    "offlineSave": "No hay conexión, así que no se guardó nada. Vuelve a intentarlo.",
+    "signedOut": "Tu sesión terminó. Vuelve a iniciar sesión para seguir.",
+    "tooMany": "Demasiadas solicitudes seguidas. Espera un momento y vuelve a intentarlo.",
+    "discogsBusy": "Discogs está ocupado en este momento. Vuelve a intentarlo en un minuto.",
+    "userNotFound": "No encontramos el usuario de Discogs “{username}”. Revisa cómo está escrito.",
+    "private": "La colección de “{username}” no es pública. Hazla pública en la configuración de privacidad de Discogs y vuelve a intentarlo.",
+    "invalidImport": "Esta importación no pudo seguir. Vuelve a empezarla.",
+    "releaseNotFound": "Esa edición ya no está en Discogs.",
+    "tooManySearches": "Demasiadas búsquedas seguidas. Espera unos segundos y vuelve a intentarlo.",
+    "tooManySearchesRetrying": "Demasiadas búsquedas seguidas. Volvemos a intentarlo en unos segundos…",
+    "demoBusy": "Mucha gente está probando la demostración en este momento. Volvemos a intentarlo en unos segundos…",
+    "tooBig": "Esta colección es demasiado grande para {app}: una cuenta puede tener hasta 25.000 discos.",
+    "collectionChanged": "Tu colección cambió en otra pestaña o en otro dispositivo. Vuelve a cargar la página para verla.",
+    "importReplaced": "Empezó otra importación en otra pestaña o en otro dispositivo, así que esta se detuvo."
+  },
+  "clerk": {
+    "signUpTitle": "Crea tu cuenta",
+    "signUpSubtitle": "Guarda tu repisa y ábrela desde cualquier dispositivo.",
+    "haveAccount": "¿Ya tienes una cuenta?",
+    "signInLink": "Inicia sesión",
+    "signInTitle": "Inicia sesión en {app}",
+    "signInSubtitle": "¡Hola de nuevo! Inicia sesión para continuar.",
+    "noAccount": "¿No tienes una cuenta?",
+    "signUpLink": "Crea una",
+    "passwordTitle": "Escribe tu contraseña",
+    "passwordSubtitle": "Escribe la contraseña de tu cuenta.",
+    "otherMethod": "Usar otro método",
+    "continueWith": "Continuar con {provider}",
+    "lastUsed": "Usado la última vez",
+    "or": "o",
+    "emailLabel": "Correo electrónico",
+    "emailPlaceholder": "Escribe tu correo electrónico",
+    "passwordLabel": "Contraseña",
+    "passwordPlaceholder": "Escribe tu contraseña",
+    "newPasswordPlaceholder": "Crea una contraseña",
+    "passwordRules": {
+      "prefix": "Tu contraseña debe tener",
+      "minLength": "{length} caracteres o más",
+      "maxLength": "menos de {length} caracteres",
+      "number": "un número",
+      "lowercase": "una letra minúscula",
+      "uppercase": "una letra mayúscula",
+      "special": "un carácter especial",
+      "good": "Tu contraseña cumple con todos los requisitos.",
+      "tooShort": "Tu contraseña es demasiado corta."
+    },
+    "showPassword": "Mostrar la contraseña",
+    "hidePassword": "Ocultar la contraseña",
+    "forgotPassword": "¿Olvidaste tu contraseña?",
+    "continue": "Continuar",
+    "manageAccount": "Administrar cuenta",
+    "signOut": "Cerrar sesión",
+    "openMenu": "Abrir el menú de tu cuenta",
+    "closeMenu": "Cerrar el menú de tu cuenta",
+    "errors": {
+      "notFound": "No encontramos tu cuenta.",
+      "wrongPassword": "La contraseña no es correcta. Inténtalo de nuevo o usa otro método.",
+      "emailTaken": "Ese correo electrónico ya tiene una cuenta. Prueba con otro.",
+      "emailInvalid": "Escribe un correo electrónico válido.",
+      "breachedPassword": "Esta contraseña apareció en una filtración de datos y no se puede usar. Prueba con otra.",
+      "breachedPasswordSignIn": "Esta contraseña apareció en una filtración de datos y no se puede usar. Restablece tu contraseña."
     }
   }
 }

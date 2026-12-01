@@ -212,8 +212,16 @@ async function main() {
     .insert(Array.from({ length: 31 }, (_, i) => ({ name: `RLS test quota ${i}`, template: "custom", rows: 1, cols: 1, default_capacity: 10, sort_index: 9100 + i })));
   const quotaLeft = await a.from("furniture").select("id").like("name", "RLS test quota%");
   check("An account can't have more than 30 shelves", tooMany.error?.code === "23514" && quotaLeft.data?.length === 0, tooMany.error?.code ?? "accepted");
-  const outside = await a.from("compartments").insert({ furniture_id: furnitureId, row: 12, col: 0 });
-  check("A compartment can't sit outside the largest shelf", outside.error?.code === "23514", outside.error?.code ?? "accepted");
+  // The largest shelf: 20 rows of CD cubes are 40 rows of compartments (two per cube); columns keep the database's 24.
+  const lastRow = await a.from("compartments").insert({ furniture_id: furnitureId, row: 39, col: 0 });
+  check("A compartment on the largest shelf's last row is accepted", !lastRow.error, lastRow.error?.code);
+  const below = await a.from("compartments").insert({ furniture_id: furnitureId, row: 40, col: 0 });
+  const beside = await a.from("compartments").insert({ furniture_id: furnitureId, row: 0, col: 24 });
+  check(
+    "A compartment can't sit outside the largest shelf",
+    below.error?.code === "23514" && beside.error?.code === "23514",
+    `row 40: ${below.error?.code ?? "accepted"}, column 24: ${beside.error?.code ?? "accepted"}`,
+  );
 
   await a.from("import_jobs").delete().eq("user_id", userA);
   const badJob = await a.from("import_jobs").insert({ collection_id: collection!.id, source: "discogs", discogs_username: "../x", sort: "added" });

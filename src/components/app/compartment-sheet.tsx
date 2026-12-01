@@ -4,12 +4,12 @@ import { useMemo, useRef, useState, type MouseEvent } from "react";
 import { displayArtist, type Slot } from "@/lib/layout";
 import { recordColor } from "@/lib/design";
 import { slotTitle } from "@/lib/shelf/describe";
-import { discsOf, drawingSize, toSortSettings, type MediaView, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
+import { drawnRecord, placesTaken, toSortSettings, type MediaView, type ShelfConfig, type StoredRecord } from "@/lib/shelf/model";
 import { compartmentAspect } from "@/lib/shelf/templates";
 import { plateLabels } from "@/lib/visual/plates";
 import { genreName } from "@/i18n/core";
 import { useI18n } from "@/i18n/client";
-import { Banner } from "../ui";
+import { Banner, btnCloseOnWalnut } from "../ui";
 import { CompartmentDrawing } from "./compartment-drawing";
 import { DiscogsAttribution } from "./discogs-attribution";
 import { CountBadge } from "./furniture";
@@ -23,7 +23,8 @@ type Props = {
   /** The record the user last looked at: drawn in mustard. */
   highlightId: string | null;
   onClose: () => void;
-  onPickRecord: (id: string) => void;
+  /** `keyboard`: picked from the list with Enter or Space (the record card can take focus). */
+  onPickRecord: (id: string, keyboard: boolean) => void;
 };
 
 /**
@@ -43,21 +44,13 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
   );
   const furniture = config.furniture.find((f) => f.key === slot.shelfKey);
   const aspect = furniture ? compartmentAspect(furniture.template, furniture.media) : 1;
-  const load = config.settings.thicknessByFormat ? records.reduce((n, r) => n + (r.weight && r.weight > 0 ? r.weight : 1), 0) : records.length;
-  const over = load > slot.capacity;
   const drawing = useMemo(
-    () =>
-      records.map((r) => {
-        const stored = byId.get(r.id);
-        return {
-          id: r.id,
-          size: drawingSize(stored, view.media),
-          out: !!stored?.temp_location_id,
-          places: config.settings.thicknessByFormat && stored ? discsOf(stored) : 1,
-        };
-      }),
+    () => records.map((r) => drawnRecord(r.id, byId.get(r.id), view.media, config.settings.thicknessByFormat)),
     [records, byId, view.media, config.settings.thicknessByFormat],
   );
+  // Places, as on the map: a double album takes two with thickness by format (otherwise every record takes one).
+  const load = placesTaken(drawing);
+  const over = load > slot.capacity;
   const shown = hover ? byId.get(hover.id) : undefined;
   const shownIndex = hover ? records.findIndex((r) => r.id === hover.id) : -1;
   // Where the pointer is inside the frame; unknown until it moves (the sheet can open under a resting pointer).
@@ -74,22 +67,22 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
   return (
     <Sheet bare wide title={title} labelledBy="compartment-title" onClose={onClose}>
       <div className="flex flex-col gap-4 pb-4">
-        <header className="surface-walnut flex flex-col gap-3 px-4 pt-3 pb-4">
+        <header className="surface-walnut flex flex-col gap-3 px-[18px] pt-3 pb-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <span aria-hidden className="mx-auto mb-2 block h-1 w-10 rounded-pill bg-on-walnut/40 sm:hidden" />
-              <h2 id="compartment-title" className="font-display text-xl leading-tight">
+              <h2 id="compartment-title" className="font-display text-lg leading-tight">
                 {title}
               </h2>
               <p className="text-sm">
                 <span className={over ? "rounded-[3px] bg-mustard px-1.5 font-semibold text-ink" : "opacity-85"}>
+                  {/* "3 of 80 records", as the map's compartment says it: the noun follows the capacity ("1 of 1 record"). */}
                   {config.settings.thicknessByFormat
-                    ? `${t("common.records", { count: records.length })}, ${t("compartment.places", { count: load, capacity: slot.capacity })}`
-                    : t("compartment.count", { count: records.length, capacity: slot.capacity })}
+                    ? `${t("common.records", { count: records.length })}, ${t("compartment.places", { held: load, count: slot.capacity })}`
+                    : t("map.compartmentHolds", { held: records.length, count: slot.capacity })}
                 </span>
               </p>
             </div>
-            <button type="button" onClick={onClose} className="shrink-0 rounded-pill border border-on-walnut/60 px-3 py-1 text-sm font-semibold text-on-walnut hover:bg-on-walnut/10">
+            <button type="button" onClick={onClose} className={btnCloseOnWalnut}>
               {t("common.close")}
             </button>
           </div>
@@ -110,10 +103,10 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
               height={100}
               foundId={highlightId && records.some((r) => r.id === highlightId) ? highlightId : null}
               onHover={(id) => setHover(id && lastPointer.current ? { id, ...lastPointer.current } : null)}
-              onPick={onPickRecord}
+              onPick={(id) => onPickRecord(id, false)}
             />
-            {/* The same count as on the map, in the same corner. */}
-            <CountBadge count={records.length} capacity={slot.capacity} long={t("map.badge", { count: records.length, capacity: slot.capacity })} short={n(records.length)} />
+            {/* The same count as on the map (places, with thickness by format), in the same corner. */}
+            <CountBadge count={load} capacity={slot.capacity} slackPct={config.settings.slackPct} long={t("map.badge", { count: load, capacity: slot.capacity })} short={n(load)} />
             {shown && hover && (
               <div
                 role="tooltip"
@@ -132,7 +125,7 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
           {records.length > 0 && <p className="hidden text-center text-xs text-on-walnut/80 sm:block">{t("compartment.drawingHint")}</p>}
         </header>
 
-        <div className="flex flex-col gap-3 px-4">
+        <div className="flex flex-col gap-3 px-[18px]">
           {over && <Banner tone="warning">{t("compartment.over")}</Banner>}
 
           {records.length === 0 ? (
@@ -142,17 +135,28 @@ export function CompartmentSheet({ slot, view, config, byId, highlightId, onClos
               <h3 id="compartment-list" className="mb-1 text-[13px] font-semibold text-muted">
                 {t("compartment.list")}
               </h3>
-              <ol className="grid gap-x-4 sm:grid-cols-2">
+              {/* One column of at most the sheet's width on phones (minmax(0, 1fr)), so long names end in an ellipsis instead of pushing the sheet sideways. */}
+              <ol className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
                 {records.map((r, i) => {
                   const stored = byId.get(r.id);
+                  // The record the user last looked at: mustard, as in the drawing above. Hovering another row only tints it.
+                  const selected = r.id === highlightId;
                   return (
                     <li key={r.id}>
                       <button
                         type="button"
-                        onClick={() => onPickRecord(r.id)}
-                        className={`flex w-full items-center gap-2 border-b border-rule py-1.5 text-left text-sm text-ink hover:bg-mustard-soft ${r.id === highlightId ? "bg-mustard-soft" : ""}`}
+                        aria-current={selected ? "true" : undefined}
+                        // A click from the keyboard has no pointer behind it (detail 0).
+                        onClick={(e) => onPickRecord(r.id, e.detail === 0)}
+                        className={`flex min-h-11 w-full items-center gap-2 border-b border-rule py-2.5 pr-1 pl-1.5 text-left text-sm text-ink ${
+                          selected ? "bg-mustard-soft shadow-[inset_3px_0_0_var(--color-mustard)]" : "hover:bg-ink/5"
+                        }`}
                       >
-                        <span aria-hidden className="h-5 w-1.5 shrink-0 rounded-[1px]" style={{ background: recordColor(r.id) }} />
+                        <span
+                          aria-hidden
+                          className={`h-5 w-1.5 shrink-0 rounded-[1px] ${selected ? "outline-1 outline-ink" : ""}`}
+                          style={{ background: selected ? "var(--color-mustard)" : recordColor(r.id) }}
+                        />
                         <span className="w-6 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
                         <span className="min-w-0 truncate">
                           <span className="font-semibold">{displayArtist(r.artist)}</span>

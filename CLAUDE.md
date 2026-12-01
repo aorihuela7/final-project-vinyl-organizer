@@ -8,7 +8,7 @@ Reference documents live in `docs/`: the proposal, the v1 brief, and the TAs' co
 
 - **Talk to me in Spanish** (plans, questions, summaries, explanations).
 - **Everything in the repository is in English:** code, comments, commit messages, PR descriptions, README, migrations, and docs you write.
-- **The UI is multilingual since v2:** English (default), Español, Português, through the dictionaries in `src/i18n/`. Every UI string goes through them; English is the source. The Discogs notice and "Data provided by Discogs" stay verbatim in English, and Discogs data (artists, titles, labels, styles) is never translated. Genre names are shown translated, but sorting always uses the canonical Discogs name.
+- **The UI is multilingual since v2:** English (default), Español, Português, through the dictionaries in `src/i18n/`. Every UI string goes through them; English is the source. Clerk's sign-up, sign-in, and account menu take their strings from the dictionaries' `clerk` section (`src/i18n/clerk.ts` builds a partial Clerk localization, no extra package); Clerk's other screens (Manage account, password reset) stay in Clerk's English. The Discogs notice and "Data provided by Discogs" stay verbatim in English, and Discogs data (artists, titles, labels, styles) is never translated. Genre names are shown translated, but sorting always uses the canonical Discogs name.
 
 ## What it is
 
@@ -46,7 +46,7 @@ Plans: `docs/v2-plan.md` (what we learned from v1 and what to add) and `docs/v2-
 - **Letter plates** on the map instead of names; a **brass rail** per format group.
 - **Live capacity** in the shelf builder.
 - **"Add a new record"** (renamed from "Where does this record go?").
-- **Tracklists** from Discogs in the record detail (fetched on demand, cached at most 6 hours, never stored in the database).
+- **Tracklists** from Discogs in the record detail (fetched on demand, cached at most 6 hours on the server and in the browser, never stored in the database).
 - **Language selector** (English, Español, Português) and a **guided tour**, reopened any time from Help in the header.
 - From `docs/v2-plan.md`: easier calibration, minimum-move insertion with a purchase simulator (the naive method stays as the baseline), temporary locations and "Put it back", calibration by count and thickness by format, custom sections (by genre), guest mode (read-only link or QR), and the hardening list (Clerk deletion webhook, purge of inactive accounts, CSP, no database errors in the browser).
 
@@ -82,7 +82,7 @@ Every table has `user_id text not null default (auth.jwt()->>'sub')`: the Clerk 
 - **Initial layout:** use the fewest compartments, in traversal order, whose effective capacity (capacity × (1 − slack)) holds the collection, and distribute proportionally to effective capacity among them, so gaps are spread among the records (the *library sort* idea) and a small collection stays together; the compartments it doesn't need stay empty at the end.
 - **v1 insertion (naive method):** compute the position; candidate = the compartment of the previous record, or of the next one if the previous is full and the next isn't. If it fits, that's 1 move. If not, push the last record to the start of the next available compartment, cascading until there's room. Return the list of moves and their count. In v2 this is replaced by minimum moves, and the naive method stays as the baseline.
 - **Calibration:** "X is the first record in compartment C" moves only the boundary between C and the previous available compartment. Reality beats capacity: if C ends up over capacity, flag it, don't block it. (The algorithm and its tests stay; since November 25, 2026 the app has no calibration UI.)
-- **Position within the compartment:** (index + 0.5) / total, shown as "40% from the left".
+- **Position within the compartment:** (index + 0.5) / max(total, capacity), the scale the drawing uses (the raw capacity, not the effective one; with thickness by format, index and total count places, and a record counts at the middle of its places), shown as "40% from the left".
 - **Neighbors:** two before and two after in global order, each with its compartment.
 - **Changing the sort order or the shelf** recomputes the whole layout: ask for confirmation and say how many records change compartment.
 - Every rule above has a Vitest test (ties, articles, suffixes, blocked compartments, column traversal, cascading overflow, calibration, a collection that doesn't fit).
@@ -95,10 +95,13 @@ Every table has `user_id text not null default (auth.jwt()->>'sub')`: the Clerk 
 
 ## Import and freshness
 
-- Each step of an `import_job` processes one page of 100 from `GET /users/{username}/collection/folders/0/releases`, upserts by `discogs_instance_id`, and advances `next_page`. The UI shows progress and requests the next step; if the user closes the tab, the job stays in the database and resumes.
+- Each step of an `import_job` processes one page of 100 from `GET /users/{username}/collection/folders/0/releases`, upserts by `discogs_instance_id`, and advances `next_page`. The UI shows progress (in pages) and requests the next step, retrying a dropped connection or a server error after 2, 4, 8, 16, and 32 s (at once when back online); if the user closes the tab, the job stays in the database and resumes if it started less than 5 hours ago. An older one is retired as `replaced`, and a new job starts from page 1.
+- After its pages, a sync refreshes the records added by hand from `GET /releases/{id}`, 10 per step, oldest first: all of them when the sync is asked for while the collection is still fresh ("Update now"), otherwise those refreshed more than an hour before. A record whose release Discogs answers 404 for, twice in the same step, is deleted, and the owner is told how many left. Records added by hand store `synced_at` as the server's time for their data (the release or search route, or the database's `now()`), never the device's clock; "Add a new record" fetches the release again on Add when its copy is more than 10 minutes old.
 - When a full sync finishes, records that job didn't see are deleted (and lose their placement). New records found in a re-sync go in through insertion, not a full relayout.
 - One collection per user. Importing a different collection (the demo → your own, or another username, from "Shelves & order") replaces the current one only when that import finishes: every record it didn't see (added ones too) and the shelves are deleted, and the user builds shelves again for the new collection. An import that fails (typo, private collection) changes nothing.
-- If `last_synced_at` is more than 6 hours old when the user opens the app, re-sync and show "Updating…".
+- `last_synced_at` is the oldest Discogs data the collection keeps: when the sync job started, or the oldest record added by hand if that's older; never later than now and never more than 24 hours back (the nightly purge of inactive accounts reads it). If it's more than 6 hours old when the user opens the app, or later while a tab stays open (checked on focus, when the tab comes back into view, and every 5 minutes), re-sync and show "Updating…". After a failed automatic sync the tab waits 1, 2, 4, 8, 16, then 30 minutes; "Update now" never waits.
+- A background sync reads the account's collection again right before it starts, and `/api/import/start` refuses a sync (409 `collection_changed`) when the account's collection is another one (or none) or another collection is being imported, so a tab that kept an old collection never turns its sync into a replacement. A tab that comes back into view also looks at the account, at most once a minute, and switches quietly when the collection changed elsewhere.
+- A collection chosen before signing up waits in the browser for at most 30 minutes with a random nonce; only the sign-up that comes back to `/app?pending=<nonce>` imports it.
 - There is one token for the whole app: send a unique User-Agent, read `X-Discogs-Ratelimit-Remaining`, back off exponentially on a 429, and allow only one active job per user.
 
 ## Discogs: non-negotiable rules
@@ -199,3 +202,5 @@ Demo collection source: the 1,000 most recently added records of the public Disc
   - The builder says records per compartment is an estimate and how to change it (the way to match the map without calibration).
   - Automatic shelf names show in the current language; names the user wrote don't change.
   - The share card says until when guests can see the shelf, with "Update now". A refresh without the owner isn't possible within the rules (no service key, daily cron).
+- Purchase simulator (December 1, 2026): removed from the app (the card under Shelves & order). The simulation in `src/lib/layout/simulate.ts`, its tests, and `scripts/simulate.ts` stay.
+- Next-level review (November 27, 2026): a user-experience audit of the whole app, its fixes, and the decisions taken while Ale was away are in `docs/next-level-review.md`; Ale reviews them before merging.

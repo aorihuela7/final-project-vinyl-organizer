@@ -1,73 +1,42 @@
 "use client";
 
-import { useState } from "react";
-import { usernameIssue, type UsernameIssue } from "@/lib/validation";
 import { useI18n } from "@/i18n/client";
 import { renderMsg } from "@/i18n/core";
-import { AboutDiscogs } from "../about-discogs";
-import { UsernameField } from "../sample-collections";
-import { Banner, btnPrimary, btnSecondary, card } from "../ui";
+import { StartChoices } from "../start-choices";
+import { Banner } from "../ui";
 import type { ShelfApp } from "./use-shelf-app";
 
 /**
- * First screen when there's nothing yet: the demo, a Discogs collection (yours
- * or a public one), or an empty collection to fill by hand. No login wall.
+ * First screen when there's nothing yet, with the landing page's choices and
+ * words: the demo, starting from scratch, or a Discogs collection (yours or a
+ * public one). No login wall. After a failed import, the reason comes first
+ * and the username is still in the field.
  */
 export function Onboarding({ app }: { app: ShelfApp }) {
   const { t } = useI18n();
   const previous = app.status.kind === "onboarding" ? app.status : null;
-  const [username, setUsername] = useState(previous?.username ?? app.pendingImport ?? "");
-  const [error, setError] = useState<UsernameIssue | null>(null);
-
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
-      <h1 className="font-display text-2xl text-ink">{t("onboarding.title")}</h1>
-      {previous?.error && (
-        <Banner tone="danger" role="alert">
-          {renderMsg(t, previous.error)}
-        </Banner>
-      )}
-      {/* As on the landing page: the demo and starting from scratch side by side. */}
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <button type="button" onClick={app.startDemo} className={btnPrimary}>
-          {t("onboarding.demoButton")}
-        </button>
-        <button type="button" onClick={app.startFromZero} className={btnSecondary}>
-          {t("zero.button")}
-        </button>
-      </div>
-      <p className="-mt-1 text-sm text-muted">
-        {t("onboarding.demoText")} {app.mode === "local" ? t("landing.noAccount") : ""}
-      </p>
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          const issue = usernameIssue(username);
-          if (issue) return setError(issue);
-          setError(null);
-          app.importDiscogs(username.trim());
-        }}
-        className={`${card} p-5`}
-      >
-        <h2 className="font-display text-lg text-ink">{t("onboarding.importTitle")}</h2>
-        <AboutDiscogs text={t("landing.aboutDiscogs")} className="mt-1" />
-        <label htmlFor="onboarding-username" className="mt-2 block text-sm text-muted">
-          {t("onboarding.importLabel")}
-        </label>
-        <div className="mt-1 flex gap-2">
-          <UsernameField id="onboarding-username" value={username} onChange={setUsername} invalid={!!error} className="flex-1" />
-          <button type="submit" className={btnPrimary}>
-            {t("common.import")}
-          </button>
-        </div>
-        {error && (
-          <p role="alert" className="mt-1 text-sm font-semibold text-danger">
-            {t(`validation.${error}`)}
-          </p>
-        )}
-        {app.mode === "local" && <p className="mt-2 text-xs text-muted">{t("onboarding.importAccount")}</p>}
-      </form>
+    // As far below the header as on the landing page.
+    <div className="lg:pt-8">
+      <StartChoices
+        title={t("onboarding.title")}
+        notice={
+          previous?.error && (
+            <Banner tone="danger" role="alert">
+              {renderMsg(t, previous.error)}
+            </Banner>
+          )
+        }
+        demo={{ onClick: app.startDemo }}
+        onScratch={app.startFromZero}
+        onImport={(username) => app.importDiscogs(username)}
+        // Both open Clerk's sign-up without an account: they wait for Clerk, and say why when it can't load.
+        ready={app.authReady}
+        authUnavailable={app.authUnavailable}
+        signedIn={app.mode === "remote"}
+        initialUsername={previous?.username ?? app.pendingImport ?? ""}
+        heroOnSmallScreens={!previous?.error}
+      />
     </div>
   );
 }

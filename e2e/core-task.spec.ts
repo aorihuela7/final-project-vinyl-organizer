@@ -79,10 +79,10 @@ test("signs up, loads the demo into the account, and adds a new purchase", async
   await fillSignUp(page, account.email, account.password);
   await page.waitForURL("**/app", { timeout: 60_000 });
 
-  await page.getByRole("button", { name: "Load the demo" }).click();
+  await page.getByRole("button", { name: "Try the demo collection" }).click();
   await expect(page.getByRole("region", { name: "Living room" })).toBeVisible({ timeout: 120_000 });
   await expect(page.getByRole("region", { name: "Studio" })).toBeVisible();
-  await expect(page.getByText("This demo lives only in this browser")).toHaveCount(0);
+  await expect(page.getByText(/lives only in this browser/)).toHaveCount(0);
 
   // "Add a new record" with Discogs search, then Add record.
   await page.getByRole("button", { name: "+ Add a new record" }).click();
@@ -94,6 +94,9 @@ test("signs up, loads the demo into the account, and adds a new purchase", async
   await page.screenshot({ path: `docs/screenshots/add-${testInfo.project.name}.png` });
   await add.getByRole("button", { name: "Add record" }).click();
   await expect(page.getByText(/^Record added/)).toBeVisible({ timeout: 30_000 });
+  // The dialog stays open for the next purchase, saying where this one went.
+  await expect(add.getByText(/^Added “.+” in Living room, row \d+, column \d+\./)).toBeVisible();
+  await expect(add.getByRole("searchbox")).toHaveValue("");
 
   // It's saved: after a reload, search finds it on the shelf.
   await page.reload();

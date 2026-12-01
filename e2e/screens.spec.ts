@@ -8,7 +8,7 @@ test("captures the main screens", async ({ page }, testInfo) => {
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: "Let's map your shelf" })).toBeVisible();
   await shot("onboarding");
-  await page.getByRole("button", { name: "Load the demo" }).click();
+  await page.getByRole("button", { name: "Try the demo collection" }).click();
   await expect(page.getByRole("region", { name: "Living room" })).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Shelves & order" }).click();
   await shot("configurator", true);

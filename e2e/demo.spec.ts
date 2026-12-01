@@ -7,12 +7,20 @@ test("a visitor tries the demo without signing up and finds a record", async ({ 
   const target = demo.records.find((r) => r.media === "vinyl" && r.title.length > 6 && /^[\w ]+$/.test(r.title))!;
   await page.goto("/");
   await page.getByRole("link", { name: "Try the demo collection" }).click();
-  await expect(page.getByText("This demo lives only in this browser")).toBeVisible({ timeout: 60_000 });
+  // One strip for the demo: what's on the shelves, that it lives only here, and "Sign up to save".
+  const strip = page.getByRole("status").filter({ hasText: "It lives only in this browser." });
+  await expect(strip).toHaveText(/^Demo ready: [\d,]+ LPs.* CDs\. It lives only in this browser\./, { timeout: 60_000 });
+  await expect(strip.getByRole("button", { name: "Sign up to save" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Living room" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Studio" })).toBeVisible();
   // Two blocked compartments (the turntable).
   await expect(page.getByRole("region", { name: "Living room" }).getByText("Blocked")).toHaveCount(2);
   await page.screenshot({ path: `docs/screenshots/demo-map-${testInfo.project.name}.png`, fullPage: true });
+  // ✕ hides only the "ready" part: the strip stays, with "Sign up to save".
+  await strip.getByRole("button", { name: "Dismiss" }).click();
+  const demoStrip = page.getByRole("status").filter({ hasText: "This demo lives only in this browser. Sign up to save it and to import your own collection." });
+  await expect(demoStrip.getByRole("button", { name: "Sign up to save" })).toBeVisible();
+  await expect(page.getByText(/^Demo ready/)).toHaveCount(0);
 
   // Search a record and see where it is and its neighbors.
   await page.getByLabel("Search for an artist or a title in your collection").fill(target.title);

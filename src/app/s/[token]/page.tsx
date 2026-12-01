@@ -1,7 +1,12 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { GuestShelf } from "@/components/guest/guest-shelf";
+import { getTranslator } from "@/i18n/server";
 
-export const metadata = { title: "A shared shelf", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getTranslator();
+  return { title: t("guest.title"), robots: { index: false, follow: false } };
+}
 
 async function Shelf({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;

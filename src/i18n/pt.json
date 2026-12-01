@@ -1,6 +1,6 @@
 {
   "meta": {
-    "pitch": "Monte a sua estante de discos real, nicho por nicho, e saiba sempre onde está cada disco e onde vai o próximo.",
+    "pitch": "Monte sua estante real, nicho por nicho. O app calcula onde está cada disco, então você nunca precisa posicioná-los um por um.",
     "myShelf": "Minha estante"
   },
   "common": {
@@ -29,9 +29,10 @@
   },
   "importForm": {
     "label": "Seu usuário do Discogs",
-    "placeholder": "Por exemplo, colecionadordevinil",
+    "placeholder": "Por exemplo, colecionador",
     "help": "Sua coleção precisa ser pública no Discogs. Você vai criar uma conta grátis para salvá-la.",
-    "checkUsername": "Confira o usuário."
+    "helpSignedIn": "Sua coleção precisa ser pública no Discogs.",
+    "unavailable": "Para importar, você precisa de uma conta grátis, e no momento não é possível criar contas. Tente de novo mais tarde."
   },
   "validation": {
     "usernameEmpty": "Digite seu usuário do Discogs.",
@@ -40,22 +41,19 @@
   },
   "onboarding": {
     "title": "Vamos mapear a sua estante",
-    "demoText": "Cerca de 1.000 discos reais em estantes já montadas.",
-    "demoButton": "Carregar a demonstração",
-    "importTitle": "Importe sua coleção do Discogs",
-    "importLabel": "Seu usuário do Discogs (a coleção precisa ser pública)",
-    "importAccount": "Primeiro você vai criar uma conta grátis, assim sua estante fica salva."
+    "demoText": "Cerca de 1.000 discos reais em estantes já montadas."
   },
   "importing": {
     "demoTitle": "Carregando a coleção de demonstração",
     "importing": "Importando sua coleção…",
     "starting": "Começando a importação…",
     "loadingDemo": "Carregando a coleção de demonstração…",
-    "progress": "{done} de {total} discos",
-    "progressPages": "{done} de {total} discos, página {page} de {pages}",
     "talking": "Conectando ao Discogs…",
     "closeTab": "Você pode fechar esta aba: a importação continua daqui quando você voltar.",
-    "scratch": "Preparando sua coleção vazia…"
+    "scratch": "Preparando sua coleção vazia…",
+    "page": "Página {page} de {pages}",
+    "retrying": "A conexão caiu. Tentando de novo…",
+    "lost": "A conexão caiu. Nada se perdeu: isto continua quando você voltar a ficar on-line, ou na próxima vez que abrir o {app}."
   },
   "app": {
     "loadingShelf": "Carregando sua estante…",
@@ -64,14 +62,18 @@
     "nothingYet": "Ainda não há nada para mostrar.",
     "startOver": "Começar de novo",
     "demoBanner": "Esta demonstração vive só neste navegador. Crie uma conta para salvá-la e importar sua própria coleção.",
+    "demoReadyHere": "{ready} Ela vive só neste navegador.",
     "signUpToSave": "Criar conta para salvar",
     "updating": "Atualizando do Discogs…",
-    "updatingCount": "Atualizando do Discogs: {done} de {total}",
     "buildTitle": "Monte sua estante",
-    "buildText": "{count} discos importados. Escolha seus móveis e sua ordem, e o app calcula onde vai cada disco.",
+    "buildText": {
+      "one": "{count} disco importado. Escolha seus móveis e sua ordem, e o app calcula onde vai cada disco.",
+      "other": "{count} discos importados. Escolha seus móveis e sua ordem, e o app calcula onde vai cada disco."
+    },
     "views": "Visualizações",
     "tabMap": "Mapa",
     "tabSetup": "Estantes e ordem",
+    "unsavedMark": "(alterações não salvas)",
     "summary": {
       "one": "{count} disco, ordenado por {levels}, com {slack}% de espaço livre",
       "other": "{count} discos, ordenados por {levels}, com {slack}% de espaço livre"
@@ -86,25 +88,34 @@
       "one": "{count} CD ainda não tem estante de CD.",
       "other": "{count} CDs ainda não têm estante de CD."
     },
-    "seeMoves": "Ver as mudanças",
-    "hideMoves": "Esconder as mudanças",
+    "lpsWithoutShelf": {
+      "one": "{count} LP ainda não tem estante de LP.",
+      "other": "{count} LPs ainda não têm estante de LP."
+    },
+    "seeMoves": "Ver mudanças",
+    "hideMoves": "Esconder mudanças",
     "moveLine": "{record}: de {from} para {to}",
-    "moveNew": "novo",
-    "offTheShelf": "fora da estante",
+    "moveIn": "{record}: vai em {to}",
+    "moveOff": "{record}: sai de {from} e fica fora das estantes (sem lugar)",
     "anotherCompartment": "outro nicho",
     "recordFallback": "Disco",
     "levelThen": ", depois ",
     "crashText": "Sua estante está segura. Tente de novo e, se continuar acontecendo, recarregue a página.",
     "singlesOff": {
-      "one": "Os compactos (7″) agora vão em estantes próprias. {count} compacto fica fora do mapa até você adicionar uma estante de compactos.",
-      "other": "Os compactos (7″) agora vão em estantes próprias. {count} compactos ficam fora do mapa até você adicionar uma estante de compactos."
+      "one": "{count} compacto (7″) fica fora do mapa: os compactos vão em uma estante própria.",
+      "other": "{count} compactos (7″) ficam fora do mapa: os compactos vão em uma estante própria."
     },
-    "addSinglesShelf": "Adicionar uma estante de compactos",
     "toolsTitle": "Mais para a sua coleção",
-    "toolsText": "Isto se salva sozinho; não precisa de “Gerar o mapa”.",
+    "toolsText": "O link para compartilhar e as alterações na sua coleção são salvos na hora; não precisam de “Gerar o mapa”.",
     "buildTextEmpty": "Por enquanto sua coleção está vazia. Escolha seus móveis e sua ordem, e depois adicione seus discos um por um: o app diz onde vai cada um.",
     "emptyShelf": "Sua estante está vazia. Adicione seu primeiro disco e o app diz onde ele vai.",
-    "undo": "Desfazer"
+    "spreadHint": "Adicionando discos que você já tem? Quando terminar, “Gerar o mapa” em Estantes e ordem distribui os discos nas suas estantes com o espaço livre que você escolheu.",
+    "spreadHintGo": "Ir para Estantes e ordem",
+    "undo": "Desfazer",
+    "updatingPage": "Atualizando do Discogs: página {page} de {pages}",
+    "updatingRetrying": "Atualizando do Discogs: a conexão caiu, tentando de novo…",
+    "authUnavailable": "Entrar não está disponível agora, então esta demonstração fica neste navegador. Tente de novo mais tarde para criar uma conta ou entrar.",
+    "demoUnavailable": "A demonstração não está disponível agora"
   },
   "levels": {
     "genre": "gênero",
@@ -119,10 +130,10 @@
     "noAccount": "Não precisa de conta para a demonstração. Crie uma só quando quiser salvar.",
     "importTitle": "Importe sua coleção do Discogs",
     "heroLabel": "Uma estante de exemplo",
-    "heroCaption": "Cada nicho mostra suas letras e o quanto está cheio. Busque um disco e o app mostra o nicho, a que altura ele está e os discos de cada lado.",
+    "heroCaption": "Cada nicho mostra suas letras e o quanto está cheio. Busque um disco e o app mostra o nicho, a que distância da esquerda ele está e os discos de cada lado.",
     "heroShelf": "Estante de nichos, LPs (12″ e 10″)",
     "turntable": "Toca-discos",
-    "aboutDiscogs": "{discogs} é o maior banco de dados de discos da internet, onde muitos colecionadores catalogam seus discos. Se a sua está lá e é pública, importe com seu usuário do Discogs."
+    "aboutDiscogs": "{discogs} é o maior banco de dados de discos da internet, onde muitos colecionadores catalogam seus discos. Se a sua coleção está lá e é pública, importe-a com seu usuário do Discogs."
   },
   "notFound": {
     "title": "Esta página não existe",
@@ -132,11 +143,11 @@
   "notices": {
     "replaced": "A coleção do Discogs de “{username}” substituiu a anterior. Monte sua estante para ela.",
     "localSaveFailed": "Este navegador não conseguiu salvar a demonstração. Ela vai reiniciar quando você sair.",
-    "demoReady": "Demonstração pronta: {lps} LPs e {cds} CDs em estantes já montadas, ordenados por artista, depois título.",
+    "demoReady": "Demonstração pronta: {lps} LPs e {cds} CDs.",
     "demoFailed": "Não foi possível carregar a coleção de demonstração. Tente de novo em um minuto.",
     "demoSaved": "Sua estante de demonstração está salva na sua conta.",
     "relaidOut": "A maioria dos discos era nova, então a estante inteira foi organizada de novo com suas configurações.",
-    "placeFailed": "Não foi possível colocar os discos novos ({message}). Gere o mapa de novo para incluí-los.",
+    "placeFailed": "Não foi possível colocar os discos novos. Gere o mapa de novo para incluí-los.",
     "newPlaced": {
       "one": "{count} disco novo já está na sua estante, com {moves}.",
       "other": "{count} discos novos já estão na sua estante, com {moves}."
@@ -150,6 +161,7 @@
       "other": "{count} discos novos não cabem onde deveriam. Adicione uma estante ou gere o mapa de novo."
     },
     "replaceFailed": "Não foi possível importar “{username}”: {message} Sua coleção atual não mudou.",
+    "replaceFailedNamed": "{message} Sua coleção atual não mudou.",
     "syncFailed": "Não foi possível atualizar do Discogs: {message}",
     "importFailed": "A importação falhou. Confira o usuário e se a coleção é pública.",
     "loadFailed": "Não foi possível carregar sua estante.",
@@ -161,28 +173,42 @@
       "one": "Mapa atualizado: {count} disco mudou de nicho.",
       "other": "Mapa atualizado: {count} discos mudaram de nicho."
     },
+    "mapUpdatedNone": "Mapa atualizado: nenhum disco mudou de nicho.",
+    "mapUndone": "Desfeito: o mapa voltou a ser como era.",
+    "mapUndoneWithNew": "Desfeito: o mapa voltou a ser como era. {placed}",
+    "mapUndoFailed": "Não foi possível desfazer a alteração no mapa. Tente de novo.",
     "mapGenerated": {
       "one": "Mapa gerado: {count} disco colocado.",
       "other": "Mapa gerado: {count} discos colocados."
     },
-    "mapSaveFailed": "Não foi possível salvar o mapa.",
     "addedOneMove": "Disco adicionado. É só colocar no lugar: 1 mudança.",
     "addedMoves": {
       "one": "Disco adicionado: {count} mudança.",
       "other": "Disco adicionado: {count} mudanças."
     },
+    "addedOffShelf": "Disco adicionado, mas ele não está na estante: não há lugar. Aumente uma estante em Estantes e ordem para colocá-lo.",
+    "addedPushedOff": {
+      "one": "Disco adicionado. “{title}” não cabe mais nas suas estantes.",
+      "other": "Disco adicionado. {count} discos não cabem mais nas suas estantes."
+    },
     "addFailed": "Não foi possível adicionar o disco.",
-    "demoReadySingles": "Demonstração pronta: {lps} LPs, {singles} compactos e {cds} CDs em estantes já montadas, ordenados por artista, depois título.",
+    "demoReadySingles": "Demonstração pronta: {lps} LPs, {singles} compactos e {cds} CDs.",
     "replacedZero": "Sua coleção agora começa do zero. Monte sua estante e depois adicione seus discos um por um.",
     "zeroFailed": "Não foi possível começar uma coleção vazia agora. Tente de novo em um minuto.",
     "replaceZeroFailed": "Não foi possível começar do zero agora. Sua coleção atual não mudou.",
     "discogsDown": "O Discogs não respondeu. Tente de novo mais tarde.",
-    "replacedDemo": "A coleção demo substituiu a anterior.",
-    "replaceDemoFailed": "Não foi possível carregar a coleção demo agora. Sua coleção atual não mudou.",
+    "replacedDemo": "A coleção de demonstração substituiu a anterior.",
+    "replaceDemoFailed": "Não foi possível carregar a coleção de demonstração agora. Sua coleção atual não mudou.",
     "mapGeneratedEmpty": "Mapa gerado. Sua estante está pronta para o seu primeiro disco.",
     "undone": "Desfeito: “{title}” saiu da sua estante e tudo voltou ao lugar.",
-    "removed": "“{title}” saiu da sua estante. Nenhum outro disco se moveu e nada mudou no Discogs.",
-    "removeFailed": "Não foi possível tirar o disco. Tente de novo."
+    "removed": "“{title}” foi removido da sua estante. Nenhum outro disco se moveu e nada mudou no Discogs.",
+    "removedScratch": "“{title}” foi removido da sua estante. Nenhum outro disco se moveu.",
+    "removeFailed": "Não foi possível remover o disco. Tente de novo.",
+    "syncPaused": "A conexão caiu, então a atualização do Discogs pausou. Ela continua sozinha quando a conexão voltar.",
+    "addedGone": {
+      "one": "Um disco que você adicionou não está mais no Discogs, então saiu da sua estante.",
+      "other": "{count} discos que você adicionou não estão mais no Discogs, então saíram da sua estante."
+    }
   },
   "demo": {
     "living": "Sala",
@@ -228,12 +254,20 @@
   },
   "map": {
     "holdsOf": "{count} de {capacity}",
-    "places": "{count} lugares",
+    "places": {
+      "one": "{count} lugar",
+      "other": "{count} lugares"
+    },
     "blocked": "Bloqueado",
     "empty": "Vazio",
     "badge": "{count} de {capacity}",
-    "openCompartment": "{range}, {count} de {capacity} discos. Abrir o nicho",
-    "openEmpty": "{place}, vazio. Abrir o nicho",
+    "openCompartment": "{place}: {plate} ({range}), {holds}. Abrir o nicho",
+    "openCompartmentRange": "{place}: {range}, {holds}. Abrir o nicho",
+    "openEmpty": "{place}, vazio, {holds}. Abrir o nicho",
+    "compartmentHolds": {
+      "one": "{held} de {count} disco",
+      "other": "{held} de {count} discos"
+    },
     "overCapacity": "acima da capacidade",
     "genresCount": {
       "one": "{count} gênero",
@@ -241,9 +275,8 @@
     },
     "noYear": "Sem ano",
     "shelfTitle": "{name}, {media}",
-    "groupTitle": "{media}",
-    "legend": "Cada nicho mostra suas letras; a faixa completa está na visualização do nicho.",
-    "shelfTitleSection": "{name}, {media}, seção {section}"
+    "shelfTitleSection": "{name}, {media}, seção {section}",
+    "shelfSection": "{name}, seção {section}"
   },
   "place": {
     "rowCol": "linha {row}, coluna {col}",
@@ -251,16 +284,28 @@
     "box": "caixa {n}",
     "column": "coluna {n}",
     "fromTop": "prateleira {n} de cima para baixo",
+    "topRow": "linha de CDs de cima",
+    "bottomRow": "linha de CDs de baixo",
+    "inCube": "{place}, {which}",
     "title": "{shelf}, {place}"
   },
   "search": {
     "placeholder": "Busque um artista ou um título na sua coleção",
     "results": "Resultados da busca",
     "noMatch": "Nenhum disco corresponde a “{query}”.",
+    "count": {
+      "one": "{count} resultado",
+      "other": "{count} resultados"
+    },
+    "more": {
+      "one": "Mostrando {shown} de {count}. Digite mais do nome ou do título para refinar a busca.",
+      "other": "Mostrando {shown} de {count}. Digite mais do nome ou do título para refinar a busca."
+    },
     "where": "{place}, a cerca de {pct}% da esquerda",
     "noSinglesShelf": "Fora do mapa até você adicionar uma estante de compactos",
     "noCdShelf": "Fora do mapa até você adicionar uma estante de CD",
     "noLpShelf": "Fora do mapa até você adicionar uma estante de LP",
+    "outsideSections": "Fora do mapa: não há estante para os discos fora de {sections}",
     "notOnShelf": "Não está na estante: não cabe",
     "or": "ou",
     "addNew": "+ Adicionar um disco novo"
@@ -271,16 +316,24 @@
     "step2": "Veja onde ele vai",
     "step3": "Adicionar disco",
     "searchLabel": "Busque no Discogs o disco que você acabou de comprar.",
-    "searchPlaceholder": "Artista e título, por exemplo Kind of Blue Miles Davis",
+    "searchLabelScratch": "Busque um disco que você tem ou acabou de comprar, por artista e título.",
+    "searchPlaceholder": "Por exemplo, Miles Davis Kind of Blue",
     "searching": "Buscando no Discogs…",
     "searchFailed": "A busca falhou.",
     "releaseFailed": "Não foi possível carregar essa edição.",
     "noResults": "Nenhuma edição corresponde. Tente o artista e o título.",
+    "expired": "O que você encontrou no Discogs tinha mais de seis horas, então foi apagado. Busque de novo.",
     "change": "Escolher outro",
-    "goesBetween": "Ele vai em {place}, entre {left} e {right}",
-    "goesAfter": "Ele vai em {place}, logo depois de {left}",
-    "goesBefore": "Ele vai em {place}, logo antes de {right}",
+    "tag": {
+      "lp": "LP",
+      "single": "Compacto",
+      "cd": "CD"
+    },
     "goesIn": "Ele vai em {place}",
+    "between": "Entre {left} e {right}.",
+    "after": "Logo depois de {left}.",
+    "before": "Logo antes de {right}.",
+    "neighbor": "“{title}” de {artist}",
     "noShelf": "Você ainda não tem uma estante para {group}.",
     "full": "Suas estantes estão cheias: não há lugar para ele em lugar nenhum.",
     "fits": "Cabe. É só colocar no lugar: 1 mudança.",
@@ -288,11 +341,14 @@
       "one": "Esse nicho está cheio: {count} mudança.",
       "other": "Esse nicho está cheio: {count} mudanças."
     },
-    "putItIn": "colocar",
-    "overflow": "O último disco não cabe mais nas suas estantes.",
+    "overflowNamed": {
+      "one": "Se você adicionar, “{title}” fica fora das suas estantes.",
+      "other": "Se você adicionar, {count} discos ficam fora das suas estantes."
+    },
     "fallback": "({error} Mostrando os dados do resultado da busca.)",
     "add": "Adicionar disco",
     "adding": "Adicionando…",
+    "addAnyway": "Adicionar mesmo assim",
     "discogsUnchanged": "Adicionar salva só aqui; sua coleção do Discogs não muda.",
     "addShelf": {
       "lp": "Adicionar uma estante de LPs",
@@ -301,7 +357,22 @@
     },
     "already": "Você já tem este disco, em {place}. Adicione de novo só se for uma segunda cópia.",
     "alreadyOff": "Você já tem este disco. Adicione de novo só se for uma segunda cópia.",
-    "grow": "Aumentar a estante"
+    "alreadyEdition": "Você já tem “{title}” de {artist} (talvez outra edição), em {place}. Adicione só se for outra cópia.",
+    "alreadyEditionOff": "Você já tem “{title}” de {artist} (talvez outra edição). Adicione só se for outra cópia.",
+    "showIt": "Mostrar",
+    "addedIn": "Você adicionou “{title}” em {place}.",
+    "addedOff": "Você adicionou “{title}”, mas ele não está na estante: não há lugar.",
+    "addedFits": "É só colocar no lugar: 1 mudança.",
+    "addedMoves": {
+      "one": "{count} mudança a fazer.",
+      "other": "{count} mudanças a fazer."
+    },
+    "addedPushedOff": {
+      "one": "“{title}” não cabe mais nas suas estantes.",
+      "other": "{count} discos não cabem mais nas suas estantes."
+    },
+    "grow": "Aumentar a estante",
+    "refreshFailed": "Não foi possível trazer do Discogs os dados atuais deste disco, então ele não foi adicionado. Tente de novo em um minuto."
   },
   "levelNames": {
     "genre": "Gênero",
@@ -313,9 +384,15 @@
   "builder": {
     "yourShelves": "Suas estantes",
     "flowOrder": "Os discos passam por elas nesta ordem.",
+    "room": "Espaço nas estantes",
     "addOne": "Adicione pelo menos uma estante para gerar o mapa.",
+    "namesNeeded": "Cada estante precisa de um nome.",
     "generate": "Gerar o mapa",
     "generateShort": "Gerar",
+    "unsaved": "Alterações não salvas: gere o mapa para salvá-las.",
+    "discardTitle": "Descartar suas alterações nas estantes?",
+    "discard": "Descartar",
+    "keepEditing": "Continuar editando",
     "recompute": "Recalcular",
     "recomputeTitle": "Recalcular o mapa inteiro?",
     "generateTitle": "Gerar o mapa?",
@@ -323,54 +400,139 @@
       "one": "{count} disco vai mudar de nicho.",
       "other": "{count} discos vão mudar de nicho."
     },
+    "willChangeNone": "Nenhum disco vai mudar de nicho.",
+    "moveThem": "Você vai ter que mudar esses discos de lugar na sua estante real.",
     "willPlace": {
       "one": "{count} disco vai ser colocado.",
       "other": "{count} discos vão ser colocados."
     },
+    "willPlaceNone": "Ainda não há discos: sua estante vai ser salva, pronta para o seu primeiro disco.",
     "leftover": {
       "one": "{count} disco não cabe. Ele vai aparecer como fora da estante.",
       "other": "{count} discos não cabem. Eles vão aparecer como fora da estante."
     },
+    "noShelf": {
+      "lp": {
+        "one": "{count} LP não tem estante de LP, então fica fora do mapa.",
+        "other": "{count} LPs não têm estante de LP, então ficam fora do mapa."
+      },
+      "single": {
+        "one": "{count} compacto (7″) não tem estante de compactos, então fica fora do mapa.",
+        "other": "{count} compactos (7″) não têm estante de compactos, então ficam fora do mapa."
+      },
+      "cd": {
+        "one": "{count} CD não tem estante de CD, então fica fora do mapa.",
+        "other": "{count} CDs não têm estante de CD, então ficam fora do mapa."
+      }
+    },
+    "outsideSections": {
+      "lp": {
+        "one": "{count} LP fora de {sections} não tem estante: coloque a seção de uma estante de LP em “Todo o resto”.",
+        "other": "{count} LPs fora de {sections} não têm estante: coloque a seção de uma estante de LP em “Todo o resto”."
+      },
+      "single": {
+        "one": "{count} compacto fora de {sections} não tem estante: coloque a seção de uma estante de compactos em “Todo o resto”.",
+        "other": "{count} compactos fora de {sections} não têm estante: coloque a seção de uma estante de compactos em “Todo o resto”."
+      },
+      "cd": {
+        "one": "{count} CD fora de {sections} não tem estante: coloque a seção de uma estante de CD em “Todo o resto”.",
+        "other": "{count} CDs fora de {sections} não têm estante: coloque a seção de uma estante de CD em “Todo o resto”."
+      }
+    },
     "slackReduced": "Só cabe usando parte do espaço livre que você pediu.",
-    "cardLine": "{media}, {template}, {rows} × {cols}",
+    "saveFailed": "Não foi possível salvar suas estantes. Suas alterações continuam aqui: tente de novo.",
+    "cardLine": {
+      "one": "{media}, {count} nicho",
+      "other": "{media}, {count} nichos"
+    },
+    "cardLineCubes": {
+      "one": "{media}, {count} cubo",
+      "other": "{media}, {count} cubos"
+    },
+    "cardSection": "{line}, seção {section}",
     "holds": "Cabem {count}",
     "edit": "Editar",
     "moveUp": "Subir {name}",
     "moveDown": "Descer {name}",
     "remove": "Remover {name}",
+    "removedShelf": "Você removeu “{name}”.",
     "newShelf": "Estante nova",
     "name": "Nome",
+    "nameMissing": "Dê um nome a esta estante.",
     "template": "Modelo",
-    "holdsLabel": "Guarda",
+    "holdsLabel": "Tipo de disco",
     "rows": "Linhas",
+    "cubeRows": "Linhas de cubos",
     "cdRows": "Os CDs ficam em duas linhas por cubo (com uma divisória no meio), então cada linha de CDs é um nicho com a sua própria placa.",
     "cols": "Colunas",
     "perCompartment": "Discos por nicho",
-    "freeSpace": "Espaço livre (todas as estantes)",
-    "readIt": "Leitura",
+    "freeSpace": "Espaço livre",
+    "freeSpaceHint": "Espaço que fica livre para os discos que você adicionar depois.",
+    "readIt": "Ordem de preenchimento",
     "byRows": "Por linhas (da esquerda para a direita)",
     "byColumns": "Por colunas (de cima para baixo)",
-    "thisHolds": "Nesta estante cabem {count} {media}",
+    "thisHolds": {
+      "lp": {
+        "one": "Nesta estante cabe {count} LP",
+        "other": "Nesta estante cabem {count} LPs"
+      },
+      "single": {
+        "one": "Nesta estante cabe {count} compacto",
+        "other": "Nesta estante cabem {count} compactos"
+      },
+      "cd": {
+        "one": "Nesta estante cabe {count} CD",
+        "other": "Nesta estante cabem {count} CDs"
+      }
+    },
+    "thisHoldsPlaces": {
+      "one": "Esta estante tem {count} lugar",
+      "other": "Esta estante tem {count} lugares"
+    },
     "arithmetic": {
-      "one": "{open} nicho × {capacity} discos",
-      "other": "{open} nichos × {capacity} discos"
+      "one": "{open} nicho × {capacity}",
+      "other": "{open} nichos × {capacity}"
     },
     "arithmeticMixed": {
-      "one": "{open} nicho, {overrides} com capacidade própria",
-      "other": "{open} nichos, {overrides} com capacidade própria"
+      "one": "{open} nicho, {overrides}",
+      "other": "{open} nichos, {overrides}"
+    },
+    "ownCapacity": {
+      "one": "{count} com capacidade própria",
+      "other": "{count} com capacidade própria"
     },
     "withBlocked": {
       "one": "{text}, {count} bloqueado",
       "other": "{text}, {count} bloqueados"
     },
     "importing": "Importando: {done} de {total} até agora",
-    "fill": "{media}: seus {count} discos encheriam {pct}% de {places} lugares",
-    "fillWithThis": "{media}: seus {count} discos encheriam {pct}% de {places} lugares, com esta estante",
-    "fillNoShelf": "{media}: seus {count} discos ainda não têm estante",
-    "wontFit": "{count} não vão caber com {slack}% de espaço livre. Adicione nichos ou aumente a capacidade.",
+    "fill": {
+      "one": "{media}: seu {count} disco encheria {pct}% de {places}",
+      "other": "{media}: seus {count} discos encheriam {pct}% de {places}"
+    },
+    "fillTaken": {
+      "one": "{media}: seu {count} disco ocupa {taken}, {pct}% de {total}",
+      "other": "{media}: seus {count} discos ocupam {taken}, {pct}% de {total}"
+    },
+    "fillEmpty": {
+      "one": "{media}: {count} lugar, livre por enquanto",
+      "other": "{media}: {count} lugares, todos livres por enquanto"
+    },
+    "fillNoShelf": {
+      "one": "{media}: seu {count} disco ainda não tem estante",
+      "other": "{media}: seus {count} discos ainda não têm estante"
+    },
+    "wontFit": {
+      "one": "{count} disco não vai caber com {slack}% de espaço livre. Adicione nichos ou aumente a capacidade.",
+      "other": "{count} discos não vão caber com {slack}% de espaço livre. Adicione nichos ou aumente a capacidade."
+    },
+    "wontFitPlaces": {
+      "one": "Falta {count} lugar para deixar {slack}% de espaço livre. Adicione nichos ou aumente a capacidade.",
+      "other": "Faltam {count} lugares para deixar {slack}% de espaço livre. Adicione nichos ou aumente a capacidade."
+    },
     "tapMode": "O que tocar em um nicho faz",
-    "tapBlock": "Tocar para bloquear",
-    "tapCapacity": "Tocar para definir a capacidade",
+    "tapBlock": "Bloquear",
+    "tapCapacity": "Definir capacidade",
     "tapToBlockHint": "Toque em um nicho para bloqueá-lo (um toca-discos, caixas de som).",
     "tapCapacityHint": "Toque em um nicho para dar a ele uma capacidade própria.",
     "capacityOf": "Capacidade de {place}",
@@ -379,30 +541,42 @@
     "blocked": "bloqueado",
     "available": "disponível",
     "capacityN": "capacidade {count}",
+    "flowNumber": "número {n} na ordem",
     "addShelf": "Adicionar uma estante",
     "sortOrder": "Ordem",
     "firstBy": "Primeiro por",
     "thenBy": "Depois por",
     "none": "Nenhum",
     "ties": "Os empates sempre se resolvem por artista, depois ano, depois título.",
+    "tiesYear": "O ano é o da sua edição no Discogs, então uma reedição de 2019 conta como 2019.",
+    "tiesTitle": "Para manter juntas todas as edições de um álbum, adicione {thenBy}: {title}.",
     "ignoreArticles": "Ignorar os artigos iniciais (“The Beatles” no B em vez do T, “Los Lobos” no L)",
     "suggestedSingles": "Compactos",
     "suggestedCds": "Estante de CD",
-    "thickness": "Contar discos duplos e caixas pela quantidade de discos (um LP duplo ocupa dois lugares)",
+    "thickness": "Contar discos duplos e box sets pela quantidade de discos (um LP duplo ocupa dois lugares)",
     "section": "Seção",
     "sectionNone": "Todo o resto",
     "sectionGenre": "Gênero: {name}",
     "sectionHint": "Os discos de uma seção vão só nas estantes com essa seção, ordenados dentro dela.",
+    "sectionNoRest": "Não sobra nenhuma estante deste formato para todo o resto.",
     "customName": "Móvel sob medida {size}",
     "cubeShelf": "Estante de nichos",
-    "newShelfReady": "Sua estante nova está pronta abaixo. Ajuste se precisar e gere o mapa: seu disco abre de novo para você adicioná-lo.",
+    "newShelfReady": "Sua estante nova está aberta aqui. Ajuste se precisar e gere o mapa: “{title}” abre de novo para você adicioná-lo.",
+    "newShelfReadyNoRecord": "Sua estante nova está aberta aqui. Ajuste se precisar e gere o mapa.",
     "capacityHint": "Os discos por nicho são uma estimativa. Se em um nicho da sua estante real cabem mais ou menos, mude aqui (ou toque no nicho para dar a ele a própria capacidade), assim o mapa bate com a sua estante.",
-    "grownShelfReady": "Aumentamos sua estante para caber o disco novo (veja abaixo). Ajuste se precisar e gere o mapa: seu disco abre de novo para você adicioná-lo."
+    "grownShelfReady": "Sua estante maior está aberta aqui. Ajuste se precisar e gere o mapa: “{title}” abre de novo para você adicioná-lo.",
+    "grownShelfReadyNoRecord": "Sua estante maior está aberta aqui. Ajuste se precisar e gere o mapa."
   },
   "record": {
     "offMap": "Fora do mapa",
-    "otherFormat": "Uma edição em {format}: este formato não vai em uma estante",
     "doesntFit": "Não cabe nas suas estantes. Adicione uma estante ou aumente a capacidade.",
+    "outsideSections": {
+      "lp": "Nenhuma estante guarda LPs fora de {sections}. Coloque a seção de uma estante de LP em “Todo o resto”.",
+      "single": "Nenhuma estante guarda compactos fora de {sections}. Coloque a seção de uma estante de compactos em “Todo o resto”.",
+      "cd": "Nenhuma estante guarda CDs fora de {sections}. Coloque a seção de uma estante de CD em “Todo o resto”."
+    },
+    "announce": "{title}: {place}, disco {index} de {total}",
+    "announceOff": "{title}: {reason}",
     "position": "Disco {index} de {total}, a cerca de {pct}% da esquerda",
     "yearUnknown": "ano desconhecido",
     "formatUnknown": "Formato desconhecido",
@@ -417,40 +591,43 @@
     "neighbors": "Os discos de cada lado",
     "tracklist": "Lista de faixas",
     "tracklistFailed": "Não foi possível carregar a lista de faixas.",
+    "tracklistWaiting": "Muitas listas de faixas em um minuto; esta vai carregar em alguns segundos.",
     "noTracklist": "O Discogs não tem lista de faixas para esta edição.",
     "side": "Lado {side}",
     "disc": "Disco {n}",
     "emptyTitle": "Encontre um disco",
-    "emptyText": "Busque um artista ou um título para ver onde está um disco, os discos de cada lado e a lista de faixas. Clique em um nicho para ver o que tem dentro.",
-    "remove": "Tirar da minha coleção",
-    "removeConfirm": "Tirar “{title}” da sua coleção? O lugar dele na estante fica livre. Nada muda no Discogs.",
-    "removeYes": "Tirar"
+    "emptyText": "Busque um artista ou um título para ver onde está um disco, os discos de cada lado e a lista de faixas. Toque ou clique em um nicho para ver o que tem dentro.",
+    "try": "Experimente:",
+    "random": "Mostrar um disco aleatório",
+    "remove": "Remover da minha coleção",
+    "removeConfirm": "Remover “{title}” da sua coleção? O lugar dele na estante fica livre. Nada muda no Discogs.",
+    "removeConfirmScratch": "Remover “{title}” da sua coleção? O lugar dele na estante fica livre.",
+    "removeYes": "Remover"
   },
   "rail": {
-    "label": "Seus {media} de {first} a {last}",
+    "label": "Os {media} de {first} a {last}",
     "decade": "Anos {decade}",
-    "segment": {
-      "one": "{label}: {count} disco",
-      "other": "{label}: {count} discos"
-    },
     "segmentGo": {
       "one": "{label}: {count} disco. Ir para onde começa",
       "other": "{label}: {count} discos. Ir para onde começam"
     },
-    "marker": "Disco no trilho: arraste, ou use as setas, para escolher outro"
+    "rangeGo": {
+      "one": "De {first} a {last}: {count} disco. Ir para onde começa",
+      "other": "De {first} a {last}: {count} discos. Ir para onde começam"
+    },
+    "marker": "Disco no trilho: arraste e solte, ou use as setas e pressione Enter, para escolher outro"
   },
   "compartment": {
-    "count": {
-      "one": "{count} de {capacity} discos",
-      "other": "{count} de {capacity} discos"
-    },
     "over": "Este nicho tem mais discos do que a capacidade dele. Aumente a capacidade em Estantes e ordem, ou gere o mapa de novo.",
     "drawingHint": "Aponte para um disco para vê-lo; clique para ver os detalhes e a capa.",
     "list": "Discos deste nicho, da esquerda para a direita",
     "empty": "Este nicho está vazio.",
     "added": "adicionado por você",
     "position": "{index} de {total}",
-    "places": "{count} de {capacity} lugares"
+    "places": {
+      "one": "{held} de {count} lugar",
+      "other": "{held} de {count} lugares"
+    }
   },
   "collection": {
     "title": "Coleção",
@@ -471,11 +648,7 @@
     "importOther": "Importe outra coleção do Discogs",
     "placeholder": "Usuário do Discogs",
     "waitSync": "Espere a atualização do Discogs terminar.",
-    "confirmTitle": "Substituir a sua coleção pela de “{username}”?",
-    "confirmText": {
-      "one": "Seu {count} disco e suas estantes são substituídos, inclusive os discos que você adicionou à mão. Você vai montar as estantes de novo para a nova coleção. Nada muda no Discogs.",
-      "other": "Seus {count} discos e suas estantes são substituídos, inclusive os discos que você adicionou à mão. Você vai montar as estantes de novo para a nova coleção. Nada muda no Discogs."
-    },
+    "confirmTitle": "Substituir a sua coleção pela coleção do Discogs de “{username}”?",
     "accountFirst": "Primeiro você vai criar uma conta grátis.",
     "replace": "Substituir minha coleção",
     "zero": {
@@ -484,8 +657,21 @@
     },
     "startZero": "Começar do zero em vez disso",
     "confirmZeroTitle": "Começar do zero, com uma coleção vazia?",
-    "confirmDemoTitle": "Substituir a sua coleção pela coleção demo?",
-    "keep": "Manter minha coleção"
+    "confirmDemoTitle": "Substituir a sua coleção pela coleção de demonstração?",
+    "keep": "Manter minha coleção",
+    "confirmLoseShelves": "Suas estantes são substituídas.",
+    "confirmLoseAdded": {
+      "one": "Seu {count} disco adicionado à mão e suas estantes são apagados, e isso não pode ser desfeito.",
+      "other": "Seus {count} discos adicionados à mão e suas estantes são apagados, e isso não pode ser desfeito."
+    },
+    "confirmLoseAll": {
+      "one": "Seu {count} disco e suas estantes são substituídos, inclusive os discos que você adicionou à mão.",
+      "other": "Seus {count} discos e suas estantes são substituídos, inclusive os discos que você adicionou à mão."
+    },
+    "confirmNextDiscogs": "Você vai montar as estantes de novo para a nova coleção.",
+    "confirmNextDemo": "A demonstração vem com estantes próprias.",
+    "confirmNextZero": "Você vai começar com uma estante vazia.",
+    "confirmDiscogs": "Nada muda no Discogs."
   },
   "cover": {
     "none": "{artist}, {title} (sem capa)"
@@ -501,7 +687,6 @@
     "skip": "Pular o tour",
     "finish": "Pronto",
     "progress": "{n} de {total}",
-    "label": "Tour",
     "steps": {
       "search": {
         "title": "Buscar",
@@ -509,11 +694,11 @@
       },
       "rail": {
         "title": "O trilho de latão",
-        "text": "Sua coleção inteira, do começo ao fim. O marcador mostarda mostra onde fica um disco."
+        "text": "A coleção inteira, do começo ao fim. Toque ou clique em {part} para ir até lá. Arraste o marcador e solte para abrir o disco que está ali, ou use as setas e pressione Enter. Enquanto você não escolher um disco, o marcador é de latão e fica no começo do trilho."
       },
       "compartment": {
         "title": "Um nicho",
-        "text": "Cada nicho mostra sua faixa. Clique em um para ver os discos que tem dentro."
+        "text": "Cada nicho mostra seu intervalo. Toque ou clique em um para ver os discos que tem dentro."
       },
       "record": {
         "title": "A ficha do disco",
@@ -521,46 +706,22 @@
       },
       "add": {
         "title": "Adicionar um disco novo",
-        "text": "Comprou algo novo? Encontre no Discogs e veja onde ele vai."
+        "text": "Comprou algo novo? Encontre e veja onde ele vai."
       },
       "setup": {
         "title": "Estantes e ordem",
-        "text": "Monte seus móveis. LPs e compactos vão em estantes separadas, e você vê quantos discos cabem enquanto monta."
+        "text": "Monte seus móveis: LPs, compactos e CDs vão em estantes separadas, e você vê quantos discos cabem enquanto monta."
       },
       "done": {
         "title": "Pronto",
         "text": "É isso. Você pode ver este tour de novo em Ajuda, no alto da página."
       }
+    },
+    "railPart": {
+      "letter": "uma letra",
+      "genre": "um gênero",
+      "decade": "uma década"
     }
-  },
-  "simulator": {
-    "title": "Simulador de compras",
-    "text": {
-      "one": "Repete {count} compra na sua coleção e nas suas estantes, com a inserção da v1 (só empurra discos para a frente) e com a de mínimas mudanças da v2 (desloca discos para o lugar livre mais próximo, para a frente ou para trás).",
-      "other": "Repete {count} compras na sua coleção e nas suas estantes, com a inserção da v1 (só empurra discos para a frente) e com a de mínimas mudanças da v2 (desloca discos para o lugar livre mais próximo, para a frente ou para trás)."
-    },
-    "run": {
-      "one": "Repetir {count} compra",
-      "other": "Repetir {count} compras"
-    },
-    "running": "Calculando…",
-    "naive": "v1, ingênua",
-    "minimum": "v2, mínimas mudanças",
-    "moved": {
-      "one": "{count} disco mudou de lugar",
-      "other": "{count} discos mudaram de lugar"
-    },
-    "fewer": {
-      "one": "{scenario}, {purchases} compras mudam {count} disco a menos com a v2.",
-      "other": "{scenario}, {purchases} compras mudam {count} discos a menos com a v2."
-    },
-    "same": "{scenario}, {purchases} compras mudam os mesmos discos com os dois métodos: o espaço livre as absorve.",
-    "details": "Entraram direto: {naiveDirect} com a v1, {minimumDirect} com a v2. Mais mudanças em uma só compra: {naiveWorst} com a v1, {minimumWorst} com a v2.",
-    "howFull": "Quão cheias suas estantes ficam",
-    "asIs": "Como estão agora",
-    "fullPct": "{pct}% cheias depois das compras",
-    "scenarioNow": "Com suas estantes como estão",
-    "scenarioFull": "Com estantes {pct}% cheias depois das compras"
   },
   "mediaHeader": {
     "lp": "LPs (12″ e 10″)",
@@ -568,17 +729,19 @@
     "cd": "CDs"
   },
   "temp": {
-    "takenOut": "Você tirou o disco para {location}. O lugar dele na estante fica reservado.",
+    "takenOut": "Você tirou o disco: {location}. O lugar dele na estante fica reservado.",
     "putBack": "De volta à estante. O lugar dele está destacado no mapa.",
+    "backHere": "De volta à estante: {place}.",
     "failed": "Não foi possível salvar. Tente de novo.",
-    "outBanner": "Fora da estante: em {location}.",
-    "outHint": "O lugar dele fica reservado. Quando voltar, coloque no nicho acima, entre os discos de cada lado.",
+    "outBanner": "Fora da estante: {location}.",
+    "outHint": "O lugar dele fica reservado. Quando ele voltar, coloque em {place}, entre os discos de cada lado.",
+    "outHintGuest": "Ele volta para {place}.",
     "putBackButton": "Devolver",
     "takeOut": "Tirar…",
     "chooseTitle": "Para onde ele vai?",
     "suggestions": {
       "turntable": "Ao lado do toca-discos",
-      "gigBag": "Bolsa dos shows",
+      "gigBag": "Bolsa de DJ",
       "discards": "Caixa de descarte",
       "display": "Em exposição",
       "pile": "Pilha sem ordem"
@@ -586,11 +749,12 @@
     "otherPlaceholder": "Dê um nome ao lugar",
     "confirm": "Tirar",
     "panelTitle": {
-      "one": "{count} disco fora da estante",
-      "other": "{count} discos fora da estante"
+      "one": "{count} disco retirado",
+      "other": "{count} discos retirados"
     },
+    "allBack": "Todos os discos voltaram para a estante",
     "show": "Ver",
-    "searchOut": "Em {location}. O lugar dele: {place}",
+    "searchOut": "{location}. O lugar dele: {place}",
     "elsewhere": "Outro lugar"
   },
   "guest": {
@@ -599,8 +763,11 @@
     "readOnly": "Esta é uma visualização só de leitura compartilhada pelo dono da estante. Daqui não dá para mudar nada.",
     "loading": "Carregando a estante…",
     "missing": "Este link não funciona mais. Peça um novo ao dono.",
-    "stale": "Esta estante não foi atualizada nas últimas seis horas, então não pode ser mostrada agora. Ela volta a aparecer quando o dono abrir o Record Organizer.",
-    "error": "Não foi possível carregar a estante. Tente de novo em um minuto."
+    "stale": "Esta estante não foi atualizada nas últimas seis horas, então não pode ser mostrada agora. Ela volta a aparecer quando o dono abrir o {app}.",
+    "error": "Não foi possível carregar a estante. Tente de novo em um minuto.",
+    "searchPlaceholder": "Busque um artista ou um título nesta estante",
+    "helpTitle": "Sobre as estantes compartilhadas",
+    "helpText": "Alguém compartilhou a estante de discos com você, para você ver onde está cada disco e para onde ele volta, sem conta. O link funciona enquanto o dono não o desativar e a coleção dele estiver em dia."
   },
   "share": {
     "title": "Compartilhe sua estante",
@@ -611,16 +778,28 @@
     "copied": "Copiado",
     "revoke": "Desativar o link",
     "revoked": "O link está desativado.",
-    "signUp": "Crie uma conta para compartilhar sua estante com um link.",
+    "signUp": "Os convidados só podem ver uma estante salva em uma conta.",
+    "signUpButton": "Criar conta para compartilhar",
     "failed": "Não foi possível mudar o link. Tente de novo.",
     "label": "Link para convidados",
-    "until": "Os convidados podem ver sua estante até {time}: os dados do Discogs precisam ter menos de seis horas. Atualizar dá mais seis horas.",
+    "untilToday": {
+      "one": "Os convidados podem ver sua estante até a {time}.",
+      "other": "Os convidados podem ver sua estante até as {time}."
+    },
+    "untilDay": {
+      "one": "Os convidados podem ver sua estante até {day} à {time}.",
+      "other": "Os convidados podem ver sua estante até {day} às {time}."
+    },
+    "untilWhy": "Os dados do Discogs precisam ter menos de seis horas, e atualizar dá mais seis horas.",
     "expired": "Os convidados não podem ver sua estante agora: os dados do Discogs têm mais de seis horas. Atualize para que ela volte a aparecer.",
     "update": "Atualizar agora",
     "updating": "Atualizando…"
   },
   "zero": {
-    "button": "Começar do zero"
+    "button": "Começar do zero",
+    "note": "Começar do zero: uma estante vazia onde você adiciona seus discos um por um. Primeiro você vai criar uma conta grátis, assim ela fica salva.",
+    "noteSignedIn": "Começar do zero: uma estante vazia onde você adiciona seus discos um por um.",
+    "unavailable": "Para começar do zero, você precisa de uma conta grátis, e no momento não é possível criar contas. Tente de novo mais tarde."
   },
   "samples": {
     "label": "Não tem conta no Discogs? Experimente uma coleção pública",
@@ -630,6 +809,71 @@
       "wooda": "rock, quase tudo em CD",
       "veale001": "rock, jazz e blues em vinil",
       "wcdwinnell": "eletrônica e rock em vinil e CD"
+    }
+  },
+  "errors": {
+    "offline": "Sem conexão. Confira sua internet e tente de novo.",
+    "offlineSave": "Sem conexão, então nada foi salvo. Tente de novo.",
+    "signedOut": "Sua sessão terminou. Entre de novo para continuar.",
+    "tooMany": "Muitas solicitações seguidas. Espere um momento e tente de novo.",
+    "discogsBusy": "O Discogs está ocupado agora. Tente de novo em um minuto.",
+    "userNotFound": "Não encontramos o usuário do Discogs “{username}”. Confira se está escrito certo.",
+    "private": "A coleção de “{username}” não é pública. Deixe-a pública nas configurações de privacidade do Discogs e tente de novo.",
+    "invalidImport": "Esta importação não pôde continuar. Comece de novo.",
+    "releaseNotFound": "Essa edição não está mais no Discogs.",
+    "tooManySearches": "Muitas buscas seguidas. Espere alguns segundos e tente de novo.",
+    "tooManySearchesRetrying": "Muitas buscas seguidas. Tentando de novo em alguns segundos…",
+    "demoBusy": "Muita gente está experimentando a demonstração agora. Tentando de novo em alguns segundos…",
+    "tooBig": "Esta coleção é grande demais para o {app}: uma conta pode ter até 25.000 discos.",
+    "collectionChanged": "Sua coleção mudou em outra aba ou em outro dispositivo. Recarregue a página para vê-la.",
+    "importReplaced": "Outra importação começou em outra aba ou em outro dispositivo, então esta parou."
+  },
+  "clerk": {
+    "signUpTitle": "Crie sua conta",
+    "signUpSubtitle": "Salve sua estante e abra de qualquer dispositivo.",
+    "haveAccount": "Já tem uma conta?",
+    "signInLink": "Entrar",
+    "signInTitle": "Entrar no {app}",
+    "signInSubtitle": "Olá de novo! Entre para continuar.",
+    "noAccount": "Não tem uma conta?",
+    "signUpLink": "Crie uma",
+    "passwordTitle": "Digite sua senha",
+    "passwordSubtitle": "Digite a senha da sua conta.",
+    "otherMethod": "Usar outro método",
+    "continueWith": "Continuar com {provider}",
+    "lastUsed": "Usado da última vez",
+    "or": "ou",
+    "emailLabel": "E-mail",
+    "emailPlaceholder": "Digite seu e-mail",
+    "passwordLabel": "Senha",
+    "passwordPlaceholder": "Digite sua senha",
+    "newPasswordPlaceholder": "Crie uma senha",
+    "passwordRules": {
+      "prefix": "Sua senha deve ter",
+      "minLength": "{length} caracteres ou mais",
+      "maxLength": "menos de {length} caracteres",
+      "number": "um número",
+      "lowercase": "uma letra minúscula",
+      "uppercase": "uma letra maiúscula",
+      "special": "um caractere especial",
+      "good": "Sua senha atende a todos os requisitos.",
+      "tooShort": "Sua senha é curta demais."
+    },
+    "showPassword": "Mostrar a senha",
+    "hidePassword": "Ocultar a senha",
+    "forgotPassword": "Esqueceu a senha?",
+    "continue": "Continuar",
+    "manageAccount": "Gerenciar conta",
+    "signOut": "Sair",
+    "openMenu": "Abrir o menu da sua conta",
+    "closeMenu": "Fechar o menu da sua conta",
+    "errors": {
+      "notFound": "Não encontramos sua conta.",
+      "wrongPassword": "A senha está incorreta. Tente de novo ou use outro método.",
+      "emailTaken": "Esse e-mail já tem uma conta. Tente outro.",
+      "emailInvalid": "Digite um e-mail válido.",
+      "breachedPassword": "Esta senha apareceu em um vazamento de dados e não pode ser usada. Tente outra.",
+      "breachedPasswordSignIn": "Esta senha apareceu em um vazamento de dados e não pode ser usada. Redefina sua senha."
     }
   }
 }

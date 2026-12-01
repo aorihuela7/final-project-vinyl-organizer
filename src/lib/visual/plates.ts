@@ -4,7 +4,8 @@
  *
  * - Artist, title, or label: the first letter, and the second only when the
  *   neighboring compartment starts (or ends) with the same letter: "# – Al",
- *   "Al – Ba". Never more than two letters; "#" for digits.
+ *   "Al – Ba". Never more than two letters; "#" for digits; a name with a
+ *   space or punctuation after its first letter keeps one ("a-ha" is "A").
  * - Year: the full years, "1972 – 1979", or "No year".
  * - Genre: the genre name plus the second level's range ("Rock A – Fe"); two
  *   lines where one genre ends and another starts; "Blues – Latin" over
@@ -45,12 +46,19 @@ export function firstLetter(value: string): string {
   return l[0]!.toLocaleUpperCase("en");
 }
 
-/** The first two letters, as "Al". "#" never takes a second character. */
+/**
+ * The first two letters, as "Al". "#" never takes a second character. A space
+ * or punctuation right after the first letter leaves it alone ("A Tribe Called
+ * Quest" and "a-ha" are "A"): the sort puts those names before every second
+ * letter, so "A" before "Aa" keeps the plates in shelf order.
+ */
 export function twoLetters(value: string): string {
   const first = firstLetter(value);
   if (first === "#") return "#";
-  const second = letters(value)[1];
-  return second ? first + second.toLocaleLowerCase("en") : first;
+  const chars = Array.from(value.normalize("NFD").replace(/\p{M}/gu, ""));
+  const at = chars.findIndex((c) => /[\p{L}\p{N}]/u.test(c));
+  const second = chars[at + 1];
+  return second && /[\p{L}\p{N}]/u.test(second) ? first + second.toLocaleLowerCase("en") : first;
 }
 
 /**
@@ -65,7 +73,10 @@ function endLetters(value: string, neighbor: string | null): string {
 
 export function letterRange(first: string, last: string, previous: string | null, next: string | null): string {
   const start = endLetters(first, previous);
-  const end = endLetters(last, next);
+  let end = endLetters(last, next);
+  // Both ends under one letter: the end never shows fewer letters than the start, so a range never reads
+  // backwards ("Sa – St", not "Sa – S"), and it becomes one value when both ends are the same ("Jo", not "Jo – J").
+  if (firstLetter(first) === firstLetter(last) && end.length < start.length) end = twoLetters(last);
   return start === end ? start : `${start} – ${end}`;
 }
 
@@ -174,11 +185,28 @@ export function plateText(plate: Plate, genreName: (g: string) => string, genres
   });
 }
 
-/** A plate as structured lines for display: a lead (the translated genre) and the range. */
-export function plateLines(plate: Plate, genreName: (g: string) => string, genresCount: (n: number) => string): Array<{ lead?: string; text: string }> {
-  return plate.lines.flatMap((line) => {
-    if (line.kind === "range") return [{ text: line.text }];
-    if (line.kind === "genre") return [{ lead: genreName(line.genre), text: line.text }];
-    return [{ text: `${genreName(line.first)} – ${genreName(line.last)}` }, { text: genresCount(line.count) }];
+/** A range written tight, without the spaces around its dash ("Ma–Mo"), for a plate too narrow for "Ma – Mo". */
+export function tightRange(text: string): string {
+  return text.replaceAll(" – ", "–");
+}
+
+export type PlateLineText = {
+  /** The translated genre, in the genre case. */
+  lead?: string;
+  text: string;
+  /** The same range written tight, when that's shorter: shown instead of cutting the range in very narrow compartments. */
+  tight?: string;
+};
+
+/** A plate as structured lines for display: a lead (the translated genre), the range, and the range written tight. */
+export function plateLines(plate: Plate, genreName: (g: string) => string, genresCount: (n: number) => string): PlateLineText[] {
+  const line = (text: string, lead?: string): PlateLineText => {
+    const tight = tightRange(text);
+    return { ...(lead !== undefined ? { lead } : {}), text, ...(tight !== text ? { tight } : {}) };
+  };
+  return plate.lines.flatMap((l) => {
+    if (l.kind === "range") return [line(l.text)];
+    if (l.kind === "genre") return [line(l.text, genreName(l.genre))];
+    return [line(`${genreName(l.first)} – ${genreName(l.last)}`), line(genresCount(l.count))];
   });
 }

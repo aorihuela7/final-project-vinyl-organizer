@@ -174,10 +174,34 @@ describe("calibration: 'This is the first record in this compartment'", () => {
 });
 
 describe("position and neighbors", () => {
-  it("computes the position within the compartment as (index + 0.5) / total", () => {
-    expect(positionInCompartment(0, 1)).toBe(0.5);
-    expect(positionInCompartment(1, 5)).toBeCloseTo(0.3);
-    expect(positionInCompartment(4, 5)).toBeCloseTo(0.9);
+  it("computes the position on the drawing's scale: (index + 0.5) / max(total, capacity)", () => {
+    // A full compartment: the capacity and the count agree.
+    expect(positionInCompartment(0, 5, 5)).toBeCloseTo(0.1);
+    expect(positionInCompartment(2, 5, 5)).toBeCloseTo(0.5);
+    expect(positionInCompartment(4, 5, 5)).toBeCloseTo(0.9);
+    // Mostly empty: records are drawn one place of the capacity wide from the left wall, so the 6th of 6 in a cube for 80 is near the wall.
+    expect(positionInCompartment(5, 6, 80)).toBeCloseTo(5.5 / 80);
+    expect(positionInCompartment(0, 1, 80)).toBeCloseTo(0.5 / 80);
+    // Over capacity (reality beats capacity): the drawing squeezes them all in, so it's out of the records there.
+    expect(positionInCompartment(5, 6, 4)).toBeCloseTo(5.5 / 6);
+    expect(positionInCompartment(0, 0, 0)).toBe(0);
+  });
+
+  it("locates a record as far in as the drawing shows it, counting places with thickness by format", () => {
+    const slots = traverse([shelf({ rows: 1, cols: 1, defaultCapacity: 10 })], "lp");
+    const records = [rec("Abba", { id: "Abba" }), rec("Beck", { id: "Beck", weight: 2 }), rec("Cher", { id: "Cher" })];
+    const placement: Placement = new Map(records.map((r) => [r.id, slots[0]!.id]));
+    const plain = buildIndex(records, placement, slots, byArtist);
+    // One place each, out of 10: the 2nd record's middle is at 1.5 places.
+    expect(locate(plain, "Beck")!.fraction).toBeCloseTo(0.15);
+    expect(locate(plain, "Cher")!.fraction).toBeCloseTo(0.25);
+    const thick = buildIndex(records, placement, slots, { ...byArtist, thicknessByFormat: true });
+    // The double album takes places 1 and 2: its middle is at 2 places, and Cher's at 3.5.
+    expect(locate(thick, "Beck")!.fraction).toBeCloseTo(0.2);
+    expect(locate(thick, "Cher")!.fraction).toBeCloseTo(0.35);
+    // "Record 3 of 3" still counts records.
+    expect(locate(thick, "Cher")!.indexInSlot).toBe(2);
+    expect(locate(thick, "Cher")!.totalInSlot).toBe(3);
   });
 
   it("returns two neighbors on each side in global order, each with its compartment", () => {
@@ -187,7 +211,8 @@ describe("position and neighbors", () => {
     expect(found.slot.id).toBe(state.slots[1]!.id);
     expect(found.indexInSlot).toBe(0);
     expect(found.totalInSlot).toBe(2);
-    expect(found.fraction).toBeCloseTo(0.25);
+    // The first of 2 in a compartment for 3: half a place in, out of 3.
+    expect(found.fraction).toBeCloseTo(0.5 / 3);
     expect(found.before.map((n) => [n.record.id, n.slot.index])).toEqual([["Abba", 0], ["Beck", 0]]);
     expect(found.after.map((n) => [n.record.id, n.slot.index])).toEqual([["Cher", 1], ["Doors", 2]]);
     const first = locate(index, "Abba")!;

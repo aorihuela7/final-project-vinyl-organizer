@@ -25,7 +25,10 @@
   --color-on-walnut: #f1e4d2;
   --color-mustard: #e8a825;
   --color-mustard-soft: #fbefd3;
-  --color-input-line: #a9b3a2;
+  /* The edge of fields, selects, and toggles: 3.1:1 on the wall, 4.3:1 on paper (WCAG 1.4.11 asks 3:1). */
+  --color-input-line: #6f7a72;
+  /* Lines that only divide the page (the footer, the sticky bar, tools): quieter than a field's edge. */
+  --color-divider: #a9b3a2;
   --color-meter-track: #e6e1d6;
   --color-rule: #ece9e1;
 
@@ -68,7 +71,11 @@
   --font-sans: var(--font-nunito), "Avenir Next", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
-  /* Type scale: 11, 12, 14, 16, 20, 24, 26 */
+  /*
+   * Type scale: 11, 12, 14, 16, 20, 24, 26 (2xs, xs, sm, base, lg, 2xl, brand).
+   * Page titles are brand (26), section headings 2xl (24), and card and dialog
+   * titles lg (20).
+   */
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1.3;
   --text-xs: 0.75rem;
@@ -76,7 +83,8 @@
   --text-base: 1rem;
   --text-lg: 1.25rem;
   --text-lg--line-height: 1.3;
-  --text-xl: 1.25rem;
+  /* Not a step: it was 20 px, a twin of lg. Unset, so the scale has one size per role. */
+  --text-xl: initial;
   --text-2xl: 1.5rem;
   --text-2xl--line-height: 1.15;
   --text-brand: 1.625rem;

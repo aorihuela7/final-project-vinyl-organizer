@@ -259,3 +259,24 @@ export function corners(r: LeanRecord): Array<[number, number]> {
   const rot = (x: number, y: number): [number, number] => [r.x + x * c - y * s, x * s + y * c];
   return [rot(0, 0), rot(r.width, 0), rot(r.width, r.height), rot(0, r.height)];
 }
+
+/**
+ * Where a found record's locator goes, as shares of the drawing (0 to 1, y
+ * down from the top): the middle of its top edge, for a marker pointing down
+ * at it, and its base on the floor, for a tick under it. A leaning record's
+ * top is to the left of its base.
+ */
+export function locatorOf(
+  r: LeanRecord,
+  layout: Pick<LeanLayout, "floor">,
+  width: number,
+  height: number,
+): { topX: number; topY: number; baseX: number; baseWidth: number } {
+  const [bottomLeft, bottomRight, topRight, topLeft] = corners(r) as [[number, number], [number, number], [number, number], [number, number]];
+  return {
+    topX: (topLeft[0] + topRight[0]) / 2 / width,
+    topY: (layout.floor - (topLeft[1] + topRight[1]) / 2) / height,
+    baseX: (bottomLeft[0] + bottomRight[0]) / 2 / width,
+    baseWidth: Math.abs(bottomRight[0] - bottomLeft[0]) / width,
+  };
+}
