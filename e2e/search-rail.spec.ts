@@ -106,6 +106,10 @@ test("search lists every match in shelf order, says when it shows only some, and
   await expect(page.getByRole("status").filter({ hasText: "Showing 50 of 60." })).toHaveCount(1);
   // Left-aligned also on phones, and the place isn't cut.
   await expect(list).toHaveCSS("text-align", "left");
+  // Its shadow falls down onto the page, never up over the field being typed in (each shadow's vertical offset).
+  const shadowY = await dropdown.evaluate((el) => [...getComputedStyle(el).boxShadow.matchAll(/\)\s+(-?[\d.]+)px\s+(-?[\d.]+)px/g)].map((m) => Number(m[2])));
+  expect(shadowY.length).toBeGreaterThan(0);
+  expect(Math.min(...shadowY)).toBeGreaterThanOrEqual(0);
   await page.screenshot({ path: `test-results/search-more-${testInfo.project.name}.png` });
 
   // The arrow keys move through the results, and the active one stays in view.

@@ -215,7 +215,7 @@ export function SearchPanel({
         // Pressing inside (a result, the list's scrollbar, the attribution) never takes focus from the field.
         <div
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute inset-x-0 top-full z-20 mt-1 flex max-h-[60dvh] flex-col overflow-hidden rounded-card bg-paper shadow-sheet"
+          className="absolute inset-x-0 top-full z-20 mt-1 flex max-h-[60dvh] flex-col overflow-hidden rounded-card bg-paper shadow-card"
           style={maxHeight === null ? undefined : { maxHeight }}
         >
           {results.length === 0 ? (
