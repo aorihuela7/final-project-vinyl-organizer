@@ -385,3 +385,28 @@ test("the tools under Shelves & order: the simulator names its methods by what t
   await press(share.getByRole("button", { name: "Sign up to share" }));
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible({ timeout: 30_000 });
 });
+
+test("asking to import another collection moves keyboard focus to the question's Cancel, and Cancel gives it back", async ({ page }) => {
+  await seed(page);
+  // The public collections listed under the field are answered here, without Discogs.
+  await page.route("**/api/discogs/samples**", (route) => route.fulfill({ json: { samples: [] } }));
+  await openSetup(page);
+  const panel = page.getByRole("region", { name: "Collection" });
+  const importButton = panel.getByRole("button", { name: "Import", exact: true });
+  // Without an account, it waits for Clerk's sign-up to load.
+  await expect(importButton).toBeEnabled({ timeout: 30_000 });
+  await panel.getByRole("combobox", { name: "Import your own collection from Discogs instead" }).fill("wooda");
+  await press(importButton);
+  await expect(panel.getByText("Replace your collection with the Discogs collection of “wooda”?")).toBeVisible();
+  const cancel = panel.getByRole("button", { name: "Cancel" });
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(importButton).toBeFocused();
+
+  const fromScratch = panel.getByRole("button", { name: "Start from scratch instead" });
+  await press(fromScratch);
+  await expect(panel.getByText("Start from scratch, with an empty collection?")).toBeVisible();
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(fromScratch).toBeFocused();
+});

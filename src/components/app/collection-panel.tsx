@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { replacesCollection } from "@/lib/import/replace";
 import { replaceConfirmText } from "@/lib/import/confirm";
 import { ZERO_START, isZeroStart } from "@/lib/config";
@@ -9,6 +9,7 @@ import { usernameIssue } from "@/lib/validation";
 import { useI18n } from "@/i18n/client";
 import { Banner, btnDangerSm, btnPrimary, btnSecondarySm, btnText, card } from "../ui";
 import type { ShelfApp } from "./use-shelf-app";
+import { passFocus } from "./pass-focus";
 
 /**
  * Which collection this is, and a way to import another one. One collection per
@@ -19,6 +20,12 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
   const [username, setUsername] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  // The confirmation takes the form's place: focus goes to its Cancel (the safe answer), and back to what opened it
+  // (the field, Import, or "Start from scratch instead") when it's cancelled.
+  const opener = useRef<"field" | "import" | "zero">("field");
+  const importButton = useRef<HTMLButtonElement>(null);
+  const zeroButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
 
   const count = app.data?.records.length ?? 0;
   const collection = app.data?.collection ?? null;
@@ -55,6 +62,9 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
               return setError(t("collection.already"));
             }
             setError(null);
+            const from = document.activeElement;
+            opener.current = from === importButton.current ? "import" : "field";
+            passFocus(from, () => cancelButton.current);
             setConfirming(name);
           }}
           className="mt-3"
@@ -73,7 +83,7 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
               describedBy={error ? "replace-username-error" : undefined}
               className="sm:flex-1"
             />
-            <button type="submit" disabled={!!app.syncJob || app.busy || signUpWaits} className={btnPrimary}>
+            <button ref={importButton} type="submit" disabled={!!app.syncJob || app.busy || signUpWaits} className={btnPrimary}>
               {t("common.import")}
             </button>
           </div>
@@ -86,10 +96,13 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
           )}
           {!fromScratch && (
             <button
+              ref={zeroButton}
               type="button"
               disabled={!!app.syncJob || app.busy || signUpWaits}
-              onClick={() => {
+              onClick={(e) => {
                 setError(null);
+                opener.current = "zero";
+                passFocus(e.currentTarget, () => cancelButton.current);
                 setConfirming(ZERO_START.username);
               }}
               className={`${btnText} mt-2 -ml-2`}
@@ -117,7 +130,18 @@ export function CollectionPanel({ app }: { app: ShelfApp }) {
             >
               {t("collection.replace")}
             </button>
-            <button type="button" onClick={() => setConfirming(null)} className={btnSecondarySm}>
+            <button
+              ref={cancelButton}
+              type="button"
+              onClick={(e) => {
+                const back = opener.current;
+                const field = () => document.getElementById("replace-username");
+                // What opened it, or the field when that button waits (an update running).
+                passFocus(e.currentTarget, () => (back === "zero" ? zeroButton.current : back === "import" ? importButton.current : field()), field);
+                setConfirming(null);
+              }}
+              className={btnSecondarySm}
+            >
               {t("common.cancel")}
             </button>
           </div>
