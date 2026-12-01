@@ -4,7 +4,7 @@ A web app for record collectors with hundreds or thousands of records. It models
 
 Project for Design, Build, Ship (MPCS 51238, UChicago, Autumn 2026). Focus: **Systems**.
 
-**Live:** https://final-project-vinyl-organizer.vercel.app · **Plan for v2:** [`docs/v2-plan.md`](docs/v2-plan.md) · **What changed in v2:** [below](#whats-new-in-v2) · **Security pass:** [`docs/security-pass.md`](docs/security-pass.md) · **Design review:** [`docs/design-review.md`](docs/design-review.md) · **Next-level review:** [`docs/next-level-review.md`](docs/next-level-review.md)
+**Live:** https://final-project-vinyl-organizer.vercel.app · **What changed since v1:** [`docs/what-changed.md`](docs/what-changed.md) · **Security pass:** [`docs/security-pass.md`](docs/security-pass.md) · **Plan for v2:** [`docs/v2-plan.md`](docs/v2-plan.md) · **Design review:** [`docs/design-review.md`](docs/design-review.md) · **Next-level review:** [`docs/next-level-review.md`](docs/next-level-review.md)
 
 ## After v2: the next-level review
 
@@ -56,7 +56,7 @@ Signing up is only needed to save your shelf or to import your own collection.
 
 ## How it works
 
-- `src/lib/layout/`: the layout algorithm in pure TypeScript (sort key, traversal, format groups, initial layout over the fewest compartments that hold the collection, naive insertion with cascading overflow, minimum-move insertion, purchase simulator, calibration, position, neighbors). **Read [`docs/algorithm.md`](docs/algorithm.md)** for the explanation and a worked 10-record example.
+- `src/lib/layout/`: the layout algorithm in pure TypeScript (sort key, traversal, format groups, initial layout over the fewest compartments that hold the collection, naive insertion with cascading overflow, minimum-move insertion, the purchase simulation behind `scripts/simulate.ts`, calibration, position, neighbors). **Read [`docs/algorithm.md`](docs/algorithm.md)** for the explanation and a worked 10-record example.
 - `src/lib/import/` and `src/app/api/import/*`: resumable import jobs stored in Postgres (`import_jobs`), one page per step, upserted by Discogs instance id. The browser retries a dropped connection, and a job is picked up again only within five hours of its start (an older one starts over). When a full sync finishes, records it didn't see are deleted, and then the records added by hand are refreshed from Discogs, 10 per step. The collection's `last_synced_at` is the oldest Discogs data it keeps (at most a day back), and data older than 6 hours is refreshed when you open the app or come back to a tab left open ("Updating from Discogs…"). A background sync reads the account's collection first, and the server refuses one whose collection changed in the meantime (409).
 - Starting from scratch is, behind the scenes, an import of an empty public Discogs collection (`ZERO_START` in `src/lib/config.ts`), so it syncs like any other, and every sync refreshes the records you add by hand from Discogs. A record whose release is gone from Discogs leaves only when Discogs says so twice, and you're told how many left. Those records belong to your account; the import ignores anything that Discogs collection might gain, so two people who start from scratch never see each other's records.
 - `src/lib/discogs/`: the server-only Discogs client (app token, unique User-Agent, reads `X-Discogs-Ratelimit-Remaining`, exponential backoff on 429) and the pure mapping to our rows.
