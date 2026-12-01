@@ -4,7 +4,17 @@ A web app for record collectors with hundreds or thousands of records. It models
 
 Project for Design, Build, Ship (MPCS 51238, UChicago, Autumn 2026). Focus: **Systems**.
 
-**Live:** https://final-project-vinyl-organizer.vercel.app · **Plan for v2:** [`docs/v2-plan.md`](docs/v2-plan.md) · **What changed in v2:** [below](#whats-new-in-v2) · **Security pass:** [`docs/security-pass.md`](docs/security-pass.md) · **Design review:** [`docs/design-review.md`](docs/design-review.md)
+**Live:** https://final-project-vinyl-organizer.vercel.app · **Plan for v2:** [`docs/v2-plan.md`](docs/v2-plan.md) · **What changed in v2:** [below](#whats-new-in-v2) · **Security pass:** [`docs/security-pass.md`](docs/security-pass.md) · **Design review:** [`docs/design-review.md`](docs/design-review.md) · **Next-level review:** [`docs/next-level-review.md`](docs/next-level-review.md)
+
+## After v2: the next-level review
+
+A user-experience audit of the whole app (nine walk-throughs as real users, from a first visit to a 1,500-record collection on a phone), its fixes, and two reviews of those fixes. What changed, why, and the decisions to review are in [`docs/next-level-review.md`](docs/next-level-review.md). In short:
+
+- Shelves & order keeps unsaved edits until you generate the map or discard them, counts the records that change compartment truthfully, and can undo a removed shelf or a new map.
+- "Add a new record" stays open for the next record, says where each one went and what it pushed off, and warns about another edition of a record you own.
+- The map draws CD cubes as cubes, follows your shelf order, and points at the record you found; the brass rail works with the keyboard.
+- Imports and syncs ride out a dropped connection, never undo a collection switch made in another tab, and keep Discogs data under six hours old in tabs left open too.
+- Keyboard focus, screen-reader names, 44 px tap targets on phones, reduced motion, and one look for dialogs, fields, and headings.
 
 ## What's new in v2
 
@@ -32,14 +42,14 @@ Most of these changes come from watching four collectors use v1 ([what we saw](d
 ## What you can do
 
 1. **Open it without an account** and try the demo collection: about 1,000 real records from a public Discogs collection, on prebuilt shelves (a cube shelf 4×4 with two compartments blocked by the turntable, and a 1×5 tower for CDs).
-2. **Import your own collection** by typing your Discogs username (the collection must be public). You create an account right before the import; it runs in steps of 100 records and resumes if you close the tab. Started with the demo? Import yours later from "Shelves & order": it replaces the demo, and you set up your shelves for it.
+2. **Import your own collection** by typing your Discogs username (the collection must be public). You create an account right before the import; it runs in steps of 100 records, rides out a dropped connection, and resumes if you close the tab and come back within five hours (after that it starts over). Started with the demo? Import yours later from "Shelves & order": it replaces the demo, and you set up your shelves for it.
    - **No Discogs collection?** Pick one of the public collections listed under the username field (each with its size, live from Discogs), or **start from scratch** with an empty collection and add your records one by one with "Add a new record".
    - Change collections whenever you like (the demo, from scratch, or another import); if you already have one, the app asks before replacing it.
-3. **Build your shelf from templates:** the app suggests shelves sized to your collection plus about 20% free (50 LPs get one cube, not a 4×4), or pick cube shelf 4×4 or 5×5, low unit 4×2, tower 1×5, crates in a row, record box, or custom. Edit rows and columns (up to 20 each; the name follows the size), tap compartments to block them, set the capacity per shelf or per compartment, choose whether it's read by rows or by columns, and whether it holds LPs (12″ and 10″), singles (7″), or CDs (two rows per cube), and optionally pin a section (a genre). Several shelves, in order. How many records fit updates as you edit.
-4. **Pick the sort order:** up to three levels from genre, artist, year, label, and title, with "ignore articles", free space, and thickness by format.
-5. **See the map:** walnut furniture where every compartment shows its letters on a brass plate, how full it is, and a drawing of its records; a brass rail per format shows the whole collection, and dragging its marker picks the record where you let go. Open a compartment to see the same drawing up close and its records in order.
-6. **Search a record:** shelf, row, column, how far into the compartment ("about 40% in from the left"), the two records on each side, and its tracklist.
-7. **Add a new record.** Search Discogs for a new purchase, see where it goes and what has to move (with minimum moves), and add it. The app warns if you already have it, offers to build the shelf it needs or make a full one bigger, and "Undo" puts everything back. Records added by hand can be removed from their card.
+3. **Build your shelf from templates:** the app suggests shelves sized to your collection plus about 20% free (50 LPs get one cube, not a 4×4), or pick cube shelf 4×4 or 5×5, low unit 4×2, tower 1×5, crates in a row, record box, or custom. Edit rows and columns (up to 20 each; the name follows the size), tap compartments to block them, set the capacity per shelf or per compartment, choose whether it's read by rows or by columns, and whether it holds LPs (12″ and 10″), singles (7″), or CDs (two rows per cube), and optionally pin a section (a genre). Several shelves, in order. How many records fit updates as you edit, and your edits stay until you generate the map or discard them; a removed shelf and a new map can be undone.
+4. **Pick the sort order:** up to three levels from genre, artist, year, label, and title, with "ignore articles". Free space and thickness by format are in "Room on the shelves".
+5. **See the map:** walnut furniture where every compartment shows its letters on a brass plate, how full it is, and a drawing of its records; a brass rail per format shows the whole collection, and dragging its marker (or the arrow keys, then Enter) picks the record there. Open a compartment to see the same drawing up close and its records in order.
+6. **Search a record** (up to 50 matches, in shelf order): shelf, row, column, how far into the compartment ("about 40% in from the left", as the drawing shows it), the two records on each side, and its tracklist. Not sure what to look for? "Try:" offers the artists you have most of, or a random record.
+7. **Add a new record.** Search Discogs for a new purchase (results show the format, country, catalog number, and the shelf it goes on), see where it goes and what has to move (with minimum moves), and add it; the dialog stays open for the next one. The app warns if you already have it or another edition of it, offers to build the shelf it needs or make a full one bigger, and "Undo" puts everything back. Records added by hand can be removed from their card.
 8. **Take a record out** to a temporary place and **put it back** in its spot; **share** a read-only link with guests (the share card says until when they can see it, and "Update now" gives six more hours).
 
 Signing up is only needed to save your shelf or to import your own collection.
@@ -47,11 +57,11 @@ Signing up is only needed to save your shelf or to import your own collection.
 ## How it works
 
 - `src/lib/layout/`: the layout algorithm in pure TypeScript (sort key, traversal, format groups, initial layout over the fewest compartments that hold the collection, naive insertion with cascading overflow, minimum-move insertion, purchase simulator, calibration, position, neighbors). **Read [`docs/algorithm.md`](docs/algorithm.md)** for the explanation and a worked 10-record example.
-- `src/lib/import/` and `src/app/api/import/*`: resumable import jobs stored in Postgres (`import_jobs`), one page per step, upserted by Discogs instance id. When a full sync finishes, records it didn't see are deleted. Data older than 6 hours is refreshed when you open the app ("Updating from Discogs…").
-- Starting from scratch is, behind the scenes, an import of an empty public Discogs collection (`ZERO_START` in `src/lib/config.ts`), so it syncs like any other and the records you add by hand are refreshed from Discogs every 6 hours. Those records belong to your account; the import ignores anything that Discogs collection might gain, so two people who start from scratch never see each other's records.
+- `src/lib/import/` and `src/app/api/import/*`: resumable import jobs stored in Postgres (`import_jobs`), one page per step, upserted by Discogs instance id. The browser retries a dropped connection, and a job is picked up again only within five hours of its start (an older one starts over). When a full sync finishes, records it didn't see are deleted, and then the records added by hand are refreshed from Discogs, 10 per step. The collection's `last_synced_at` is the oldest Discogs data it keeps (at most a day back), and data older than 6 hours is refreshed when you open the app or come back to a tab left open ("Updating from Discogs…"). A background sync reads the account's collection first, and the server refuses one whose collection changed in the meantime (409).
+- Starting from scratch is, behind the scenes, an import of an empty public Discogs collection (`ZERO_START` in `src/lib/config.ts`), so it syncs like any other, and every sync refreshes the records you add by hand from Discogs. A record whose release is gone from Discogs leaves only when Discogs says so twice, and you're told how many left. Those records belong to your account; the import ignores anything that Discogs collection might gain, so two people who start from scratch never see each other's records.
 - `src/lib/discogs/`: the server-only Discogs client (app token, unique User-Agent, reads `X-Discogs-Ratelimit-Remaining`, exponential backoff on 429) and the pure mapping to our rows.
 - `supabase/migrations/`: schema, row-level security, grants, and the `save_setup` / `apply_placements` functions that write a whole change in one transaction.
-- `src/components/app/`: the app screens. Without an account, state lives in `localStorage`; signed in, in Supabase. Both use the same algorithm.
+- `src/components/app/`: the app screens. Without an account, state lives in `localStorage`; signed in, in Supabase. Both use the same algorithm. Unsaved shelf edits live in `sessionStorage` for the tab, and the purchase simulator runs in a Web Worker (`simulate.worker.ts`), so the page keeps responding.
 - `src/styles/tokens.css`: every design token (colors, type, radii, shadows, spine palette).
 
 Stack: Next.js 16 (App Router, TypeScript, Tailwind 4) · Clerk for accounts · Supabase Postgres through Supabase's third-party auth integration with Clerk · Discogs API · Vitest and Playwright.
@@ -84,14 +94,16 @@ Supabase must have Clerk added as a third-party auth provider (Authentication �
 ## Tests
 
 ```bash
-npm run test           # Vitest: layout algorithm, Discogs mapping, search, validation, rate limiting
+npm run test           # Vitest: the layout algorithm, Discogs mapping, search, validation, rate limits, freshness and retries, the import service (on a fake Supabase), and the app's main hook
 npm run build          # production build
 npm run lint
 npm run test:rls       # two Clerk test users: one can't read or change the other's rows, plus the database limits (needs .env.local)
 npm run check:import   # full import and demo import through the API; counts match Discogs (needs npm run dev)
-npm run test:e2e       # Playwright: the core task as a new user, the v2 features, desktop and mobile (needs .env.local)
+npm run test:e2e       # Playwright on desktop and a Pixel 7: the core task as a new user, the v2 features, and the flows from the next-level review (needs .env.local)
 npx tsx --env-file=.env.local scripts/simulate.ts [username]   # purchase simulator on a real collection
 ```
+
+Playwright reuses the dev server on port 3000 (or starts one) and runs one test at a time: about 12 minutes on desktop (`npx playwright test --project=desktop`) and 5 on mobile (`--project=mobile`). `core-task`, `flows`, `screens`, and `start-from-scratch` call the real Discogs API; the rest load the demo from the server's cache, seed it in the browser, or mock the Discogs routes. Don't run `npm run test:rls` or `npm run test-users -- --delete` during an end-to-end run: the extra load on the free database can make a save time out.
 
 The end-to-end tests sign up new users with Clerk's testing helpers (`@clerk/testing`) and `+clerk_test` emails, which only work on a Clerk development instance. That instance allows at most 100 users and each run adds about 25, so clean up after running them: `npm run test-users` counts them, and `npm run test-users -- --delete` deletes the e2e users (only `e2e-…+clerk_test@example.com`) and their rows.
 
@@ -105,9 +117,10 @@ This application uses Discogs' API but is not affiliated with, sponsored or endo
 
 - Data shown in the app is provided by Discogs and links back to each release.
 - Covers are displayed straight from Discogs' image URLs with `<img loading="lazy">`; they are never downloaded, proxied, or optimized through our server.
-- Collection data is refreshed when it's more than 6 hours old. The demo for visitors without an account is cached on the server for at most 2 hours and kept in the visitor's browser until it's 6 hours old.
+- Collection data is refreshed when it's more than 6 hours old, also in a tab left open. The demo for visitors without an account is cached on the server for at most 2 hours and kept in the visitor's browser until it's 6 hours old.
 - What we store per user: the records of their collection (to compute the shelf), their shelves, their sort settings, where each record is, temporary locations, guest links, preferences, and a log of layout changes. Records of accounts that haven't opened the app in 90 days are deleted every night (`pg_cron`); deleting a Clerk account deletes its rows (once the webhook is configured).
 - The public collections offered under the username field show their size from Discogs, cached on the server for at most 2 hours; one that stops being public drops out of the list.
-- Tracklists are fetched from Discogs when a record card opens and cached on the server for at most 6 hours; they're never stored in the database.
-- Guest links show a shelf only while its Discogs data is less than 6 hours old.
+- Tracklists are fetched from Discogs when a record card stays on a record for a moment, cached on the server for at most 6 hours, and kept in the browser's memory during the visit until 6 hours after Discogs sent them; they're never stored in the database.
+- "Add a new record" clears its Discogs results and the chosen release 6 hours after Discogs sent them, and stores a record with the server's time for its data, never the device's clock.
+- Guest links show a shelf only while its Discogs data is less than 6 hours old, even in a tab left open.
 - Only public collections can be imported (no Discogs OAuth), and nothing is ever written to Discogs.
