@@ -108,9 +108,12 @@ test("Tab from the username field reaches the list's Discogs link, then leaves t
   await expect(list).toHaveCount(0);
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute("aria-expanded", "false");
-  // The arrow keys open it again, as in any combobox.
+  // The arrow keys open it again, as in any combobox; the option they pick is outlined in ink, not only tinted.
   await page.keyboard.press("ArrowDown");
   await expect(list).toBeVisible();
+  await expect(list.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+  await expect(list.getByRole("option").first()).toHaveCSS("outline-style", "solid");
+  await expect(list.getByRole("option").nth(1)).toHaveCSS("outline-style", "none");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Data provided by Discogs" })).toBeFocused();
   await page.keyboard.press("Tab");

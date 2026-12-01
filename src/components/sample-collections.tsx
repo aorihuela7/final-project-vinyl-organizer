@@ -180,7 +180,8 @@ export function UsernameField({ id, value, onChange, placeholder, invalid, descr
                   aria-selected={i === active}
                   onClick={() => pick(s.username)}
                   onMouseEnter={() => setActive(i)}
-                  className={`cursor-pointer px-4 py-2 text-sm text-ink ${i === active ? "bg-mustard-soft" : ""}`}
+                  // Focus stays in the field: the option picked with the arrow keys gets an ink outline, as in the collection search.
+                  className={`cursor-pointer px-4 py-2 text-sm text-ink ${i === active ? "bg-mustard-soft outline-2 -outline-offset-2 outline-ink" : ""}`}
                 >
                   <span className="font-semibold">{s.username}</span>{" "}
                   <span className="text-muted">
