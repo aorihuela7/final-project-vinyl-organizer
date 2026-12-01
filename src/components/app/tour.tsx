@@ -328,6 +328,7 @@ export function TourOverlay({ steps, onEnd, onStep }: { steps: TourStep[]; onEnd
       {rect ? (
         <div
           aria-hidden
+          data-tour-spotlight
           className="pointer-events-none absolute rounded-[6px] shadow-[0_0_0_9999px_rgb(34_48_42/0.55)] transition-all duration-300 motion-reduce:transition-none"
           style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
         />

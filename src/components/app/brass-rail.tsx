@@ -151,9 +151,10 @@ export function RailBar({
   };
 
   return (
-    <div className="pb-3.5 min-[900px]:sticky min-[900px]:top-0 min-[900px]:z-10 min-[900px]:-mx-2 min-[900px]:bg-wall/90 min-[900px]:px-2 min-[900px]:pt-2 min-[900px]:pb-4 min-[900px]:backdrop-blur-sm">
-      {/* Named once, on the landmark: the toolbar inside it (one tab stop, arrow keys) would only say the same again. */}
-      <nav aria-label={ariaLabel} className="relative" data-tour="rail">
+    <div className="min-[900px]:sticky min-[900px]:top-0 min-[900px]:z-10 min-[900px]:-mx-2 min-[900px]:bg-wall/90 min-[900px]:px-2 min-[900px]:pt-2 min-[900px]:pb-0.5 min-[900px]:backdrop-blur-sm">
+      {/* Named once, on the landmark: the toolbar inside it (one tab stop, arrow keys) would only say the same again.
+          Its bottom padding is the room the marker hangs into, so the tour's spotlight, which frames it, holds the marker too. */}
+      <nav aria-label={ariaLabel} className="relative pb-3.5" data-tour="rail">
         <div ref={rail} role="toolbar" className="surface-rail relative flex h-[34px] overflow-hidden rounded-[17px] font-display text-sm">
           {buttons.map((b, i) => {
             const first = items[b.first]!;

@@ -33,6 +33,14 @@ test("the tour is offered on the first demo visit and walks through seven steps"
       await expect(step.getByText("Tap or click a letter to jump there. Drag the marker and let go to open the record at that spot, or use the arrow keys and press Enter.", { exact: false })).toBeVisible();
       // Outside the tour no record is picked: the step says what the parked brass marker is.
       await expect(step.getByText("Until you pick a record, the marker is brass and waits at the left end.", { exact: false })).toBeVisible();
+      // The spotlight holds the whole marker it talks about, which hangs under the rail, its 2 px ring included.
+      await expect
+        .poll(async () => {
+          const spot = await page.locator("[data-tour-spotlight]").boundingBox();
+          const pill = await marker.locator("span").first().boundingBox();
+          return !!spot && !!pill && pill.y - 2 >= spot.y && pill.y + pill.height + 2 <= spot.y + spot.height;
+        })
+        .toBe(true);
     }
     await step.getByRole("button", { name: i === 7 ? "Done" : "Next" }).click();
   }
