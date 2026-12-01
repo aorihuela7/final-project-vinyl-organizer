@@ -31,7 +31,7 @@ import { scrollBehavior } from "@/lib/motion";
 import { useI18n } from "@/i18n/client";
 import type { Translator } from "@/i18n/core";
 import { genreName } from "@/i18n/core";
-import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, card, hitArea, input, select } from "../ui";
+import { Banner, btnDangerSm, btnPrimary, btnPrimarySm, btnSecondary, btnSecondarySm, card, hitArea, input, select, waitingButton } from "../ui";
 import { Furniture, shelfCells, type CompartmentProps } from "./furniture";
 import { DiscogsAttribution } from "./discogs-attribution";
 import { releaseUrl } from "@/lib/discogs/map";
@@ -527,17 +527,17 @@ export function SetupView({
               </Banner>
             )}
             <div className="flex gap-2">
+              {/* It keeps focus while the shelves save (every other button waits, disabled): the answer is said from here. */}
               <button
                 type="button"
-                disabled={app.busy}
-                onClick={async () => {
+                {...waitingButton(app.busy, async () => {
                   setSaveFailed(false);
                   // Only once it's saved: on a failure the sheet and every edit stay, to try again.
                   if (await app.generateMap(preview.config)) {
                     closePreview();
                     onSaved();
                   } else setSaveFailed(true);
-                }}
+                })}
                 className={`${btnPrimary} flex-1`}
               >
                 {app.busy ? t("common.saving") : preview.hasMap ? t("builder.recompute") : t("builder.generateShort")}

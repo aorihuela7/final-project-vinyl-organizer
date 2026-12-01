@@ -134,12 +134,14 @@ test("a save whose answer is lost still counts, trying again counts right, and a
   await expect(sheet.getByText("No record will change compartment.")).toBeVisible();
   await loseTheAnswer(page, { hold: 2000, blockCheck: true });
   await press(sheet.getByRole("button", { name: "Recompute" }));
-  // While it saves, the sheet stays: Back waits, and Escape doesn't close it.
+  // While it saves, the sheet stays: Back waits, and Escape doesn't close it. Focus stays on the button pressed, in the sheet.
   await expect(sheet.getByRole("button", { name: "Saving…" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Saving…" })).toBeFocused();
   await expect(sheet.getByRole("button", { name: "Back" })).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText("Couldn't save your shelves. Your changes are still here: try again.")).toBeVisible({ timeout: 60_000 });
+  await expect(sheet.getByRole("button", { name: "Recompute" })).toBeFocused();
 
   // Trying again counts against the map on screen: still no record changes compartment (not all three).
   await answerAgain(page);

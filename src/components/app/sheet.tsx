@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Reac
 import { useI18n } from "@/i18n/client";
 import { WalnutBand, btnCloseOnWalnut } from "../ui";
 import { sheetTab, type SheetSpot } from "./sheet-tab";
+import { passFocus } from "./pass-focus";
 
 /**
  * A bottom sheet on phones, a centered panel on larger screens. Escape and the
@@ -14,7 +15,7 @@ import { sheetTab, type SheetSpot } from "./sheet-tab";
  * `labelledBy` names the dialog: one id, or several (a bare sheet named by its
  * content's title and its place); without it the header's title names it.
  * `locked` keeps it open while something in it finishes (a save): Escape and
- * the backdrop do nothing, and Close is disabled.
+ * the backdrop do nothing, Close is disabled, and focus stays in the sheet.
  */
 export function Sheet({
   title,
@@ -61,6 +62,11 @@ export function Sheet({
     after.current = focusAfter;
     fallback.current = focusFallback;
   });
+
+  // Locked, its buttons wait (disabled): focus on one of them would fall out of the sheet, so the panel takes it.
+  useEffect(() => {
+    if (locked) passFocus(null, () => panel.current);
+  }, [locked]);
 
   useEffect(() => {
     const el = panel.current;
