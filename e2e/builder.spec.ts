@@ -426,6 +426,8 @@ test("the question before discarding shelf edits gives keyboard focus back: Keep
   await seed(page);
   await openSetup(page);
   await page.getByRole("button", { name: "Remove Studio" }).click();
+  // Removing gives focus to its Undo a frame later: waited for, so it doesn't land after the presses below.
+  await expect(page.locator("#undo-remove-s1")).toBeFocused();
   const cancel = page.locator("[data-setup-bar]").getByRole("button", { name: "Cancel" });
   await press(cancel);
   const keepEditing = page.getByRole("button", { name: "Keep editing" });
