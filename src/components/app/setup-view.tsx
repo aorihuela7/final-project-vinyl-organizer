@@ -614,7 +614,7 @@ function RoomCard({
           {t("builder.freeSpaceHint")}
         </p>
       </div>
-      <label className="flex items-start gap-2 text-sm text-ink">
+      <label className="flex items-start gap-2 text-sm text-ink max-sm:min-h-11">
         <input type="checkbox" checked={thickness} onChange={(e) => onThickness(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-ink" />
         {t("builder.thickness")}
       </label>
@@ -1008,10 +1008,11 @@ function ShelfBuilder({
           </label>
           <fieldset className={`${field} col-span-2`}>
             <legend className="mb-1">{t("builder.readIt")}</legend>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-ink">
+            {/* On phones each choice is a row 44 px tall, so a finger doesn't pick the other one (it changes where every record goes). */}
+            <div className="flex flex-col text-ink sm:flex-row sm:flex-wrap sm:gap-x-4 sm:gap-y-1">
               {(["rows", "columns"] as const).map((tr) => (
-                <label key={tr} className="flex items-center gap-1.5">
-                  <input type="radio" name={`${id}-traversal`} checked={f.traversal === tr} onChange={() => onChange((x) => ({ ...x, traversal: tr }))} className="accent-ink" />
+                <label key={tr} className="flex min-h-11 items-center gap-2 sm:min-h-0 sm:gap-1.5">
+                  <input type="radio" name={`${id}-traversal`} checked={f.traversal === tr} onChange={() => onChange((x) => ({ ...x, traversal: tr }))} className="size-4 accent-ink" />
                   {t(tr === "rows" ? "builder.byRows" : "builder.byColumns")}
                 </label>
               ))}
@@ -1172,8 +1173,8 @@ function SortOrder({
         {t("builder.ties")} {t("builder.tiesYear")}
         {suggestTitle && ` ${t("builder.tiesTitle", { thenBy: t("builder.thenBy"), title: t("levelNames.title") })}`}
       </p>
-      <label className="flex items-center gap-2 text-sm text-ink">
-        <input type="checkbox" checked={ignoreArticles} onChange={(e) => onIgnoreArticles(e.target.checked)} className="size-4 accent-ink" />
+      <label className="flex items-center gap-2 text-sm text-ink max-sm:min-h-11">
+        <input type="checkbox" checked={ignoreArticles} onChange={(e) => onIgnoreArticles(e.target.checked)} className="size-4 shrink-0 accent-ink" />
         {t("builder.ignoreArticles")}
       </label>
     </section>

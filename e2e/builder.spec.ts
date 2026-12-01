@@ -196,6 +196,17 @@ test("on a phone the drawing sits under the fields that change it, and the stick
   } else expect(drawing.x).toBeGreaterThan(totals.x + totals.width);
   // The tap modes are real buttons.
   expect((await page.getByRole("button", { name: "Tap to set capacity" }).boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  // On a phone the fill order's choices and the checkboxes are 44 px tall, and the two choices don't overlap.
+  if (testInfo.project.name === "mobile") {
+    const byRows = (await page.locator("label").filter({ has: page.getByRole("radio", { name: "By rows (left to right)" }) }).boundingBox())!;
+    const byColumns = (await page.locator("label").filter({ has: page.getByRole("radio", { name: "By columns (top to bottom)" }) }).boundingBox())!;
+    expect(byRows.height).toBeGreaterThanOrEqual(44);
+    expect(byColumns.height).toBeGreaterThanOrEqual(44);
+    expect(byColumns.y).toBeGreaterThanOrEqual(byRows.y + byRows.height);
+    for (const name of [/^Count double albums/, /^Ignore leading articles/]) {
+      expect((await page.locator("label").filter({ has: page.getByRole("checkbox", { name }) }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+  }
 
   // A compartment's own capacity: the field opens in view, above the bar, and Done goes back to the compartment.
   await page.getByRole("button", { name: "Tap to set capacity" }).click();
